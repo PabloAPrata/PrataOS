@@ -1,0 +1,5 @@
+net-misc/networkmanager
+net-misc/openssh
+sys-auth/polkit
+sys-fs/btrfs-progs
+net-firewall/nftables

@@ -1,0 +1,8 @@
+stage=stage3-amd64-systemd-20261129T170102Z.tar.xz
+stage_sha256=b2005ed64d69bbb7e7e4412e2307aad4549f7cbe1ea6863ac46bcbf1cd64cc34
+gentoo_snapshot=Thu, 03 Dec 2026 00:45:00 +0000
+builder_kernel=6.18.65-gentoo-dist-bin
+builder_gcc=16.2.1
+project_commit=uncommitted
+rootfs_make_conf_sha256=b11641c4bd841687d4daa4b445ad8bc3bfdfe6e93dce08444629e01668143609
+rootfs_package_use_sha256=76cc7b444d1c72ce985d04c862ea1d33644cbdf4463f62042486780c0b7e5b8d

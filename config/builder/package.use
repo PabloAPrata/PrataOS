@@ -1,0 +1,3 @@
+sys-kernel/installkernel dracut systemd-boot
+sys-apps/systemd boot
+sys-fs/btrfs-progs -man

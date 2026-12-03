@@ -1,0 +1,7 @@
+# NetworkManager e Wi-Fi; kernel de distribuicao para validacao em VM.
+net-wireless/wpa_supplicant dbus
+sys-kernel/installkernel dracut systemd-boot
+sys-apps/systemd boot policykit
+sys-fs/btrfs-progs -man
+
+net-misc/networkmanager policykit -modemmanager

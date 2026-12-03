@@ -1,0 +1,10 @@
+[Match]
+Name=en*
+
+[Network]
+DHCP=yes
+DNS=1.1.1.1
+DNS=9.9.9.9
+
+[DHCPv4]
+UseDNS=no
