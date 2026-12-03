@@ -1,0 +1,6 @@
+# Etapas 1 a 5 autorizadas; aplicativos da etapa 6 aguardam confirmacao.
+toolchain: sys-devel/binutils sys-devel/gcc sys-libs/glibc llvm-core/llvm dev-lang/rust
+base: sys-apps/systemd sys-apps/coreutils app-shells/bash
+graphics: media-libs/mesa x11-libs/libdrm dev-libs/wayland media-libs/vulkan-loader x11-base/xwayland
+multimedia: media-video/pipewire media-video/wireplumber media-video/ffmpeg
+desktop: cosmic-base/cosmic-meta

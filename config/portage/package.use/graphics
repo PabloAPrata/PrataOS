@@ -1,0 +1,5 @@
+# Testes VMware e fallback Vulkan por software; bibliotecas multilib.
+media-libs/mesa wayland vulkan abi_x86_32
+media-libs/vulkan-loader abi_x86_32
+x11-libs/libdrm abi_x86_32
+dev-libs/wayland abi_x86_32
