@@ -14,6 +14,12 @@ case "$group" in
   *) echo 'Grupo nao implementado ou nao autorizado' >&2; exit 1 ;;
 esac
 [[ $EUID == 0 && $(hostname) == gentoo-builder && -x "$root/bin/bash" ]]
+if [[ $mode == --build ]] && grep -Eq -- '(-march=znver3|target-cpu=znver3)' "$root/etc/portage/make.conf"; then
+  flags=$(awk -F: '/^flags[[:space:]]*:/ {print $2; exit}' /proc/cpuinfo)
+  for flag in pku monitor monitorx wbnoinvd; do
+    [[ " $flags " == *" $flag "* ]] || { echo "Instrucao nao exposta: $flag; build znver3 bloqueado" >&2; exit 1; }
+  done
+fi
 for d in proc sys dev; do mountpoint -q "$root/$d" && { echo "Montagem preexistente: $d" >&2; exit 1; }; done
 [[ ! -e "$root/etc/resolv.conf.bootstrap-original" && ! -L "$root/etc/resolv.conf.bootstrap-original" ]]
 cleanup() {
