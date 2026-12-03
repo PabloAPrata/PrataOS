@@ -1,5 +1,24 @@
-# Testes VMware e fallback Vulkan por software; bibliotecas multilib.
+# Mesa e interfaces Wayland/XWayland, com bibliotecas 32/64 bits.
 media-libs/mesa wayland vulkan abi_x86_32
-media-libs/vulkan-loader abi_x86_32
+media-libs/vulkan-loader X wayland abi_x86_32
+media-libs/libglvnd X abi_x86_32
 x11-libs/libdrm abi_x86_32
 dev-libs/wayland abi_x86_32
+dev-libs/libffi abi_x86_32
+dev-libs/expat abi_x86_32
+dev-util/spirv-tools abi_x86_32
+llvm-core/llvm:22 abi_x86_32
+media-libs/libdisplay-info abi_x86_32
+x11-libs/libX11 abi_x86_32
+x11-libs/libxshmfence abi_x86_32
+x11-libs/libXext abi_x86_32
+x11-libs/libXxf86vm abi_x86_32
+x11-libs/libxcb abi_x86_32
+x11-libs/libXfixes abi_x86_32
+x11-libs/xcb-util-keysyms abi_x86_32
+x11-libs/libXrandr abi_x86_32
+x11-libs/libXrender abi_x86_32
+virtual/zlib abi_x86_32
+sys-libs/zlib abi_x86_32
+x11-libs/libXau abi_x86_32
+x11-libs/libXdmcp abi_x86_32

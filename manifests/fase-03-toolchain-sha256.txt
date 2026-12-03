@@ -1,0 +1,5 @@
+80f5f69878d67a9cb97d1c182614690bbbf76eea3a97e08931f4b2f374347622  dev-lang/rust/rust-1.99.1-1.gpkg.tar
+f044bffd9c23e3a33091981ed991cd82f802a5b0b0479200dd6862ee6900a9b5  llvm-core/llvm/llvm-23.1.6-1.gpkg.tar
+14520e43c5d723edaf2c40fa570373d1e4e78f49b57a5db7e75196a5c26c1048  sys-devel/binutils/binutils-2.47-1.gpkg.tar
+6e7400c28ceea645ef1ea5ea0840a61d5fa96e2a0c0f2297537b98e4eeb7560d  sys-devel/gcc/gcc-16.2.1_p20260926-1.gpkg.tar
+60c02e6d610c1b32765e7ec7d3e6fcd1c9f34a1a953ba2091c3a65b8c18bfbd9  sys-libs/glibc/glibc-2.43-r4-1.gpkg.tar

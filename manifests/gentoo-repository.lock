@@ -1,0 +1,5 @@
+source=https://github.com/gentoo/gentoo.git
+snapshot_commit=c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c
+commit_timestamp=2026-12-02T23:52:20Z
+snapshot_timestamp=2026-12-03T00:45:00Z
+origem_commit=metadata/timestamp.commit_no_snapshot_assinado

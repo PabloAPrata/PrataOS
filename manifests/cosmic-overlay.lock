@@ -1,3 +1,8 @@
 source=https://github.com/fsvm88/cosmic-overlay.git
 commit=162173512389976e691e0d235742dc7bd95ab1d9
 status=obtido_na_Builder_nao_instalado_no_rootfs
+fonts_source=https://github.com/pop-os/fonts.git
+fonts_commit=2da23d5e76bf724c49875e8fd328e1fd5a6de80e
+icon_theme_source=https://github.com/pop-os/icon-theme.git
+icon_theme_v3.5.1=1a575a8e99b4ae629b9b16543a3a04d148632ba9
+status=identificado_nao_instalado_ou_validado
