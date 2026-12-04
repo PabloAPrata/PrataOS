@@ -6,3 +6,5 @@ fonts_commit=2da23d5e76bf724c49875e8fd328e1fd5a6de80e
 icon_theme_source=https://github.com/pop-os/icon-theme.git
 icon_theme_v3.5.1=1a575a8e99b4ae629b9b16543a3a04d148632ba9
 status=identificado_nao_instalado_ou_validado
+appstream_source=https://github.com/pop-os/appstream-data.git
+appstream_commit=23d51d32ecf7c83fe5b304fcebf8643c2bb2effc

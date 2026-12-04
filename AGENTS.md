@@ -1,1647 +1,340 @@
-# **Projeto: Gentoo Performance Workstation**
+# Gentoo Performance Workstation — especificação v1.0 planejada
 
-A proposta é desenvolver nosso Gentoo personalizado integralmente como um projeto de engenharia de sistemas, utilizando o Windows atual como ambiente de construção e testes.
+## 1. Objetivo e princípios
 
-**Não faremos uma instalação convencional do Gentoo para depois começar a personalizá-lo.** Construiremos uma imagem de instalação própria, contendo um sistema previamente compilado, configurado e parcialmente validado.
+Construir e manter uma infraestrutura própria de engenharia de sistemas para compilar, configurar, atualizar, testar, distribuir e reinstalar continuamente um Gentoo personalizado. Usar o Windows atual para desenvolvimento e testes; produzir uma ISO própria com sistema pré-compilado, configurado e parcialmente validado, não instalar Gentoo convencionalmente para personalizá-lo depois. Concluir a maior parte do trabalho antes da migração física.
 
-Quando instalarmos fisicamente o sistema, a maior parte do trabalho já deverá estar concluída.
+- Performance-first: máximo desempenho no hardware-alvo; eliminar componentes desnecessários, não minimizar consumo de recursos.
+- Prioridades: jogos > IA local > navegação > renderização.
+- Experiência de produtividade inspirada no macOS, com KDE Plasma e aplicações próprias em Rust.
+- Construção automatizada, versionada, reproduzível e recuperável; otimizações condicionadas a benchmarks e estabilidade.
 
-O projeto terá cinco princípios:
+## 2. Plataforma de referência e arquitetura
 
-- Máximo desempenho para o hardware específico.
-- Minimalismo de componentes desnecessários, não de consumo de recursos.
-- Prioridade para jogos, IA local, navegação e renderização, nessa ordem.
-- Experiência de utilização inspirada no macOS, utilizando KDE Plasma e aplicações próprias em Rust.
-- Construção automatizada, versionada, reproduzível e recuperável.
+Hardware: Ryzen 7 5700X (Zen 3, 8C/16T); RTX 5060 Ti 16 GB (Blackwell, SM 12.0); 32 GB DDR4-3200 CL16 dual channel (4 módulos); MSI B550M PRO-VDH; SSD NVMe Fanxiang S660 2 TB PCIe 4.0; water cooler 240 mm; monitor Full HD 144 Hz.
 
-# **1. Arquitetura consolidada**
+Stack: Gentoo AMD64, glibc, multilib 32/64 bits, Portage, systemd, kernel Linux personalizado e modular (scheduler padrão + sched_ext experimental), KDE Plasma estável, Wayland + XWayland, NVIDIA Open Kernel Modules, Vulkan/CUDA/OptiX/NVENC/NVDEC, PipeWire + WirePlumber, Btrfs, systemd-boot, Rust/Python/Bash, Git, Catalyst + scripts próprios, ISO com instalador automatizado, snapshots + kernel alternativo + mídia de recuperação.
 
-Decisão de 03/12/2026: KDE Plasma substitui COSMIC como desktop principal. O histórico e o estado da migração constam em `docs/decisoes/2026-12-03-kde-plasma.md`.
+Decisão de 03/12/2026: KDE Plasma substitui COSMIC; histórico/estado da migração em `docs/decisoes/2026-12-03-kde-plasma.md`.
 
-| Componente                    | Tecnologia escolhida                                  |
-| ----------------------------- | ----------------------------------------------------- |
-| Distribuição base             | Gentoo AMD64                                          |
-| Arquitetura alvo              | AMD Zen 3                                             |
-| Biblioteca C                  | glibc                                                 |
-| Compatibilidade               | Multilib 32/64 bits                                   |
-| Gerenciamento de pacotes      | Portage                                               |
-| Inicialização                 | systemd                                               |
-| Kernel                        | Linux personalizado                                   |
-| Escalonamento                 | Linux padrão + sched_ext experimental                 |
-| Desktop                       | KDE Plasma estável                                    |
-| Interface gráfica             | Wayland + XWayland                                    |
-| GPU                           | NVIDIA Open Kernel Modules                            |
-| Aceleração                    | Vulkan, CUDA, OptiX, NVENC e NVDEC                    |
-| Áudio                         | PipeWire + WirePlumber                                |
-| Armazenamento                 | Btrfs                                                 |
-| Bootloader                    | systemd-boot                                          |
-| Linguagens de desenvolvimento | Rust, Python e Bash                                   |
-| Controle de versão            | Git                                                   |
-| Construção da imagem          | Gentoo Catalyst + scripts próprios                    |
-| Instalação                    | ISO personalizada com instalador automatizado         |
-| Recuperação                   | Snapshots + kernel alternativo + mídia de recuperação |
+## 3. Ambientes de construção e ferramentas
 
-### **Hardware-alvo**
+Fluxo: Windows físico (desenvolvimento/orquestração) → WSL2 e Builder VM → Gentoo Custom ISO (sistema + instalador + recuperação) → Testing VM independente → instalação física.
 
-| Hardware     | Especificação                                 |
-| ------------ | --------------------------------------------- |
-| CPU          | Ryzen 7 5700X — 8C/16T                        |
-| GPU          | RTX 5060 Ti 16 GB Blackwell                   |
-| RAM          | 32 GB DDR4-3200 CL16, dual channel, 4 módulos |
-| Placa-mãe    | MSI B550M PRO-VDH                             |
-| SSD          | Fanxiang S660 2 TB PCIe 4.0                   |
-| Refrigeração | Water cooler 240 mm                           |
-| Monitor      | Full HD 144 Hz                                |
+- **WSL2 + Ubuntu:** scripts de construção, Git, aplicações Rust, bibliotecas Python, testes preliminares CUDA/IA, automação de builds, logs e benchmarks. Não é o ambiente principal de validação do SO: kernel e virtualização específicos da Microsoft.
+- **Gentoo Builder VM:** Gentoo completo com Portage, GCC/LLVM/Rust, Catalyst (stages e imagens LiveCD/LiveGUI), chroot; compilar kernel e binpkgs, empacotar sistema e gerar ISO inicializável. Compilar em filesystem Linux interno à VM, não em NTFS compartilhado.
+- **Gentoo Testing VM:** instalar a ISO em disco vazio, testar UEFI, particionamento, systemd, hardware virtual, Plasma (limitações gráficas), instalação/atualização de pacotes e recuperação; comprovar independência do ambiente de build.
+- **Windows:** WSL2 + Ubuntu (desenvolvimento/computação), VMware Workstation (virtualização), VS Code (edição), Git, Windows Terminal (gerenciar ambientes), PowerShell (automação), Rufus ou Ventoy (mídia), HWiNFO (hardware), CapFrameX (jogos), CrystalDiskMark (SSD). Preferir inicialmente VMware pela aceleração gráfica Linux virtual (OpenGL via Mesa, sem acesso direto à RTX); Hyper-V e QEMU como alternativas de compatibilidade.
 
-Essa configuração será tratada como nossa plataforma de referência.
+| VM | vCPU | RAM | Disco expansível | Firmware |
+|---|---:|---:|---:|---|
+| Builder | 12 de 16 | 22 de 32 GB | 300 GB | UEFI |
+| Testing | 8 | 12 GB | 100 GB | UEFI |
 
-# **2. Estratégia de construção dentro do Windows**
+Não executar ambas simultaneamente com essas alocações; encerrar WSL2 quando dispensável durante builds pesados. Reserva planejada: Builder 300 GB + Testing 100 GB + ISOs/versões anteriores 80 GB + WSL2/ferramentas 30 GB + benchmarks/auxiliares 40 GB = 550 GB. Discos expansíveis não ocupam necessariamente a capacidade total de imediato; verificar espaço livre real antes de começar.
 
-Utilizaremos três ambientes diferentes, cada um com uma responsabilidade específica.
+## 4. Repositório, automação e artefatos
 
-**Windows — máquina física**
+Nome provisório `gentoo-performance`. Registrar todas as alterações manuais e versionar configurações relevantes no Git; excluir binários compilados, ISOs, caches, senhas e chaves privadas do versionamento normal.
 
-Ambiente de desenvolvimento e orquestração
+Estrutura planejada (listas entre chaves representam entradas distintas):
 
-**WSL2**
-
-Desenvolvimento, scripts e testes CUDA
-
-**Gentoo Builder VM**
-
-Compilação do sistema e geração de imagens
-
-**Gentoo Custom ISO**
-
-Sistema compilado + instalador + recuperação
-
-**Gentoo Testing VM**
-
-Instalação limpa, boot, desktop e validação
-
-**Instalação física**
-
-Ryzen 5700X + RTX 5060 Ti + NVMe
-
-## **2.1. WSL2 — ambiente de desenvolvimento**
-
-Utilizaremos o WSL2 para:
-
-- Desenvolvimento dos scripts de construção.
-- Gerenciamento do repositório Git.
-- Desenvolvimento de aplicações em Rust.
-- Testes de bibliotecas Python.
-- Testes preliminares de CUDA e inteligência artificial.
-- Automação de builds.
-- Análise de logs e benchmarks.
-
-O WSL2 não será nosso ambiente principal de validação do sistema operacional, pois utiliza um kernel específico e uma infraestrutura de virtualização da Microsoft.
-
-## **2.2. Gentoo Builder VM — fábrica do sistema**
-
-Uma máquina virtual Linux completa, executando Gentoo, será responsável por construir nosso sistema operacional.
-
-Nela utilizaremos:
-
-- Portage.
-- GCC, LLVM e Rust.
-- Catalyst.
-- Chroot.
-- Compilação do kernel.
-- Construção de pacotes binários próprios.
-- Empacotamento do sistema.
-- Geração da ISO inicializável.
-
-O Catalyst é particularmente adequado para esse projeto porque é a ferramenta do ecossistema Gentoo destinada à construção de stages personalizados e imagens de instalação.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://emirror.d0a.io\&sz=32)
-
-Gentoo wiki+1
-
-
-
-## **2.3. Gentoo Testing VM — laboratório de validação**
-
-Uma segunda máquina virtual, independente da primeira, receberá nossa ISO.
-
-Isso permitirá comprovar que o sistema:
-
-- Instala corretamente em um disco vazio.
-- Inicializa via UEFI.
-- Cria as partições adequadamente.
-- Configura o systemd.
-- Reconhece o hardware virtual.
-- Inicia o ambiente KDE Plasma, dentro das limitações gráficas da VM.
-- Instala e atualiza pacotes.
-- Recupera-se de falhas.
-- Não depende do ambiente em que foi compilado.
-
-Essa separação é fundamental. Um sistema funcionar na máquina em que foi construído não significa que sua imagem de instalação funcione corretamente.
-
-# **3. Preparação do ambiente de desenvolvimento**
-
-## **3.1. Ferramentas instaladas no Windows**
-
-| Ferramenta         | Finalidade                                |
-| ------------------ | ----------------------------------------- |
-| WSL2 + Ubuntu      | Desenvolvimento e testes computacionais   |
-| VMware Workstation | Virtualização do Gentoo                   |
-| Visual Studio Code | Desenvolvimento e edição de configurações |
-| Git                | Versionamento                             |
-| Windows Terminal   | Gerenciamento dos ambientes               |
-| PowerShell         | Automação no Windows                      |
-| Rufus ou Ventoy    | Teste da mídia de instalação              |
-| HWiNFO             | Monitoramento do hardware                 |
-| CapFrameX          | Benchmark de jogos no Windows             |
-| CrystalDiskMark    | Benchmark do SSD                          |
-
-Escolheria inicialmente o VMware Workstation pela disponibilidade de aceleração gráfica virtual para convidados Linux. O driver gráfico virtual da VMware possui suporte a OpenGL através do Mesa, embora isso não equivalha ao acesso direto à RTX 5060 Ti.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://austriancoder.pages.freedesktop.org\&sz=32)
-
-austriancoder.pages.freedesktop.org+1
-
-
-
-Hyper-V e QEMU seriam alternativas, caso encontremos problemas de compatibilidade.
-
-## **3.2. Distribuição dos recursos da máquina**
-
-### **Gentoo Builder VM**
-
-Configuração inicial da máquina de compilação
-
-Processamento
-
-# **12 vCPUs**
-
-16 threads disponíveis
-
-Memória
-
-# **22 GB**
-
-32 GB disponíveis
-
-Disco virtual expansível
-
-# **300 GB**
-
-Firmware
-
-# **UEFI**
-
-### **Gentoo Testing VM**
-
-Configuração inicial da máquina de testes
-
-Processamento
-
-# **8 vCPUs**
-
-Memória
-
-# **12 GB**
-
-Disco virtual expansível
-
-# **100 GB**
-
-Firmware
-
-# **UEFI**
-
-Não executaremos as duas máquinas virtuais com essas alocações simultaneamente. Durante as compilações mais pesadas, também encerraremos o WSL2 quando não for necessário.
-
-### **Espaço reservado para o projeto**
-
-| Finalidade                       | Reserva estimada |
-| -------------------------------- | ---------------- |
-| Ambiente Builder                 | 300 GB           |
-| Ambiente Testing                 | 100 GB           |
-| Imagens ISO e versões anteriores | 80 GB            |
-| WSL2 e ferramentas               | 30 GB            |
-| Benchmarks e arquivos auxiliares | 40 GB            |
-| **Reserva total planejada**      | **550 GB**       |
-
-Os discos virtuais serão expansíveis, portanto não necessariamente ocuparão toda essa capacidade imediatamente. Precisaremos verificar o espaço livre real do seu SSD antes de iniciar.
-
-# **4. Organização do projeto**
-
-Não faremos alterações manuais sem registrá-las. Toda configuração relevante deverá estar em um repositório Git.
-
-Nome provisório do projeto: `gentoo-performance`.
-
-```
+```text
 gentoo-performance/
-│
-├── README.md
-├── CHANGELOG.md
-├── Makefile
-│
-├── config/
-│   ├── hardware/
-│   │   ├── zen3.conf
-│   │   ├── b550.conf
-│   │   └── blackwell.conf
-│   │
-│   ├── portage/
-│   │   ├── make.conf
-│   │   ├── package.use/
-│   │   ├── package.accept_keywords/
-│   │   ├── package.env/
-│   │   └── repos.conf/
-│   │
-│   ├── kernel/
-│   │   ├── generic.config
-│   │   ├── virtual.config
-│   │   ├── physical.config
-│   │   └── experimental.config
-│   │
-│   ├── systemd/
-│   ├── kde/
-│   ├── network/
-│   ├── storage/
-│   └── performance/
-│
-├── packages/
-│   ├── base.txt
-│   ├── desktop.txt
-│   ├── gaming.txt
-│   ├── ai.txt
-│   ├── rendering.txt
-│   └── development.txt
-│
-├── overlays/
-│   └── performance-overlay/
-│
-├── patches/
-│   ├── kernel/
-│   └── packages/
-│
-├── build/
-│   ├── bootstrap.sh
-│   ├── build-rootfs.sh
-│   ├── build-packages.sh
-│   ├── build-kernel.sh
-│   ├── build-stage4.sh
-│   └── build-iso.sh
-│
-├── installer/
-│   ├── disk.sh
-│   ├── filesystem.sh
-│   ├── deploy.sh
-│   ├── bootloader.sh
-│   └── firstboot.sh
-│
-├── catalyst/
-│   ├── catalyst.conf
-│   ├── stage4.spec
-│   └── livecd.spec
-│
-├── apps/
-│   ├── performance-daemon/
-│   ├── plasma-performance-applet/
-│   ├── spotlight/
-│   └── system-control/
-│
-├── tests/
-│   ├── boot/
-│   ├── installer/
-│   ├── desktop/
-│   ├── gaming/
-│   ├── compute/
-│   └── recovery/
-│
-├── benchmarks/
-├── manifests/
-├── docs/
-└── artifacts/
+  README.md, CHANGELOG.md, Makefile
+  config/
+    hardware/{zen3.conf,b550.conf,blackwell.conf}
+    portage/{make.conf,package.use/,package.accept_keywords/,package.env/,repos.conf/}
+    kernel/{generic.config,virtual.config,physical.config,experimental.config}
+    systemd/, kde/, network/, storage/, performance/
+  packages/{base,desktop,gaming,ai,rendering,development}.txt
+  overlays/performance-overlay/
+  patches/{kernel/,packages/}
+  build/{bootstrap,build-rootfs,build-packages,build-kernel,build-stage4,build-iso}.sh
+  installer/{disk,filesystem,deploy,bootloader,firstboot}.sh
+  catalyst/{catalyst.conf,stage4.spec,livecd.spec}
+  apps/{performance-daemon/,plasma-performance-applet/,spotlight/,system-control/}
+  tests/{boot/,installer/,desktop/,gaming/,compute/,recovery/}
+  benchmarks/, manifests/, docs/, artifacts/
 ```
 
-Essa estrutura separa as configurações do sistema, os scripts de construção, os programas próprios e os artefatos gerados.
+Interface própria a implementar (não comandos nativos do Gentoo): `make bootstrap`, `make rootfs`, `make packages`, `make kernel`, `make stage4`, `make iso`, `make test`, `make release`. Meta: reconstrução integral com `make release`.
 
-Os binários compilados, imagens ISO, caches, senhas e chaves privadas ficarão fora do versionamento normal do Git.
+Usar Catalyst + automação específica de instalação, não clonar disco virtual (evitar transportar configurações da VM). Quatro artefatos:
 
-## **4.1. Pipeline automatizado**
+- `gentoo-zen3-stage4.tar.zst`: sistema completo pré-compilado/configurado, pronto para extração no SSD.
+- `binpkgs/`: repositório privado de pacotes Zen 3, reutilizável para reinstalações/alterações sem recompilação.
+- `gentoo-performance-amd64.iso`: Live inicializável + instalador + imagem do sistema.
+- `gentoo-performance-rescue.iso`: ambiente independente para reparo, snapshots e reinstalação do bootloader.
 
-Ao final do desenvolvimento, teremos comandos próprios semelhantes a estes:
+A instalação extrairá Stage 4, configurará a máquina e instalará o bootloader, sem recompilar Plasma, GCC, Firefox e bibliotecas. ISO: base/bibliotecas compiladas; Portage/USE flags configurados; kernel personalizado compilado e kernel de recuperação incluído; NVIDIA pré-compilado para os kernels correspondentes; Plasma e apps nativas instalados, Plasma/PipeWire/temas/atalhos/perfis configurados; infraestrutura de snapshots; Steam conforme licença; Vulkan instalado; CUDA instalado ou no bundle de IA. Usuário/senha, particionamento, UUIDs e identificadores definidos/gerados na instalação. Modelos de IA em bundle opcional; biblioteca de jogos instalada depois. Separar modelos e jogos da ISO principal para evitar reconstruções enormes.
 
-```
-make bootstrap
-make rootfs
-make packages
-make kernel
-make stage4
-make iso
-make test
-make release
-```
+## 5. Compilação e reprodutibilidade
 
-A ideia é que, posteriormente, seja possível reconstruir o sistema inteiro através de um único comando:
+Compilar uma vez na Builder e reutilizar binpkgs via Portage. Configuração inicial conservadora:
 
-```
-make release
-```
-
-Esses comandos são a interface que desenvolveremos para o projeto, não comandos existentes do Gentoo.
-
-# **5. Estratégia de geração da imagem de instalação**
-
-Esta será uma das decisões mais importantes do projeto.
-
-Não criaremos simplesmente uma cópia do disco virtual. Isso poderia transportar configurações específicas da máquina virtual para seu computador físico.
-
-Separaremos o sistema em quatro artefatos.
-
-**Stage 4 personalizado**
-
-gentoo-zen3-stage4.tar.zst
-
-Sistema completo, compilado e configurado, pronto para ser extraído no SSD.
-
-**Repositório de binários próprio**
-
-binpkgs/
-
-Pacotes já compilados para Zen 3, permitindo reinstalações e alterações sem recompilar tudo.
-
-**ISO de instalação**
-
-gentoo-performance-amd64.iso
-
-Ambiente inicializável contendo nosso instalador e a imagem do sistema.
-
-**ISO de recuperação**
-
-gentoo-performance-rescue.iso
-
-Ambiente independente para reparação, recuperação de snapshots e reinstalação do bootloader.
-
-O Catalyst oferece suporte à construção de stages e imagens LiveCD/LiveGUI personalizadas. Nossa automação utilizará essa infraestrutura, acrescentando a lógica específica de instalação.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://emirror.d0a.io\&sz=32)
-
-Gentoo wiki+1
-
-
-
-## **5.1. Como funcionará nossa ISO**
-
-A instalação física consistirá principalmente em extrair nosso Stage 4, criar as configurações específicas da máquina e instalar o bootloader.
-
-Não será necessário compilar o KDE Plasma, o GCC, o Firefox e todas as bibliotecas durante a instalação.
-
-## **5.2. O que estará pronto na ISO**
-
-| Componente              | Situação planejada                            |
-| ----------------------- | --------------------------------------------- |
-| Sistema base Gentoo     | Compilado                                     |
-| Bibliotecas do sistema  | Compiladas                                    |
-| Portage                 | Configurado                                   |
-| USE Flags               | Configuradas                                  |
-| Kernel personalizado    | Compilado                                     |
-| Kernel de recuperação   | Incluído                                      |
-| Driver NVIDIA           | Pré-compilado para os kernels correspondentes |
-| KDE Plasma Desktop      | Instalado e configurado                       |
-| PipeWire                | Configurado                                   |
-| Steam                   | Incluído, conforme licenciamento              |
-| Vulkan                  | Instalado                                     |
-| CUDA                    | Instalado ou disponível no bundle de IA       |
-| Aplicações nativas      | Instaladas                                    |
-| Temas e atalhos         | Configurados                                  |
-| Perfis de desempenho    | Configurados                                  |
-| Snapshots               | Infraestrutura preparada                      |
-| Usuário e senha         | Definidos durante a instalação                |
-| Particionamento         | Definido durante a instalação                 |
-| UUIDs e identificadores | Gerados durante a instalação                  |
-| Modelos de IA           | Bundle opcional                               |
-| Biblioteca de jogos     | Instalação posterior                          |
-
-Separaria os modelos de IA e os arquivos de jogos da ISO principal para evitar reconstruir uma imagem enorme a cada alteração no sistema operacional.
-
-# **6. Estratégia de compilação**
-
-## **6.1. Compilar uma vez e reutilizar**
-
-O Portage possui suporte nativo à geração de pacotes binários. Podemos compilar um pacote na Builder VM, armazená-lo e instalá-lo posteriormente sem repetir a compilação.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://emirror.d0a.io\&sz=32)
-
-Gentoo wiki+1
-
-
-
-Configuração inicial:
-
-```
+```bash
 COMMON_FLAGS="-march=znver3 -O2 -pipe"
-
 CFLAGS="${COMMON_FLAGS}"
 CXXFLAGS="${COMMON_FLAGS}"
 FCFLAGS="${COMMON_FLAGS}"
 FFLAGS="${COMMON_FLAGS}"
-
 RUSTFLAGS="-C target-cpu=znver3"
-
 MAKEOPTS="-j12"
-
 FEATURES="buildpkg"
-
 PKGDIR="/var/cache/binpkgs"
 DISTDIR="/var/cache/distfiles"
-
 VIDEO_CARDS="nvidia"
 ```
 
-Os perfis de teste virtual utilizarão configurações gráficas adicionais, como Mesa com suporte ao dispositivo virtual.
+Usar `-march=znver3` (suportado pelo GCC), não `native`: o hypervisor pode expor CPU/instruções diferentes do Ryzen físico. Verificar AVX2, FMA e demais instruções na VM para evitar falhas de programas recém-compilados durante build/testes. Perfis virtuais acrescentam Mesa e suporte ao dispositivo gráfico virtual.
 
-### **Por que usar&#x20;**`znver3`**&#x20;e não&#x20;**`native`**?**
+Perfis: `generic` (Live/recuperação, ampla compatibilidade); `zen3` (produção); `experimental` (LTO, PGO, BOLT, patches). Experimental não substitui automaticamente produção: exigir ganhos e estabilidade comprovados.
 
-A máquina virtual pode apresentar um conjunto de instruções diferente daquele disponível no processador físico.
+Manifesto por build: commits do projeto e repositório Gentoo; versão estável do Plasma e commits de repositórios adicionais, se usados; versões GCC/LLVM/Rust, kernel/patches, NVIDIA/CUDA; USE flags/opções de compilação; lista completa de pacotes; SHA-256 dos artefatos. Reproduzir a mesma configuração lógica; identidade binária byte a byte é meta adicional, não garantia inicial.
 
-Ao utilizar explicitamente:
+## 6. Roadmap (16 fases, estado inicial: 0/16, 0%)
 
-```
--march=znver3
-```
+Cada fase tem objetivo, entregáveis e critérios de aprovação. Não migrar fisicamente antes de aprovar componentes essenciais.
 
-estamos direcionando o código ao Ryzen 5700X, independentemente da identificação de CPU apresentada pelo hypervisor. Esse alvo é suportado pelo GCC.&#x20;
+### 00 — Preparação e benchmarks do Windows
 
-[image](https://www.google.com/s2/favicons?domain=https://gcc.gnu.org\&sz=32)
+Estabelecer referência objetiva: inventário e temperaturas (HWiNFO), RAM/Infinity Fabric (ZenTimings), CPU (Cinebench), GPU (3DMark ou jogos), jogos (CapFrameX), SSD (CrystalDiskMark), IA (llama-bench), renderização (Blender Benchmark), backup em disco externo/armazenamento independente.
 
-gcc.gnu.org+1
+Registrar FPS médio, 1%/0,1% lows, frametime, temperaturas, frequências, potência, uso de GPU e memória; verificar BIOS, Resizable BAR, velocidade PCIe negociada, FCLK e saúde do SSD. Aprovação: benchmarks registrados, hardware estável e backup verificável.
 
+### 01 — Laboratório virtual
 
+Instalar WSL2/Ubuntu e hypervisor; criar Builder e Testing com UEFI/discos virtuais; instalar Gentoo oficial na Builder, configurar SSH/Git, testar AVX2/FMA e demais instruções relevantes, criar snapshot inicial. Entrega: Builder funcional e Testing independente (ver seção 3).
 
-Entretanto, verificaremos se as instruções necessárias, incluindo AVX2 e FMA, estão efetivamente disponíveis no ambiente virtual. Caso contrário, programas recém-compilados poderão falhar durante a própria construção ou execução dos testes.
+### 02 — Gentoo base e Portage
 
-## **6.2. Três perfis de construção**
+Construir rootfs a partir de Stage 3 oficial AMD64/systemd/glibc/multilib. Configurar perfil/repositórios/flags do Portage, Zen 3 e `CPU_FLAGS_X86` (`cpuid2cpuflags` no hardware físico + informações conhecidas do CPU, sem depender só da VM), português brasileiro/UTF-8, `America/Sao_Paulo`, NetworkManager, systemd, Polkit/firewall/permissões, estrutura de usuários para instalação, limites do journald e política de pacotes estáveis. Aprovação: rootfs funcional, dependências resolvidas e sem serviços desnecessários.
 
-| Perfil         | Finalidade                                      |
-| -------------- | ----------------------------------------------- |
-| `generic`      | Mídia Live e recuperação, ampla compatibilidade |
-| `zen3`         | Sistema principal otimizado para seu Ryzen      |
-| `experimental` | Testes com LTO, PGO, BOLT e patches adicionais  |
+### 03 — Compilação e binpkgs
 
-O perfil experimental nunca substituirá automaticamente o perfil principal sem apresentar resultados melhores e estabilidade comprovada.
+Ordem: (1) GCC/binutils/glibc/LLVM/Rust; (2) systemd/Coreutils/Bash/bibliotecas; (3) Mesa/DRM/Wayland/Vulkan; (4) PipeWire/FFmpeg; (5) Plasma estável/dependências; (6) jogos/IA/navegação/produtividade. Começar com opções conservadoras e controlar versões/dependências. Exemplos a incorporar aos scripts:
 
-## **6.3. Versionamento e reprodutibilidade**
-
-Cada build deverá registrar:
-
-- Commit do repositório do projeto.
-- Commit do repositório de pacotes Gentoo.
-- Versão estável do KDE Plasma e commit dos repositórios adicionais, se utilizados.
-- Versões do GCC, LLVM e Rust.
-- Versão do kernel e patches.
-- Versão dos drivers NVIDIA e CUDA.
-- USE Flags e opções de compilação.
-- Lista completa de pacotes.
-- Hash SHA-256 dos artefatos.
-
-Isso permitirá reconstruir a mesma configuração lógica. Reprodutibilidade binária byte a byte será uma meta adicional, não uma garantia inicial.
-
-# **7. Roadmap de desenvolvimento**
-
-Dividiremos o projeto em 16 fases. Cada fase terá um objetivo, entregáveis e critérios de aprovação. Não avançaremos para a instalação física enquanto os componentes essenciais não estiverem aprovados.
-
-### **Controle de desenvolvimento**
-
-0%
-
-0 de 16 fases concluídas
-
-00
-
-Preparação e benchmarks do Windows
-
-01
-
-Construção do laboratório virtual
-
-02
-
-Gentoo base e Portage
-
-03
-
-Compilação e repositório de binários
-
-04
-
-Engenharia do kernel
-
-05
-
-Drivers e aceleração gráfica
-
-06
-
-KDE Plasma Desktop
-
-07
-
-Gaming Stack
-
-08
-
-Inteligência artificial local
-
-09
-
-Navegação e renderização
-
-10
-
-Armazenamento e segurança
-
-11
-
-Experiência macOS
-
-12
-
-Gerenciador de desempenho em Rust
-
-13
-
-Stage 4, instalador e ISO
-
-14
-
-Validação em máquinas virtuais
-
-15
-
-Instalação física e otimização final
-
-## **Fase 00 — Preparação e benchmarks do Windows**
-
-**Objetivo:** estabelecer uma referência objetiva para comparar nosso Linux com seu sistema atual.
-
-| Tarefa                               | Ferramenta                                  |
-| ------------------------------------ | ------------------------------------------- |
-| Inventário completo do hardware      | HWiNFO                                      |
-| Verificação da RAM e Infinity Fabric | ZenTimings                                  |
-| Benchmark de CPU                     | Cinebench                                   |
-| Benchmark de GPU                     | 3DMark ou benchmarks de jogos               |
-| Benchmark de jogos                   | CapFrameX                                   |
-| Benchmark do SSD                     | CrystalDiskMark                             |
-| Benchmark de IA                      | llama-bench                                 |
-| Benchmark de renderização            | Blender Benchmark                           |
-| Monitoramento térmico                | HWiNFO                                      |
-| Backup de dados                      | Disco externo ou armazenamento independente |
-
-Registraremos FPS médio, 1% lows, 0,1% lows, frametime, temperaturas, frequências, potência, utilização da GPU e consumo de memória.
-
-Também verificaremos a versão da BIOS, o estado do Resizable BAR, a velocidade negociada do PCIe, o FCLK e a integridade do SSD.
-
-**Critério de aprovação:** benchmarks registrados, hardware estável e backup verificável dos dados importantes.
-
-## **Fase 01 — Construção do laboratório virtual**
-
-**Objetivo:** criar o ambiente isolado de desenvolvimento.
-
-Tarefas:
-
-- Instalar WSL2 e Ubuntu.
-- Instalar o hypervisor.
-- Criar as máquinas Builder e Testing.
-- Configurar UEFI e discos virtuais.
-- Instalar o Gentoo oficial na Builder VM.
-- Configurar acesso por SSH e Git.
-- Testar suporte a AVX2, FMA e demais instruções relevantes.
-- Criar snapshot inicial da Builder VM.
-
-**Entregável:** Gentoo Builder funcional e ambiente de testes independente.
-
-O sistema de compilação permanecerá em um sistema de arquivos Linux dentro da VM, evitando compilar diretamente em diretórios NTFS compartilhados com o Windows.
-
-## **Fase 02 — Gentoo base e Portage**
-
-**Objetivo:** construir nosso primeiro sistema raiz personalizado.
-
-Partiremos de um Stage 3 oficial AMD64 com systemd, glibc e multilib.
-
-Configurações:
-
-| Área          | Trabalho                                    |
-| ------------- | ------------------------------------------- |
-| Portage       | Perfil, repositórios e flags                |
-| CPU           | Alvo Zen 3 e CPU_FLAGS_X86                  |
-| Localização   | Português brasileiro e UTF-8                |
-| Fuso horário  | America/Sao_Paulo                           |
-| Rede          | NetworkManager                              |
-| Inicialização | systemd                                     |
-| Segurança     | Polkit, firewall e permissões               |
-| Usuários      | Estrutura para criação durante a instalação |
-| Logs          | Journald com limites adequados              |
-| Atualizações  | Política de pacotes estáveis                |
-
-Utilizaremos `cpuid2cpuflags` no hardware físico, complementando com as informações conhecidas do processador para não depender exclusivamente da CPU apresentada na VM.
-
-**Critério de aprovação:** sistema raiz funcional, resolução correta de dependências e ausência de serviços desnecessários.
-
-## **Fase 03 — Compilação e repositório de binários**
-
-**Objetivo:** construir os componentes reutilizáveis do sistema.
-
-Ordem inicial de trabalho:
-
-1. Toolchain: GCC, binutils, glibc, LLVM e Rust.
-2. Sistema base: systemd, Coreutils, Bash e bibliotecas.
-3. Infraestrutura gráfica: Mesa, DRM, Wayland e Vulkan.
-4. Infraestrutura multimídia: PipeWire e FFmpeg.
-5. Desktop: KDE Plasma estável e suas dependências.
-6. Aplicações de jogos, IA, navegação e produtividade.
-
-Executaremos inicialmente uma configuração conservadora de compilação, mantendo o controle de versões e dependências.
-
-Exemplos de comandos que serão incorporados aos scripts:
-
-```
+```bash
 emerge --pretend --verbose --update --deep --newuse @world
-```
-
-```
 emerge --ask --update --deep --newuse @world
-```
-
-```
 emerge --ask --emptytree @world
 ```
 
-O último comando recompila a árvore de dependências do conjunto selecionado. Será usado em builds controlados, não indiscriminadamente.
+`--emptytree` recompila a árvore de dependências do conjunto selecionado: usar somente em builds controlados. Entrega: repositório privado de binpkgs otimizados + manifesto.
 
-**Entregável:** repositório privado de pacotes binários otimizados e manifesto de construção.
+### 04 — Engenharia do kernel
 
-## **Fase 04 — Engenharia do kernel**
+Variantes: K0 Recovery (abrangente, instalação/recuperação); K1 Virtual (VMware/VirtIO/Hyper-V); K2 Zen 3 (produção física); K3 Experimental (patches, sched_ext, ajustes avançados). Basear K2 no inventário físico e em configuração Gentoo funcional; não gerar diretamente com `make localmodconfig` na VM, pois selecionaria módulos do hardware virtual em vez da MSI B550M PRO-VDH.
 
-**Objetivo:** construir kernels direcionados para nossa plataforma sem comprometer a recuperação do sistema.
+Avaliar Zen 3/SMT/AMD P-State; Dynamic Preemption; timer 250 vs 1000 Hz; EEVDF/sched_ext; THP/Huge Pages/PSI; io_uring/NVMe multiqueue; MSI/MSI-X/gerenciamento PCI; KVM AMD/IOMMU; mitigações/seccomp/namespaces; perf/eBPF/tracing seletivo. Manter drivers gráficos virtuais no K1 e físicos necessários no K2; compilar módulos NVIDIA separadamente por kernel aplicável e gerar initramfs compatíveis (microcódigo AMD, armazenamento, recuperação). Aprovação: kernels compilados sem erros, boot virtual funcional, kernel físico empacotado com módulos correspondentes.
 
-### **Variantes do kernel**
+### 05 — Drivers e aceleração gráfica
 
-**K0 — Recovery**
+Preparar driver NVIDIA compatível com Blackwell e Open Kernel Modules; CUDA SM 12.0; Vulkan loader/bibliotecas NVIDIA; OpenGL GLVND; Wayland DRM KMS/sincronização explícita; XWayland para jogos/apps; bibliotecas gráficas 32/64 bits; NVENC/NVDEC; Mesa virtual/fallback. Builder pode compilar/empacotar módulos sem acesso direto à RTX; carregamento e validação reais só no hardware físico.
 
-Recuperação
+### 06 — KDE Plasma Desktop
 
-Kernel abrangente para instalação e recuperação
+Usar a versão mais recente marcada estável para AMD64 no snapshot Gentoo fixado para cada build (snapshot atual: Plasma 6.7.6 estável). Atualizar snapshot apenas por decisão explícita registrada no manifesto; não habilitar keywords de teste globalmente para obter versão mais nova.
 
-**K1 — Virtual**
+Sessão padrão Wayland + XWayland; configurar KWin, painel/launcher, SDDM, Dolphin, Konsole, Configurações do Sistema, notificações e workspaces. Manter seleção de componentes/USE flags enxuta e registrada; adaptar experiência ao macOS, aplicar defaults a novos usuários sem depender da home da Builder. Definir integração gráfica Rust conforme necessidade, interfaces KDE/D-Bus quando aplicável. Aprovação: Plasma inicia na Testing VM, navegação, atalhos, notificações, apps e sessão funcionam; NVIDIA validada fisicamente.
 
-Laboratório
+### 07 — Gaming Stack
 
-Drivers VMware, VirtIO ou Hyper-V
+Steam (gerenciar jogos), Proton (compatibilidade Windows), ProtonUp-Qt ou equivalente (versões alternativas), DXVK (DirectX → Vulkan), VKD3D-Proton (DX12), Gamescope (sessões de jogos), GameMode (desempenho), MangoHud (FPS/frametime), Lutris (outras plataformas), Wine (compatibilidade adicional), SDL (multimídia), gamepads/udev (controles).
 
-**K2 — Zen 3**
+Criar matriz de compatibilidade dos jogos usados; testar Vulkan nativo, DirectX/DXVK/VKD3D, DLSS, ray tracing, NVIDIA Reflex, VRR se suportado, shader cache, áudio/microfone, controles e anticheat. VM valida instalação, dependências e abertura de apps, não FPS comparativo com Windows.
 
-Produção
+### 08 — IA local
 
-Kernel personalizado para o computador físico
+Aproveitar 16 GB VRAM da RTX 5060 Ti Blackwell/SM 12.0: CUDA, cuBLAS, cuDNN, TensorRT; llama.cpp (LLMs quantizados), PyTorch (computação), Ollama (modelos), ComfyUI (imagens), assistente/automações/apps integradas ao Plasma. WSL2 permite CUDA real via driver NVIDIA do Windows; não instalar driver gráfico Linux convencional dentro do WSL2 (orientação NVIDIA).
 
-**K3 — Experimental**
+Testes preliminares:
 
-Experimental
-
-Patches, sched_ext e ajustes avançados
-
-O kernel físico será construído com base no inventário de hardware e em uma configuração conhecida e funcional do Gentoo.
-
-Não utilizaremos `make localmodconfig` dentro da VM para gerar diretamente o kernel físico, porque ele selecionaria os módulos carregados pelo hardware virtual, e não os necessários à sua MSI B550M PRO-VDH.
-
-### **Áreas de otimização**
-
-| Área          | Configurações a avaliar          |
-| ------------- | -------------------------------- |
-| CPU           | Zen 3, SMT e AMD P-State         |
-| Preempção     | Dynamic Preemption               |
-| Timer         | 250 Hz contra 1000 Hz            |
-| Scheduler     | EEVDF e sched_ext                |
-| Memória       | THP, Huge Pages e PSI            |
-| I/O           | io_uring e NVMe multiqueue       |
-| PCIe          | MSI/MSI-X e gerenciamento PCI    |
-| Virtualização | KVM AMD e IOMMU                  |
-| Segurança     | Mitigações, seccomp e namespaces |
-| Profiling     | perf, eBPF e tracing seletivo    |
-
-Manteremos os drivers de vídeo virtual no kernel de testes, e os drivers físicos necessários no kernel de produção.
-
-Os módulos NVIDIA serão compilados separadamente para cada kernel que os utilizará. Também geraremos initramfs compatíveis, incluindo microcódigo AMD e os componentes necessários ao armazenamento e à recuperação.
-
-**Critério de aprovação:** kernels compilados sem erros, kernel virtual inicializando corretamente e kernel físico empacotado com seus módulos correspondentes.
-
-## **Fase 05 — Drivers e aceleração gráfica**
-
-**Objetivo:** preparar toda a infraestrutura NVIDIA e gráfica.
-
-| Componente       | Configuração                           |
-| ---------------- | -------------------------------------- |
-| NVIDIA           | Driver compatível com Blackwell        |
-| Módulo do kernel | NVIDIA Open Kernel Modules             |
-| CUDA             | Toolchain compatível com SM 12.0       |
-| Vulkan           | Loader e bibliotecas NVIDIA            |
-| OpenGL           | GLVND                                  |
-| Wayland          | DRM KMS e sincronização explícita      |
-| XWayland         | Compatibilidade com jogos e aplicações |
-| Multilib         | Bibliotecas gráficas 32 e 64 bits      |
-| Vídeo            | NVENC e NVDEC                          |
-| Mesa             | Renderização virtual e fallback        |
-
-A compilação e o empacotamento dos módulos NVIDIA podem ser feitos na Builder VM, mesmo sem a RTX disponível diretamente ao sistema convidado.
-
-O carregamento real desses módulos e a validação do driver dependerão da execução física.
-
-## **Fase 06 — KDE Plasma Desktop**
-
-**Objetivo:** construir e validar o ambiente KDE Plasma principal.
-
-Usaremos a versão mais recente marcada como estável para AMD64 no repositório Gentoo fixado para cada build. A atualização do snapshot será uma decisão explícita, registrada no manifesto; não habilitaremos keywords de teste globalmente para obter uma versão mais recente. O snapshot atual oferece Plasma 6.7.6 estável; versões futuras dependerão do snapshot adotado.
-
-A sessão padrão será Wayland, com XWayland para compatibilidade. Configuraremos KWin, painel e lançador do Plasma, SDDM, Dolphin, Konsole, Configurações do Sistema, notificações e áreas de trabalho. A seleção final de componentes e USE flags será registrada e mantida enxuta.
-
-A interface deverá poder ser adaptada à experiência inspirada no macOS. Configurações padrão serão aplicadas a novos usuários sem depender do diretório pessoal da Builder VM. A integração gráfica de ferramentas próprias em Rust será decidida conforme a necessidade, usando interfaces adequadas ao KDE e D-Bus quando aplicável.
-
-**Critério de aprovação:** desktop inicializando na Testing VM, navegação funcional, atalhos, notificações, aplicativos e gerenciamento de sessão funcionando. A validação da NVIDIA física será feita no hardware alvo.
-
-## **Fase 07 — Gaming Stack**
-
-**Objetivo:** preparar a infraestrutura completa para jogos.
-
-| Pacote ou tecnologia       | Função                                |
-| -------------------------- | ------------------------------------- |
-| Steam                      | Gerenciamento de jogos                |
-| Proton                     | Compatibilidade Windows               |
-| ProtonUp-Qt ou equivalente | Gerenciamento de versões alternativas |
-| DXVK                       | DirectX para Vulkan                   |
-| VKD3D-Proton               | DirectX 12                            |
-| Gamescope                  | Sessões especializadas de jogos       |
-| GameMode                   | Gerenciamento de desempenho           |
-| MangoHud                   | Monitoramento de FPS e frametime      |
-| Lutris                     | Jogos de outras plataformas           |
-| Wine                       | Compatibilidade adicional             |
-| SDL                        | Infraestrutura multimídia             |
-| Gamepad e udev             | Suporte a controles                   |
-
-Também criaremos uma matriz de compatibilidade para os jogos que você utiliza.
-
-Testaremos posteriormente:
-
-- Vulkan nativo.
-- DirectX via DXVK e VKD3D.
-- DLSS e Ray Tracing.
-- NVIDIA Reflex.
-- VRR, se seu monitor suportar.
-- Shader cache.
-- Áudio e microfone.
-- Controles.
-- Anticheat.
-
-A VM servirá para verificar instalação, dependências e inicialização de aplicações. Não será utilizada para concluir que os FPS serão melhores ou piores do que no Windows.
-
-## **Fase 08 — Inteligência artificial local**
-
-**Objetivo:** aproveitar plenamente os 16 GB de VRAM da RTX 5060 Ti.
-
-**RTX 5060 Ti — Blackwell**
-
-16 GB VRAM · SM 12.0
-
-**CUDA · cuBLAS · cuDNN · TensorRT**
-
-**llama.cpp**
-
-LLMs quantizados
-
-**PyTorch**
-
-Framework computacional
-
-**Ollama**
-
-Gerenciamento de modelos
-
-**ComfyUI**
-
-Geração de imagens
-
-**Aplicações e integração com o KDE Plasma**
-
-Assistente local, automações e ferramentas próprias
-
-Aqui o WSL2 terá um papel especialmente importante. Ele permite utilizar a RTX através do driver NVIDIA instalado no Windows e testar cargas CUDA reais antes da migração.
-
-A NVIDIA orienta que não se instale o driver gráfico Linux convencional dentro do WSL2, pois o acesso à GPU é fornecido pelo driver do Windows.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://docs.nvidia.com\&sz=32)
-
-CUDA on WSL 13.5 documentation+1
-
-
-
-Os testes preliminares incluirão:
-
-```
+```bash
 nvidia-smi
 ```
 
-```
-import torchprint(torch.cuda.is_available())print(torch.cuda.get_device_name(0))print(torch.cuda.get_device_capability(0))
+```python
+import torch
+print(torch.cuda.is_available())
+print(torch.cuda.get_device_name(0))
+print(torch.cuda.get_device_capability(0))
 ```
 
-Para o `llama.cpp`, prepararemos uma configuração de build semelhante a:
+Build inicial proposto para llama.cpp (validar opções na versão escolhida):
 
-```
-cmake -S . -B build \
-  -DGGML_CUDA=ON \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CUDA_ARCHITECTURES=120
-
+```bash
+cmake -S . -B build -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120
 cmake --build build -j12
 ```
 
-A compatibilidade das opções será validada para a versão efetivamente selecionada.
+Usar ambientes Python isolados e arquivos de dependências versionados para não interferir no SO. Aprovação: CUDA funcional no WSL2, ambientes reproduzíveis e stack preparada no Gentoo.
 
-Usaremos ambientes Python isolados e arquivos de dependências versionados para impedir que bibliotecas de IA interfiram nas dependências do sistema operacional.
+### 09 — Navegação e renderização
 
-**Critério de aprovação:** execução CUDA funcional no WSL2, ambientes de IA reproduzíveis e stack correspondente preparada no Gentoo.
+Firefox: PGO/LTO conforme suporte do pacote; Chromium: comparar binário vs compilação própria; FFmpeg: SIMD/NVENC/NVDEC/CUDA; Blender: CUDA/OptiX; Kdenlive ou equivalente: edição de vídeo; mpv: reprodução acelerada; OBS Studio: captura/codificação GPU. Confirmar uso efetivo da GPU por aplicação, não apenas disponibilidade da aceleração.
 
-## **Fase 09 — Navegação e renderização**
+### 10 — Armazenamento e segurança
 
-**Objetivo:** maximizar o desempenho das duas prioridades restantes.
+Proposta Linux exclusivo após migração completa no Fanxiang S660 2 TB: EFI 2 GiB + Btrfs no restante, com subvolumes sem tamanhos fixos, compartilhando capacidade:
 
-| Aplicação               | Estratégia                                   |
-| ----------------------- | -------------------------------------------- |
-| Firefox                 | PGO e LTO, conforme suporte do pacote        |
-| Chromium                | Avaliação entre binário e compilação própria |
-| FFmpeg                  | SIMD, NVENC, NVDEC e CUDA                    |
-| Blender                 | CUDA e OptiX                                 |
-| Kdenlive ou equivalente | Edição de vídeos                             |
-| mpv                     | Reprodução acelerada por hardware            |
-| OBS Studio              | Captura e codificação por GPU                |
+- `@root` SO; `@home` arquivos pessoais; `@games` Steam/jogos; `@ai` modelos; `@render` projetos de vídeo; `@cache` caches/temporários; `@snapshots` snapshots; `@swap` swapfile Btrfs (sem compressão/CoW e demais requisitos).
 
-Verificaremos se as aplicações efetivamente utilizam a GPU. Ter aceleração por hardware disponível não significa que todos os programas estejam configurados para utilizá-la.
+Em dual boot, preservar partições Windows. Implementar Snapper ou equivalente, backups externos (snapshots não os substituem), TRIM periódico, monitoramento SMART/NVMe, firewall, opção LUKS2.
 
-## **Fase 10 — Armazenamento e segurança**
+### 11 — Experiência inspirada no macOS
 
-**Objetivo:** preparar o sistema de arquivos, recuperação e manutenção.
+Priorizar produtividade integrada, não apenas aparência. Reutilizar funcionalidades do Plasma; desenvolver componentes próprios somente se não houver solução adequada.
 
-### **Estrutura física proposta**
+| Prioridade | Recurso macOS → implementação |
+|---|---|
+| Alta | Dock → painel Plasma como dock; barra superior → painel Plasma; Spotlight → launcher + indexador próprio; Mission Control → visão geral/workspaces Plasma; Finder → Dolphin; Quick Look → preview integrado/extensões; Spaces → workspaces; Control Center → applet próprio; Time Machine → Btrfs + Restic; Keychain → Secret Service |
+| Média | AirDrop → LocalSend; FileVault → LUKS2; Automator → motor próprio; Activity Monitor → monitor Rust; Stage Manager → gerenciamento de janelas KWin |
+| Baixa | Universal Clipboard → integração própria ou KDE Connect |
+| Experimental | Apple Intelligence → assistente IA local |
 
-### **Fanxiang S660 — 2 TB**
+Aplicações próprias em Rust, empacotadas no overlay para instalação/atualização/remoção pelo Portage:
 
-Exemplo de instalação exclusivamente Linux, após migração completa.
+- **Spotlight Engine:** busca de arquivos, apps, documentos, cálculos, comandos e IA local; Tantivy, SQLite, Plasma.
+- **System Control Center:** áudio, rede, monitores, desempenho, GPU e serviços; D-Bus, Plasma.
+- **System Monitor:** CPU, GPU, RAM, VRAM, SSD, temperaturas e processos; NVML, sysfs, Plasma.
+- **Automation Engine:** automações locais, gatilhos, atalhos e tarefas; Tokio, systemd, D-Bus.
+- **Local Intelligence:** assistente desktop com modelos executados na RTX 5060 Ti; llama.cpp, CUDA, Plasma.
 
-Btrfs
+### 12 — Gerenciador de desempenho em Rust
 
-Representação ilustrativa, não proporcional.
+`Performance Engine` (nome provisório): serviço central que adapta recursos à atividade via interfaces kernel, systemd, cgroups, D-Bus e NVIDIA; pode detectar jogos/cargas IA e sugerir mudança de perfil. Perfis: Gaming, AI Compute, Desktop, Rendering. Protótipo Gaming: CPU baixa latência, GPU prioriza gráficos, scheduler Gaming se validado, descarregar modelos IA ociosos, armazenamento prioriza tarefas interativas, pausar indexação; maximizar estabilidade de FPS e reduzir frametime. Protótipo apenas conceitual, sem alterar desempenho real. Não criar scheduler do zero inicialmente; usar mecanismos existentes e medir resultados.
 
-**EFI**
+### 13 — Stage 4, instalador e ISO
 
-2 GiB
+Instalador inicialmente Bash, com validação rigorosa; GUI integrada ao KDE opcional posteriormente, tecnologia a definir. Artefatos e conteúdo conforme seção 4.
 
-**Btrfs**
+Fluxo obrigatório, em ordem:
 
-Restante do SSD
+1. Boot pelo pendrive (UEFI + Live).
+2. Detectar CPU, GPU, memória, NVMe e rede.
+3. Selecionar disco e modo (limpo, dual boot ou recuperação).
+4. Definir usuário, senha, hostname e criptografia.
+5. Mostrar partições afetadas e confirmar operações no disco.
+6. Extrair Stage 4.
+7. Configurar fstab, UUIDs, initramfs e serviços da máquina.
+8. Instalar systemd-boot e entradas de recuperação.
+9. Verificar integridade, permissões e arquivos essenciais.
+10. Reiniciar e realizar primeiro login no Plasma.
 
-@root
+Segurança obrigatória: validar identidade/capacidade do disco, partições existentes, presença do Windows, mostrar operações destrutivas, confirmar explicitamente antes de qualquer formatação, verificar integridade do Stage 4 e registrar logs. Não incluir senhas, identificadores (inclusive `machine-id`, conforme systemd) ou chaves SSH privadas da Builder.
 
-Sistema operacional
+Edições (tamanhos iniciais estimados, dependentes de pacotes/compressão):
 
-@home
+- **Performance Core (4–8 GB):** base, Plasma, drivers, ferramentas essenciais, kernel.
+- **Performance Full (10–25 GB):** Core + jogos, IA, renderização, desenvolvimento; principal imagem de migração, instalação básica offline. Logins, jogos, modelos e componentes com restrições de distribuição podem exigir internet posteriormente.
+- **Performance Recovery (1–2 GB):** kernel abrangente e ferramentas de recuperação.
 
-Arquivos pessoais
+Usar mídia que suporte arquivos >4 GB, evitando o limite do FAT32 para a ISO completa.
 
-@games
+### 14 — Quality Assurance (antes de substituir Windows)
 
-Steam e jogos
+Buscar falhas antes da migração. Matriz indica capacidade de validação, não testes já realizados:
 
-@ai
+| Ambiente | Validação | Testes |
+|---|---|---|
+| Builder VM | Completa | Compilação do sistema/kernel, resolução de dependências, geração Stage 4/ISO |
+| Testing VM | Completa | Boot ISO UEFI, instalação em disco vazio/offline, boot Gentoo, atualizações Portage, snapshots Btrfs, recuperação do boot |
+| Testing VM | Parcial | Inicialização Plasma, atalhos e funcionalidades |
+| WSL2/VM | Completa | Testes unitários Rust |
+| WSL2 | Parcial | CUDA na RTX 5060 Ti |
+| Hardware físico | Pendente | NVIDIA nativo, FPS jogos, latência kernel, Resizable BAR, monitor 144 Hz/VRR, temperaturas/boost |
 
-Modelos de IA
+Limitação: VM convencional no Windows não valida plenamente NVIDIA nativo; Microsoft não oferece suporte oficial a passthrough DDA/GPU-P convencional em Windows cliente/hardware desktop alvo. Não depender de passthrough experimental da única RTX. CUDA computacional em WSL2 não substitui testes físicos de driver NVIDIA, Wayland, Vulkan e desempenho de jogos. Validação de drivers nativos, ajuste final do kernel, compatibilidade real de jogos e otimização efetiva de CPU/GPU dependem do Gentoo físico.
 
-@render
+### 15 — Bare Metal e migração
 
-Projetos de vídeo
+Não apagar Windows imediatamente. Sequência: (1) backup externo de arquivos/chaves; (2) gerar/verificar ISO; (3) criar pendrive bootável; (4) boot físico pelo pendrive; (5) verificar CPU/GPU/rede/SSD/periféricos; (6) validar boot/NVIDIA em Live apropriada; (7) instalar primeiro em partição separada ou SSD secundário; (8) testar Gentoo físico; (9) comparar desempenho com Windows; (10) migrar arquivos/apps; (11) remover Windows somente após aprovação.
 
-@cache
+Se houver BitLocker/criptografia de dispositivo, salvar chave de recuperação e verificar estado antes de modificar partições/UEFI. Verificar Secure Boot: assinatura própria de kernels/módulos NVIDIA ou desativação temporária para testes mediante decisão explícita.
 
-Caches e arquivos temporários
+## 7. Releases
 
-@snapshots
+| Versão | Nome | Escopo |
+|---|---|---|
+| v0.1 | Foundation | Base, Portage, Zen 3, ambiente de compilação |
+| v0.2 | Kernel | Kernels virtual, físico e recuperação |
+| v0.3 | Desktop | Plasma, Wayland, áudio, rede, apps essenciais |
+| v0.4 | Gaming | Steam, Proton, Vulkan, ferramentas de desempenho |
+| v0.5 | Compute | CUDA, PyTorch, llama.cpp, renderização |
+| v0.6 | Installer | Stage 4, instalador automatizado, primeira ISO |
+| v0.7 | Native Experience | Recursos macOS e apps próprias |
+| v0.8 | Performance Engine | Perfis dinâmicos e integração Plasma |
+| v0.9 | Release Candidate | Instalação, recuperação, validação virtual |
+| v1.0 | Production | Instalação física, benchmarks, aprovação do hardware real |
 
-Snapshots do sistema
+Não exigir todas as apps próprias para a primeira versão utilizável; experiência macOS pode evoluir após migração.
 
-@swap
+## 8. Metodologia de desempenho
 
-Swapfile compatível com Btrfs
+Comparar A: Windows atual (original); B: Gentoo padrão (sem otimizações agressivas); C: Gentoo Zen 3 (compilação/kernel personalizados); D: Gentoo Experimental (PGO/LTO/sched_ext/ajustes). CachyOS como referência externa opcional para evitar otimizações não competitivas.
 
-Os subvolumes compartilharão a capacidade do Btrfs, sem tamanhos fixos. A swapfile será criada com os requisitos específicos do Btrfs, incluindo ausência de compressão e CoW para o arquivo.
+Gentoo Performance Index (calculadora ponderada para futuros benchmarks): referência = 100; exemplo inicial Gentoo = 100,00, diferença 0,00% (valores ilustrativos, não medições; permitir redefinir valores).
 
-Se mantivermos dual boot, a estrutura será adaptada para preservar as partições Windows existentes.
+| Métrica | Unidade/indicador | Peso inicial proposto |
+|---|---|---:|
+| Jogos | FPS médio e estabilidade de frametime | 30% |
+| IA local | tokens/s | 25% |
+| Responsividade/navegação | pontuação | 15% |
+| Renderização de vídeo | segundos | 10% |
+| Computação geral | pontuação | 10% |
+| Estabilidade | pontuação | 5% |
+| Armazenamento | MB/s | 5% |
 
-Também implementaremos Snapper ou ferramenta equivalente, backups externos, TRIM periódico, monitoramento SMART/NVMe, firewall e opção de criptografia LUKS2.
+Estabilidade mínima obrigatória independentemente do índice. Avaliar cada otimização isoladamente; descartar scheduler, flag ou ajuste de kernel que piore resultados. Não presumir ganhos por adoção em outra distribuição de desempenho.
 
-Snapshots não substituem backups externos.
+Esforço estimado por área (distribuição, não duração): ambiente/base 10%; kernel/otimizações 15%; Plasma/gráficos 15%; gaming/IA/multimídia 15%; apps Rust 20%; instalador/ISO 10%; testes/validação física 15%.
 
-## **Fase 11 — Experiência inspirada no macOS**
+## 9. Aprovação v1.0 (estado inicial: 0/20)
 
-**Objetivo:** transformar o KDE Plasma em um ambiente de produtividade integrado, não apenas reproduzir a aparência do macOS.
+Sistema concluído somente após cumprir os 20 requisitos:
 
-[Domina la Barra de Menús de tu Mac: Tutorial Completo](https://images.openai.com/static-rsc-4/23LGUa-80v_PvVQvvm4U7ZDFFQ809ncCofi8Yw92bKWj1Ag9GxTlvhICttEsvUpTaebgacigVMoH8Dt4F-rfEzHo14_JFdrliR78z60YX_3j0J78JoKebnwZJnqlTC0gMNACIPmrIRKDCx7Q-nIHlYU_hm5xDcNJldCUvozStTs?purpose=inline)
+- Construção: [ ] compilado para Zen 3; [ ] binpkgs próprios; [ ] configurações versionadas; [ ] pipeline automatizado.
+- Instalação: [ ] ISO UEFI; [ ] instalação básica offline; [ ] instalador validado em disco virtual vazio; [ ] kernel alternativo e recuperação.
+- Desktop: [ ] Plasma funcional; [ ] Wayland/NVIDIA funcionais; [ ] áudio/periféricos funcionais; [ ] monitor 144 Hz.
+- Desempenho: [ ] Steam/Proton funcionais; [ ] CUDA nativo funcional; [ ] renderização acelerada; [ ] benchmarks comparativos registrados.
+- Confiabilidade: [ ] atualizações testadas; [ ] snapshots/recuperação testados; [ ] segurança preservada; [ ] estabilidade comprovada no hardware físico.
 
-[9 MacBook keyboard shortcuts you need to know first](https://images.openai.com/static-rsc-4/7-iX5LyR0OlWlz9IA7ullKVhdPHxxVc2wav_6ejPxNUs-QsbhXe8Lr-IG6tFXn-VVuULJn7AhMavHIGVyreksehIMrk3ZvEGUnYaQ9sLWap-GWA9nlnkXMGu9hc0jYF6WKeMdM6jFyEfYNFB1X8ksiGBF5Cx_4JkSTUrw6-F1fg?purpose=inline)
+## 10. Referências técnicas
 
-[Use o painel de Pré-visualização no Finder no Mac - Suporte da Apple (BR)](https://images.openai.com/static-rsc-4/xqJ7PuZHxqXpSBwkhuPuimzcUrq0cZlb_UOGa2XL4uAfck8i71AF7Gjy0koC3A-EAcA_tKw0lWhwD-eX1u8HAf-TU8IuxU_2s4q6aqOf154RrJKXOEYCgyv_De9qreTFbcFlOhB1e0WxuMLh-xWw96S2ZLvviOni5AO_G2p6JPA?purpose=inline)
+Priorizar documentação oficial e repositórios dos projetos:
 
-6
+- [Gentoo Handbook AMD64](https://wiki.gentoo.org/wiki/Handbook:AMD64), [Portage Binary Package Guide](https://wiki.gentoo.org/wiki/Binary_package_guide), [Catalyst](https://github.com/gentoo/catalyst).
+- [KDE Plasma](https://kde.org/plasma-desktop/), [Plasma no Gentoo](https://packages.gentoo.org/packages/kde-plasma/plasma-meta).
+- [Linux Kernel](https://docs.kernel.org/), [sched_ext](https://docs.kernel.org/scheduler/sched-ext.html), [GCC](https://gcc.gnu.org/).
+- [NVIDIA CUDA](https://docs.nvidia.com/cuda/), [CUDA WSL Guide](https://docs.nvidia.com/cuda/wsl-user-guide/).
+- [Valve Proton](https://github.com/ValveSoftware/Proton), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Btrfs](https://btrfs.readthedocs.io/).
+- Outras fontes citadas: Gentoo wiki (stages, Catalyst e binpkgs; espelho `emirror.d0a.io`), `austriancoder.pages.freedesktop.org` (gráficos virtuais VMware/Mesa), Freedesktop (machine-id), Microsoft Learn (limitações DDA/GPU-P); referência CUDA on WSL 13.5.
 
-| Funcionalidade      | Implementação                     | Prioridade   |
-| ------------------- | --------------------------------- | ------------ |
-| Dock                | Painel do Plasma configurado como dock                       | Alta         |
-| Barra superior      | Painel do Plasma                      | Alta         |
-| Spotlight           | Launcher + indexador próprio      | Alta         |
-| Mission Control     | Visão geral e áreas de trabalho do Plasma                 | Alta         |
-| Finder              | Dolphin                      | Alta         |
-| Quick Look          | Preview integrado e extensões     | Alta         |
-| Spaces              | Workspaces                        | Alta         |
-| Control Center      | Applet personalizado              | Alta         |
-| AirDrop             | LocalSend                         | Média        |
-| Time Machine        | Btrfs + Restic                    | Alta         |
-| FileVault           | LUKS2                             | Média        |
-| Keychain            | Secret Service                    | Alta         |
-| Automator           | Motor de automações próprio       | Média        |
-| Activity Monitor    | Monitor desenvolvido em Rust      | Média        |
-| Stage Manager       | Gerenciamento de janelas do KWin   | Média        |
-| Universal Clipboard | Integração própria ou KDE Connect | Baixa        |
-| Apple Intelligence  | Assistente de IA local            | Experimental |
+## 11. Primeira etapa prática
 
-Priorizaremos funcionalidades já existentes no KDE Plasma. Desenvolveremos componentes próprios somente quando não houver uma solução adequada.
+Preparar Windows e inventariar hardware sem alterações destrutivas. Executar no PowerShell como administrador:
 
-### **Aplicações próprias**
-
-**Spotlight Engine**
-
-Pesquisa de arquivos, aplicações, documentos, cálculos, comandos e integração com IA local.
-
-Rust · Tantivy · SQLite · integração com o Plasma
-
-**System Control Center**
-
-Controle de áudio, rede, monitores, desempenho, GPU e serviços.
-
-Rust · D-Bus · integração com o Plasma
-
-**System Monitor**
-
-Monitoramento de CPU, GPU, RAM, VRAM, SSD, temperaturas e processos.
-
-Rust · NVML · sysfs · integração com o Plasma
-
-**Automation Engine**
-
-Automações locais, gatilhos, atalhos e execução de tarefas.
-
-Rust · Tokio · systemd · D-Bus
-
-**Local Intelligence**
-
-Assistente integrado ao desktop, utilizando modelos executados na RTX 5060 Ti.
-
-Rust · llama.cpp · CUDA · integração com o Plasma
-
-Essas aplicações serão empacotadas através de nosso próprio overlay Gentoo. Dessa maneira, poderão ser instaladas, atualizadas e removidas pelo Portage.
-
-## **Fase 12 — Gerenciador de desempenho em Rust**
-
-**Objetivo:** desenvolver um componente central que adapte o comportamento do sistema à atividade executada.
-
-Nome provisório: `Performance Engine`.
-
-Esse serviço poderá utilizar interfaces do kernel, systemd, cgroups, D-Bus e NVIDIA para coordenar os recursos do computador.
-
-### **Protótipo conceitual da interface**
-
-## **Performance Engine**
-
-Protótipo
-
-Gaming
-
-AI Compute
-
-Desktop
-
-Rendering
-
-CPU
-
-Baixa latência
-
-GPU
-
-Gráficos prioritários
-
-Scheduler
-
-Gaming, se validado
-
-Inteligência artificial
-
-Descarregar modelos ociosos
-
-Armazenamento
-
-Priorizar tarefas interativas
-
-Indexação
-
-Pausada
-
-Maximizar estabilidade de FPS e reduzir frametime.
-
-Simulação da interface. Os controles acima não alteram o desempenho real do computador.
-
-O serviço também poderá detectar automaticamente a execução de jogos ou cargas de IA e sugerir a alteração de perfil.
-
-Não desenvolveremos um novo escalonador de CPU do zero inicialmente. Utilizaremos mecanismos existentes e mediremos seus resultados.
-
-# **8. Construção do instalador personalizado**
-
-## **Fase 13 — Stage 4, instalador e ISO**
-
-Inicialmente, desenvolveremos um instalador em Bash, com validação rigorosa das operações. Posteriormente, poderemos criar uma interface gráfica integrada ao KDE, com tecnologia a definir.
-
-### **Fluxo de instalação**
-
-1
-
-**Inicialização pelo pendrive**
-
-UEFI + ambiente Live
-
-2
-
-**Detecção de hardware**
-
-CPU, GPU, memória, NVMe e rede
-
-3
-
-**Seleção do disco e modo de instalação**
-
-Instalação limpa, dual boot ou recuperação
-
-4
-
-**Configuração do sistema**
-
-Usuário, senha, hostname e criptografia
-
-5
-
-**Confirmação das alterações no disco**
-
-Exibição das partições que serão afetadas
-
-6
-
-**Extração do Stage 4**
-
-Sistema previamente compilado
-
-7
-
-**Configuração específica da máquina**
-
-fstab, UUIDs, initramfs e serviços
-
-8
-
-**Instalação do bootloader**
-
-systemd-boot e entradas de recuperação
-
-9
-
-**Verificação da instalação**
-
-Integridade, permissões e arquivos essenciais
-
-10
-
-**Reinicialização**
-
-Primeiro login no KDE Plasma
-
-### **Segurança do instalador**
-
-O instalador deverá obrigatoriamente validar a identidade e capacidade do disco escolhido, verificar partições existentes, detectar instalações Windows, exibir operações destrutivas, verificar a integridade do Stage 4 e registrar os logs de instalação.
-
-Nenhuma formatação será executada automaticamente sem confirmação explícita.
-
-Também não incluiremos senhas, identificadores de máquina ou chaves SSH privadas provenientes do ambiente Builder. O systemd recomenda que imagens reutilizáveis não contenham um `machine-id` previamente associado à máquina de construção.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://www.freedesktop.org\&sz=32)
-
-Freedesktop
-
-
-
-## **8.1. Edições da imagem**
-
-Produziremos três edições.
-
-### **Performance Core**
-
-# **4–8 GB**
-
-Estimativa inicial de tamanho
-
-Sistema base, KDE Plasma, drivers, ferramentas essenciais e kernel.
-
-### **Performance Full**
-
-# **10–25 GB**
-
-Estimativa inicial de tamanho
-
-Core + gaming + IA + renderização + ferramentas de desenvolvimento.
-
-### **Performance Recovery**
-
-# **1–2 GB**
-
-Estimativa inicial de tamanho
-
-Kernel abrangente e ferramentas de recuperação.
-
-Os tamanhos reais dependerão dos pacotes e da compressão utilizada. Utilizaremos uma mídia que suporte arquivos maiores que 4 GB, evitando as limitações do FAT32 para armazenar a ISO completa.
-
-A edição Full será nossa principal imagem de migração, com a intenção de realizar a instalação básica sem internet. Logins, downloads de jogos, modelos de IA e eventuais componentes sujeitos a restrições de distribuição poderão exigir conexão posteriormente.
-
-# **9. Validação antes da instalação física**
-
-## **Fase 14 — Quality Assurance**
-
-Esta fase será dedicada a tentar encontrar falhas no sistema antes de substituir o Windows.
-
-### **Matriz de testes**
-
-| Teste                     | Ambiente        | Validação |
-| ------------------------- | --------------- | --------- |
-| Compilação do sistema     | Builder VM      | Completa  |
-| Resolução de dependências | Builder VM      | Completa  |
-| Compilação do kernel      | Builder VM      | Completa  |
-| Geração do Stage 4        | Builder VM      | Completa  |
-| Geração da ISO            | Builder VM      | Completa  |
-| Boot da ISO via UEFI      | Testing VM      | Completa  |
-| Instalação em disco vazio | Testing VM      | Completa  |
-| Instalação sem internet   | Testing VM      | Completa  |
-| Boot do Gentoo            | Testing VM      | Completa  |
-| Inicialização do KDE Plasma   | Testing VM      | Parcial   |
-| Atalhos e funcionalidades | Testing VM      | Parcial   |
-| Atualizações Portage      | Testing VM      | Completa  |
-| Snapshots Btrfs           | Testing VM      | Completa  |
-| Recuperação do boot       | Testing VM      | Completa  |
-| Testes unitários em Rust  | WSL2 / VM       | Completa  |
-| CUDA na RTX 5060 Ti       | WSL2            | Parcial   |
-| Driver NVIDIA nativo      | Hardware físico | Pendente  |
-| FPS de jogos              | Hardware físico | Pendente  |
-| Latência do kernel        | Hardware físico | Pendente  |
-| Resizable BAR             | Hardware físico | Pendente  |
-| Monitor a 144 Hz e VRR    | Hardware físico | Pendente  |
-| Temperaturas e boost      | Hardware físico | Pendente  |
-
-A coluna de validação indica o que poderá ser efetivamente testado em cada ambiente, e não testes que já foram realizados.
-
-### **Limitação fundamental**
-
-Não conseguiremos validar totalmente o sistema gráfico NVIDIA nativo dentro do Windows utilizando uma VM convencional.
-
-A Microsoft não oferece suporte oficial ao passthrough DDA ou GPU-P convencional para sistemas Windows cliente e hardware desktop como o seu.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://learn.microsoft.com\&sz=32)
-
-Microsoft Learn+1
-
-
-
-Portanto, não tornaremos o projeto dependente de soluções experimentais de passthrough da sua única RTX.
-
-O WSL2 permitirá validar a parte computacional, mas não substituirá os testes de driver NVIDIA, Wayland, Vulkan e desempenho de jogos realizados diretamente no Gentoo físico.
-
-# **10. Versionamento das releases**
-
-Adotaremos uma progressão de versões para controlar a evolução do sistema.
-
-1. **v0.1 — Foundation**
-
-   Gentoo base, Portage, Zen 3 e ambiente de compilação.
-2. **v0.2 — Kernel**
-
-   Kernels virtual, físico e de recuperação.
-3. **v0.3 — Desktop**
-
-   KDE Plasma, Wayland, áudio, rede e aplicações essenciais.
-4. **v0.4 — Gaming**
-
-   Steam, Proton, Vulkan e ferramentas de desempenho.
-5. **v0.5 — Compute**
-
-   CUDA, PyTorch, llama.cpp e renderização.
-6. **v0.6 — Installer**
-
-   Stage 4, instalador automatizado e primeira ISO.
-7. **v0.7 — Native Experience**
-
-   Recursos inspirados no macOS e aplicações próprias.
-8. **v0.8 — Performance Engine**
-
-   Perfis dinâmicos de desempenho e integração com KDE Plasma.
-9. **v0.9 — Release Candidate**
-
-   Testes de instalação, recuperação e validação virtual.
-10. **v1.0 — Production**
-
-    Instalação física, benchmarks e aprovação do hardware real.
-
-Não precisaremos concluir todas as aplicações próprias para considerar a primeira versão utilizável. O desenvolvimento da experiência macOS poderá continuar depois da migração.
-
-# **11. Instalação física e migração do Windows**
-
-## **Fase 15 — Bare Metal**
-
-Não apagaria o Windows imediatamente. Existe uma etapa intermediária que permite verificar a compatibilidade real antes de comprometer sua instalação atual.
-
-| Etapa | Procedimento                                                 |
-| ----- | ------------------------------------------------------------ |
-| 1     | Realizar backup externo dos arquivos e chaves importantes    |
-| 2     | Gerar e verificar a ISO personalizada                        |
-| 3     | Criar o pendrive inicializável                               |
-| 4     | Inicializar fisicamente pelo pendrive                        |
-| 5     | Testar reconhecimento de CPU, GPU, rede, SSD e periféricos   |
-| 6     | Validar boot e driver NVIDIA em uma imagem Live apropriada   |
-| 7     | Instalar inicialmente em partição separada ou SSD secundário |
-| 8     | Testar Gentoo diretamente no hardware                        |
-| 9     | Comparar desempenho com Windows                              |
-| 10    | Migrar arquivos e aplicações                                 |
-| 11    | Remover Windows somente após aprovação                       |
-
-Caso o Windows utilize BitLocker ou criptografia de dispositivo, salvaremos a chave de recuperação e verificaremos o estado da criptografia antes de alterar partições ou configurações UEFI.
-
-Também verificaremos Secure Boot. Poderemos implementar assinatura própria dos kernels e módulos NVIDIA ou utilizar temporariamente um ambiente de testes com Secure Boot desabilitado mediante decisão explícita.
-
-# **12. Metodologia de otimização de desempenho**
-
-A construção do sistema não terminará quando o KDE Plasma iniciar. O objetivo final é obter melhorias mensuráveis.
-
-Compararemos quatro configurações:
-
-Referência A
-
-**Windows atual**
-
-Desempenho original
-
-Referência B
-
-**Gentoo padrão**
-
-Sem otimizações agressivas
-
-Referência C
-
-**Gentoo Zen 3**
-
-Compilação e kernel personalizados
-
-Referência D
-
-**Gentoo Experimental**
-
-PGO, LTO, sched_ext e ajustes
-
-O CachyOS também poderá ser utilizado como referência externa para evitar que gastemos tempo desenvolvendo otimizações que não entreguem resultados competitivos.
-
-## **Métricas de desempenho**
-
-| Métrica                         | Peso inicial proposto |
-| ------------------------------- | --------------------- |
-| FPS e estabilidade de frametime | 30%                   |
-| Desempenho de IA local          | 25%                   |
-| Responsividade e navegação      | 15%                   |
-| Renderização de vídeos          | 10%                   |
-| Desempenho computacional geral  | 10%                   |
-| Estabilidade do sistema         | 5%                    |
-| Desempenho do armazenamento     | 5%                    |
-
-Esses pesos servirão para comparar configurações que apresentem resultados diferentes. A estabilidade mínima será obrigatória independentemente da pontuação.
-
-### **Ferramenta de avaliação comparativa**
-
-### **Gentoo Performance Index**
-
-Calculadora para os futuros benchmarks. Os valores iniciais são ilustrativos e não correspondem a medições reais.
-
-Métrica
-
-Referência
-
-Gentoo
-
-Jogos
-
-FPS médio
-
-IA local
-
-tokens/s
-
-Navegação
-
-pontuação
-
-Renderização
-
-segundos
-
-Computação
-
-pontuação
-
-Estabilidade
-
-pontuação
-
-Armazenamento
-
-MB/s
-
-Índice de referência
-
-# **100**
-
-Índice Gentoo
-
-# **100.00**
-
-0.00% de diferença no índice ponderado
-
-Redefinir valores
-
-Cada otimização será avaliada individualmente. Se um scheduler, opção de compilação ou ajuste de kernel piorar os resultados, será descartado.
-
-Não presumiremos que uma otimização seja boa apenas porque é utilizada por uma distribuição focada em desempenho.
-
-# **13. Cronograma lógico de dependências**
-
-### **Mapa de desenvolvimento**
-
-## **Esforço estimado por área**
-
-Distribuição aproximada do esforço de desenvolvimento, não uma previsão de duração.
-
-Ambiente e sistema base
-
-**10%**
-
-Kernel e otimizações
-
-**15%**
-
-KDE Plasma e infraestrutura gráfica
-
-**15%**
-
-Gaming, IA e multimídia
-
-**15%**
-
-Aplicações próprias em Rust
-
-**20%**
-
-Instalador e geração da ISO
-
-**10%**
-
-Testes e validação física
-
-**15%**
-
-# **14. Definição de sucesso do projeto**
-
-O sistema somente será considerado concluído quando atender aos seguintes requisitos.
-
-### **Critérios de aprovação — v1.0**
-
-0/20
-
-**Construção**
-
-Sistema compilado para Zen 3
-
-Repositório binário próprio
-
-Configurações versionadas
-
-Pipeline automatizado
-
-**Instalação**
-
-ISO inicializável via UEFI
-
-Instalação básica offline
-
-Instalador validado em disco virtual vazio
-
-Kernel alternativo e recuperação
-
-**Desktop**
-
-KDE Plasma funcional
-
-Wayland e NVIDIA funcionando
-
-Áudio e periféricos funcionando
-
-Monitor configurado a 144 Hz
-
-**Desempenho**
-
-Steam e Proton funcionais
-
-CUDA nativo funcional
-
-Renderização acelerada
-
-Benchmarks comparativos registrados
-
-**Confiabilidade**
-
-Atualizações testadas
-
-Snapshots e recuperação testados
-
-Segurança preservada
-
-Estabilidade comprovada no hardware físico
-
-# **15. Documentação técnica de referência**
-
-Utilizaremos prioritariamente a documentação oficial e os repositórios dos projetos.
-
-| Projeto      | Documentação                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| Gentoo       | [Gentoo Handbook](https://wiki.gentoo.org/wiki/Handbook:AMD64?utm_source=chatgpt.com)            |
-| Portage      | [Binary Package Guide](https://wiki.gentoo.org/wiki/Binary_package_guide?utm_source=chatgpt.com) |
-| Catalyst     | [Gentoo Catalyst](https://github.com/gentoo/catalyst?utm_source=chatgpt.com)                     |
-| KDE Plasma   | [KDE Plasma](https://kde.org/plasma-desktop/)                                                    |
-| KDE no Gentoo | [Pacotes Plasma](https://packages.gentoo.org/packages/kde-plasma/plasma-meta)                     |
-| Kernel Linux | [Kernel Documentation](https://docs.kernel.org/?utm_source=chatgpt.com)                          |
-| Schedulers   | [sched_ext](https://docs.kernel.org/scheduler/sched-ext.html?utm_source=chatgpt.com)             |
-| CUDA         | [NVIDIA CUDA Documentation](https://docs.nvidia.com/cuda/?utm_source=chatgpt.com)                |
-| CUDA WSL     | [NVIDIA WSL Guide](https://docs.nvidia.com/cuda/wsl-user-guide/?utm_source=chatgpt.com)          |
-| Proton       | [Valve Proton](https://github.com/ValveSoftware/Proton?utm_source=chatgpt.com)                   |
-| IA local     | [llama.cpp](https://github.com/ggml-org/llama.cpp?utm_source=chatgpt.com)                        |
-| Btrfs        | [Btrfs Documentation](https://btrfs.readthedocs.io/?utm_source=chatgpt.com)                      |
-
-# **16. Primeira etapa prática**
-
-Começaremos pela preparação do Windows e pelo inventário completo do hardware, sem fazer alterações destrutivas.
-
-Abra o PowerShell como administrador e execute os comandos abaixo para obter as informações necessárias.
-
-**Identificação do Windows:**
-
-```
-Get-ComputerInfo | Select-Object WindowsProductName,
-WindowsVersion, OsBuildNumber, OsArchitecture
-```
-
-**Informações da BIOS:**
-
-```
-Get-CimInstance Win32_BIOS |
-Select-Object Manufacturer, SMBIOSBIOSVersion, ReleaseDate
-```
-
-**Identificação da placa-mãe:**
-
-```
-Get-CimInstance Win32_BaseBoard |
-Select-Object Manufacturer, Product, Version
-```
-
-**Identificação detalhada da RAM:**
-
-```
-Get-CimInstance Win32_PhysicalMemory |
-Select-Object Manufacturer, PartNumber, Capacity,
-Speed, ConfiguredClockSpeed, DeviceLocator
-```
-
-**Armazenamento disponível:**
-
-```
-Get-PhysicalDisk |
-Select-Object FriendlyName, MediaType, BusType,
-Size, HealthStatus
-```
-
-```
-Get-Volume |
-Select-Object DriveLetter, FileSystem, Size, SizeRemaining
-```
-
-**GPU e driver NVIDIA:**
-
-```
+```powershell
+# Windows
+Get-ComputerInfo | Select-Object WindowsProductName, WindowsVersion, OsBuildNumber, OsArchitecture
+# BIOS
+Get-CimInstance Win32_BIOS | Select-Object Manufacturer, SMBIOSBIOSVersion, ReleaseDate
+# Placa-mãe
+Get-CimInstance Win32_BaseBoard | Select-Object Manufacturer, Product, Version
+# RAM
+Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer, PartNumber, Capacity, Speed, ConfiguredClockSpeed, DeviceLocator
+# Armazenamento
+Get-PhysicalDisk | Select-Object FriendlyName, MediaType, BusType, Size, HealthStatus
+Get-Volume | Select-Object DriveLetter, FileSystem, Size, SizeRemaining
+# GPU/driver
 nvidia-smi
-```
-
-**Virtualização:**
-
-```
-Get-CimInstance Win32_Processor |
-Select-Object Name, NumberOfCores,
-NumberOfLogicalProcessors,
-VirtualizationFirmwareEnabled,
-SecondLevelAddressTranslationExtensions
-```
-
-**Situação do WSL:**
-
-```
+# Virtualização
+Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors, VirtualizationFirmwareEnabled, SecondLevelAddressTranslationExtensions
+# WSL
 wsl --status
 wsl --list --verbose
 ```
 
-Esses comandos são de diagnóstico. A ausência de algum componente, como WSL ou `nvidia-smi`, não impede a preparação posterior.
-
-A versão do Windows, o espaço livre do SSD, a BIOS e o suporte à virtualização são as últimas informações essenciais para definir nosso laboratório.
-
-# **Resumo do projeto**
-
-# **Gentoo Performance Workstation**
-
-Especificação do projeto — v1.0 planejada
-
-Base
-
-Gentoo AMD64 multilib
-
-CPU Target
-
-AMD Zen 3
-
-GPU Target
-
-NVIDIA Blackwell
-
-Desktop
-
-KDE Plasma / Rust
-
-Kernel
-
-Personalizado e modular
-
-Construção
-
-Dentro do Windows
-
-Virtualização
-
-WSL2 + VMware
-
-Empacotamento
-
-Portage + Catalyst
-
-Distribuição
-
-ISO personalizada
-
-Experiência
-
-Inspirada no macOS
-
-Prioridades
-
-Jogos, IA, web e vídeo
-
-Manutenção
-
-Versionada e automatizada
-
-Filosofia
-
-Performance-first
-
-A maior parte da construção será realizada antes de abandonar o Windows: compilação, configuração, desenvolvimento, empacotamento, criação da ISO, instalação virtual e testes funcionais.
-
-As únicas etapas que necessariamente dependerão do Gentoo físico serão a validação dos drivers nativos, o ajuste final do kernel, a compatibilidade real dos jogos e a otimização efetiva da CPU e GPU.
-
-**O resultado não será apenas uma instalação personalizada do Gentoo, mas uma infraestrutura própria para construir, atualizar, testar e reinstalar seu sistema operacional continuamente.**
+São comandos diagnósticos; ausência de WSL ou `nvidia-smi` não impede preparação posterior. Últimos dados essenciais para definir o laboratório: versão Windows, espaço livre SSD, BIOS e suporte à virtualização.

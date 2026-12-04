@@ -1,0 +1,5 @@
+cf33fd2389814eeea2362b40dff16120ef972fab1aa2fd69a36cee6a717bde85  llvm-core/llvm/llvm-22.1.8-1.gpkg.tar
+f044bffd9c23e3a33091981ed991cd82f802a5b0b0479200dd6862ee6900a9b5  llvm-core/llvm/llvm-23.1.6-1.gpkg.tar
+cc125bcd140cc5036c2d467e36297739158a713d158e525a9ba83d5d81c4a923  media-libs/mesa/mesa-26.2.7-1.gpkg.tar
+5d05ceca147072dedcf20108c0f022731a092084bba94a3858a06f34c84f2262  media-libs/vulkan-loader/vulkan-loader-1.4.363.0-1.gpkg.tar
+3845f428caddc2622e13ee032b054b800195659ac7fc3dba5a40cbb45d9c0864  x11-base/xwayland/xwayland-24.1.15-1.gpkg.tar
