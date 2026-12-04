@@ -1,20 +1,47 @@
-# Fase 03 — construcao dos pacotes
+﻿# Fase 03 — construção dos pacotes
 
-Em andamento desde 03/12/2026. A etapa 6 (aplicativos de jogos, IA, navegacao e produtividade) depende de confirmacao do usuario antes de qualquer instalacao ou configuracao.
+Concluída em 04/12/2026. Todas as 6 etapas foram executadas. A etapa 6 foi concluída com decisões do usuário: jogos via Flatpak, navegação via firefox-bin (decisão do especialista arquiteto), produtividade via ArtCraft Launcher, IA local recusada.
 
-A etapa 1 foi iniciada sobre o rootfs isolado da Fase 02. O comando do Portage compila binutils, GCC, glibc, LLVM e Rust, gera pacotes binarios e usa `MAKEOPTS=-j6` e `CARGO_BUILD_JOBS=4` para reduzir pressao de memoria. O rootfs usa `-O2 -pipe` generico: PKU, MWAIT, MWAITX e WBNOINVD habilitados pelo GCC para `znver3` nao constam das flags expostas pela VM. Um executavel minimo de teste nao comprova que toda a toolchain compilada para znver3 funcionara na VM.
+## Etapas 1–5 (compilação)
 
-O log em andamento esta na Builder em `/var/tmp/fase03-toolchain.log`; o processo e a VM devem permanecer ativos enquanto a construcao estiver em curso. A compilacao foi iniciada com alteracoes do projeto ainda nao commitadas. O commit da fase inicial e, portanto, apenas uma referencia parcial; nao afirmar reprodutibilidade exata dessa primeira execucao.
+- **Etapa 1 — Toolchain:** binutils 2.47, GCC 16.2.1, glibc 2.43, LLVM 23.1.6, Rust 1.99.1. Programas C 32/64 bits e Rust compilaram e executaram em chroot. Log: `/var/tmp/fase03-toolchain.log`. Manifesto: `manifests/fase-03-toolchain-sha256.txt`.
+- **Etapa 2 — Base:** systemd, Coreutils, Bash reconstruídos. Log: `/var/tmp/fase03-base.log`.
+- **Etapa 3 — Gráficos:** Mesa 26.2.7, DRM, Wayland, Vulkan loader, XWayland. LLVM 22.1.8 instalado ao lado do LLVM 23. Vulkan llvmpipe 32/64 bits funcionou. Log: `/var/tmp/fase03-graphics.log`. Manifesto: `manifests/fase-03-graficos-sha256.txt`.
+- **Etapa 4 — Multimídia:** PipeWire 1.6.9, WirePlumber, FFmpeg. Unidades de usuário habilitadas globalmente. Log: `/var/tmp/fase03-multimedia.log`.
+- **Etapa 5 — Plasma:** KDE Plasma 6.7.6 (333/333 pacotes), Qt 6.11.3, KDE Frameworks 6.31.0, SDDM 0.21.0. `-browser-integration` desabilitado (decisão do especialista). 451 binpkgs. Log: `/var/tmp/fase03-kde.log`. Manifesto: `manifests/fase-03-kde-sha256.txt`.
 
-O overlay COSMIC foi registrado e uma compilação iniciada; ela foi interrompida após quatro pacotes, por decisão de substituir o desktop pelo KDE Plasma. A migração e o estado parcial estão registrados em `docs/decisoes/2026-12-03-kde-plasma.md`. A etapa 5 deve usar a versão mais recente estável para AMD64 no snapshot Gentoo fixado, sem keywords de teste globais.
+## Etapa 6 — Aplicativos (decisão do usuário)
 
-## Progresso registrado
+- **Produtividade — ArtCraft Launcher:** v0.3.0+build.19.1 (Apache-2.0). Binários em `/usr/bin/`, desktop file em `/usr/share/applications/`, ícone em hicolor 256x256, licenças em `/usr/share/licenses/craftlauncher/`. Manifesto: `manifests/fase-03-etapa6-artcraft-sha256.txt`. Sem LibreOffice nem Okular (decisão do usuário).
+- **Navegação — firefox-bin:** www-client/firefox-bin-161.0.1 (binário, amd64 estável) com `wayland`. gtk+:3 X wayland, cairo X, freetype harfbuzz. 20 pacotes (2 recompilações: freetype, cairo; 18 novos). `-browser-integration` mantido desabilitado. Manifesto: `manifests/fase-03-etapa6-navegador-sha256.txt`. Log: `/var/tmp/fase03-browser.log`.
+- **Jogos — Steam via Flatpak:** sys-apps/flatpak-1.18.4 (19 pacotes) + com.valvesoftware.Steam 1.0.0.87 (system-wide). Freedesktop Platform 26.08, Mesa GL/GL32 26.2.8, i386 compat, codecs-extra. Repositório Flathub. Manifesto: `manifests/fase-03-etapa6-flatpak-sha256.txt`. Log: `/var/tmp/fase03-flatpak.log`.
+- **IA local — recusada:** nenhum pacote instalado (llama.cpp, Ollama, PyTorch, ComfyUI, CUDA etc.).
 
-- Etapa 1 concluída: binutils 2.47, GCC 16.2.1, glibc 2.43, LLVM 23.1.6 e Rust 1.99.1 construídos no rootfs. Programas C mínimos de 32 e 64 bits e um programa Rust compilaram e executaram em chroot com `/proc`, `/sys` e `/dev` montados; `llvm-config` respondeu. Uma tentativa anterior sem `/proc` produziu erro de carregamento do rustc e não representa uma falha do compilador.
-- Etapa 2 concluída: Coreutils, Bash e systemd construídos com a toolchain validada.
-- Etapa 3 concluída: Mesa, DRM, Wayland, Vulkan e XWayland foram compilados; LLVM 22 foi instalado ao lado do LLVM 23. A inicialização Vulkan por llvmpipe funcionou em 32 e 64 bits. Log: `/var/tmp/fase03-graphics.log`.
-- Etapa 4 concluída: PipeWire, WirePlumber e FFmpeg foram compilados; as unidades de usuário foram habilitadas globalmente. A reprodução de áudio ainda não foi testada. Log: `/var/tmp/fase03-multimedia.log`.
-- Etapa 5: após interrupção do COSMIC e simulação bem-sucedida, a construção do KDE Plasma 6.7.6 está em andamento no log `/var/tmp/fase03-kde.log`. Ainda não há desktop validado. A integração com navegador foi desabilitada para aguardar a confirmação da etapa 6.
-- As flags continuam genéricas; nenhum pacote desta execução deve ser descrito como compilado para znver3.
+## Flags e restrições
 
-O commit de origem do snapshot Gentoo foi posteriormente identificado no arquivo autenticado `metadata/timestamp.commit`: `c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c`. Os scripts ainda precisam ser aprimorados para reconstruir e verificar automaticamente essa revisão específica.
+- Flags genéricas `-O2 -pipe` (VM não expõe pku/monitor/monitorx/wbnoinvd; znver3 NÃO aplicado).
+- Snapshot Gentoo: `c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c` (Plasma 6.7.6 estável).
+- `-browser-integration` desabilitado (decisão do especialista arquiteto).
+- Navegador não usa `abi_x86_32`.
+- Steam via Flatpak usa i386 compat (Freedesktop Platform i386).
+- Residuos COSMIC removidos (env files, overlay, sound-theme, binpkgs, archive).
+
+## O que NÃO foi feito (futuras fases)
+
+- Kernels personalizados (K0/K1/K2/K3) — Fase 04
+- Drivers NVIDIA — Fase 05
+- Gaming Stack completo (ProtonUp-Qt, Gamescope, MangoHud, GameMode) — Fase 07
+- Stage 4 / ISO / instalador — Fase 13
+- Validação em Testing VM / hardware físico — Fase 14/15
+- Audio real ainda não foi testado
+- NVIDIA física não foi validada (VM não valida GPU física)
+- Navegador ainda não foi testado em sessão gráfica
+- Steam ainda não foi testado em sessão gráfica
+
+## Pendências
+
+- Configurações de sessão/SDDM ainda não foram validadas em ambiente gráfico
+- Audio real (PipeWire) ainda não foi testado
+- Binpkgs gerados não foram commitados no Git (manifestos não commitados)
+- `packages/fase-03-grupos.txt` corrigido mas não commitado
+- `AGENTS.md` modificado pelo usuário (não commitado)
