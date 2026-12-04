@@ -1,0 +1,31 @@
+﻿# Fase 03 - Etapa 6 - Steam via Flatpak
+# Builder: gentoo-builder (192.168.190.129), rootfs /var/lib/gentoo-performance/rootfs/zen3
+# Instalado em 2026-12-04 (America/Sao_Paulo) a partir da Builder
+# Flatpak: sys-apps/flatpak-1.18.4 (binpkg)
+# Steam: com.valvesoftware.Steam 1.0.0.87 (flatpak, system-wide)
+# Freedesktop Platform: 26.08 (system)
+# Mesa GL/GL32 extensions: 26.2.8 (system)
+# i386 compat: org.freedesktop.Platform.Compat.i386 (system)
+# Codecs extra: org.freedesktop.Platform.codecs-extra (system)
+# Repositório: Flathub (https://dl.flathub.org/repo/flathub.flatpakrepo)
+# Log: /var/tmp/fase03-flatpak.log
+
+b1c68d68e064054297c0d10ac87e43034707d72270a3b688f9851f91c47adcd7  ./sys-apps/flatpak/flatpak-1.18.4-1.gpkg.tar
+aeaf85690223382fd0beb07cfd8285f2bd511b183b770980cb2ff1d51d8e9b84  ./acct-group/flatpak/flatpak-0-r2-1.gpkg.tar
+bf6ca08a3c6727c6e277f882f954d731feab6bdae669eea083ea8a6ade438ace  ./acct-user/flatpak/flatpak-0-r2-1.gpkg.tar
+41716a859bbe95b4997b04d74cd62b939cad6e2f327b06dcce4ce6496ffcfca2  ./app-arch/brotli/brotli-1.2.1-1.gpkg.tar
+5a008dbac948750d89245e0f95001bc7092339204e337a8f2b25049ecf56cef4  ./app-text/docbook-sgml-dtd/docbook-sgml-dtd-3.0-r5-1.gpkg.tar
+8efb20738807914dad26f3ca93c0ed9011009290c0c2690a4dc78186266965a2  ./app-text/docbook-dsssl-stylesheets/docbook-dsssl-stylesheets-1.79-r4-1.gpkg.tar
+9d149927331a29331be244333c0630e07d2dbdb2432dc526f754f2c337fe9823  ./dev-libs/appstream/appstream-1.0.6-1.gpkg.tar
+c66272761b3fa7ab03a15b3c62786d1af1d0b1fc96c5c8ec55d19e603ef01f79  ./dev-libs/appstream-glib/appstream-glib-0.8.3-1.gpkg.tar
+8fefb037135e946a6a6530ad581c439863df75e72ac5f3f252acf5b2178e7d86  ./dev-libs/libxmlb/libxmlb-0.3.28-1.gpkg.tar
+3d9b7b8a9b479ab419aa29636df087ec56ba0848c70937311409e302325e7c3f  ./dev-libs/snowball-stemmer/snowball-stemmer-3.1.1-1.gpkg.tar
+d0c9b3a922d25b23023b8fc22872c5112c3239365ecd1fbd72be032971a7ee8b  ./dev-python/pyparsing/pyparsing-3.3.3-1.gpkg.tar
+1d8b7ed4f47c9d19eda30a680f2c1fe528dde4f156fed0232d8325b43d4faa17  ./dev-util/gtk-doc/gtk-doc-1.36.1-1.gpkg.tar
+474ba6f336b416dcb109eb5681f81e4b32489b40837f854df8885a82b69d997b  ./dev-util/itstool/itstool-2.0.7_p20250326-1.gpkg.tar
+208ac87dccc9731ffaebc608a00074c6e64ad76852ef7e000385ef409d28947e  ./dev-util/ostree/ostree-2025.6-1.gpkg.tar
+2791902613b2538a6968bffd51f828c9e4c82ab155dd8d1b68df65ff7d4c5191  ./gnome-base/dconf/dconf-0.49.0-1.gpkg.tar
+9985321f04755404b0efbec6b70782c2375d4171439816c8dd67f07a2ca096d8  ./gnome-base/gsettings-desktop-schemas/gsettings-desktop-schemas-50.1-1.gpkg.tar
+41b9cae21bd5fa139f12e99b94e3bbc8fa8e5d808bda4d2c1220cd4e0bbb89d8  ./net-libs/glib-networking/glib-networking-2.80.1-1.gpkg.tar
+6fc4d1d35ee2de7fec45c9db211b6044222027313ece61aaa9d3790ede108c3e  ./net-libs/libsoup/libsoup-3.6.6-1.gpkg.tar
+5e68fce8176b14299b1dcf3917f84c31a1d02b8b45d5d8ebf930173001103192  ./sys-apps/xdg-dbus-proxy/xdg-dbus-proxy-0.1.9-1.gpkg.tar

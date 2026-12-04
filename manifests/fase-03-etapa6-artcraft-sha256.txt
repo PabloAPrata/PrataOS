@@ -1,0 +1,24 @@
+﻿# Fase 03 - Etapa 6 - ArtCraft Launcher (produtividade)
+# Builder: gentoo-builder (192.168.190.129), rootfs /var/lib/gentoo-performance/rootfs/zen3
+# Instalado em 2026-12-04 (America/Sao_Paulo) a partir da Builder
+# Fonte: https://github.com/EricVogt93/artcraft-launcher/releases/download/v0.3.0%2Bbuild.19.1/craftlauncher-0.3.0-linux-x86_64.tar.gz
+# Release: v0.3.0+build.19.1 (2026-11-11)
+# SHA-256 tar.gz (upstream): 9efcc28f5526af023241645b5d76dc91f083699282e7be2d7d92ad3206968886 (verificado)
+# Licenca: Apache-2.0 (binarios), SIL OFL (typefaces bundled)
+# Binarios: craftlauncher, craftlauncher-bootstrap, craftlauncher-updater
+# Desktop: /usr/share/applications/craftlauncher.desktop
+# Icone: /usr/share/icons/hicolor/256x256/apps/craftlauncher.png (1254x1254 PNG)
+# Licencas: /usr/share/licenses/craftlauncher/
+# Nao inclui LibreOffice nem Okular (excluidos por decisao do usuario)
+
+eac23ebaae3b2922402b5b9d0436129e47883c4c7428afaf603cb38a2e9140e7  ./usr/bin/craftlauncher
+d15ffe1bbd61b8fbee91daaa52223f33f0c2dad3a3d13f85e4e658eab6cea65d  ./usr/bin/craftlauncher-bootstrap
+305855c94f1336fe8d3b5df05d8da7a5ab4877b3ddfa5368018fb847ce244386  ./usr/bin/craftlauncher-updater
+1b97e5da4893ab59fd1aa0578fbc3053a87a05b97b54a155bf5757b1755ce6af  ./usr/share/applications/craftlauncher.desktop
+ed113affa00f4322e2b8b01ebd543c76e21b873bb27f04a7130300c43ec02899  ./usr/share/icons/hicolor/256x256/apps/craftlauncher.png
+c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4  ./usr/share/licenses/craftlauncher/LICENSE
+6acbba6d1a4bd666e947c6a25b404a8ccd297c1d99f89f6608118a0d5ba47960  ./usr/share/licenses/craftlauncher/README.md
+205fc245c78018387adfa59e345fce1cfd0e6321e7818f44591e3d0b9d9727c2  ./usr/share/licenses/craftlauncher/licenses/ATTRIBUTION.md
+5abf42451c10337ff4b59078b614b3c9ad9d819a73c0da6e05a65bcaaad28f74  ./usr/share/licenses/craftlauncher/licenses/CHANGELOG.md
+108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b  ./usr/share/licenses/craftlauncher/licenses/archivo-OFL.txt
+129ed7618959716959f2941fdd5b49e0ad6e6c1d78726761786a00253d865521  ./usr/share/licenses/craftlauncher/licenses/instrumentserif-OFL.txt

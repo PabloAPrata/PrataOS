@@ -1,0 +1,31 @@
+﻿# Fase 03 - Etapa 6 - Navegador Firefox (www-client/firefox-bin)
+# Builder: gentoo-builder (192.168.190.129), rootfs /var/lib/gentoo-performance/rootfs/zen3
+# Instalado em 2026-12-04 (America/Sao_Paulo) a partir da Builder
+# Navegador: www-client/firefox-bin-161.0.1 (binario, keyword amd64 estavel)
+# USE: wayland (+ gtk+:3 X wayland, cairo X, freetype harfbuzz)
+# -browser-integration mantido desabilitado (especialista arquiteto)
+# Nao usa abi_x86_32
+# Snapshot Gentoo: c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c
+# 20 pacotes (2 recompilacoes: freetype, cairo; 18 novos)
+# Log: /var/tmp/fase03-browser.log
+
+a53a4c4d62fc2e7c799398e07d4d95668a5f94479e53e222d6ef9208bd38abc3  ./dev-libs/libgit2/libgit2-1.9.7-1.gpkg.tar
+8710f51426ec8387d6aa514df6dd17ca1e0fd48eddc9d4ac0194e0eae969ef8e  ./net-libs/libasyncns/libasyncns-0.8-r5-1.gpkg.tar
+bb9dc1da85c11f4e8e4b1e547c51713679cfc014a12be8635718ba36116aae46  ./net-libs/libssh2/libssh2-1.11.1-r2-1.gpkg.tar
+837958c63b56c8e4990d15995d5e2412f2ef29e08d6d53d9e2424cf18d1cb402  ./net-libs/llhttp/llhttp-9.4.3-1.gpkg.tar
+90a2df1287c45939702722f3a2443ea9b8f980c66317093a83a69ffe7a29d363  ./virtual/freedesktop-icon-theme/freedesktop-icon-theme-0-r4-1.gpkg.tar
+2e20f280f97e014d7090426d007c09ba37e686d775085f702674d82ba7511ec6  ./x11-libs/libXcomposite/libXcomposite-0.4.7-1.gpkg.tar
+0f999a2cfcacf0409c3ec9a7cbf9f6768713dd1ea523dfa5b0197c8e51588be3  ./x11-libs/libXdamage/libXdamage-1.1.7-1.gpkg.tar
+b7f1653db1707228823502e45479d57e2317a88730ec47cca5fc5b683d89c7bd  ./x11-libs/cairo/cairo-1.18.4-r1-1.gpkg.tar
+e0982221ef6a38a76564bb7af576b61db8e615e6c43313fb01202bd731a64149  ./x11-libs/pango/pango-1.58.2-1.gpkg.tar
+73afcb8206561c2ede548f3796076d8fb6ae92ccb82df635b7c4d576fc29694f  ./x11-libs/gtk+/gtk+-3.24.52-1.gpkg.tar
+a1570d41af177462f46b73535a4ab04ccbd1a93184ad86ee67938836bb537008  ./dev-util/cargo-c/cargo-c-0.10.26-1.gpkg.tar
+b66485e28ced730cb0bea8f3eea68bf4c2d445e8c11ab543199200509a0fddc8  ./dev-util/gtk-update-icon-cache/gtk-update-icon-cache-3.24.42-1.gpkg.tar
+b72f1098ebfe7f091ac363a9e008b8ad92c94a041f51402dced9a39ccb685dcd  ./media-libs/freetype/freetype-2.15.0-1.gpkg.tar
+18c4efdc993924f048402d3f70ba01fa1c61c32bc06d09b81d11c7760ff27007  ./media-libs/libpulse/libpulse-17.0-1.gpkg.tar
+4763408e4d96871b0402be6bfb5e76929e3b405adcc9fb02f644e445d5a38dcd  ./www-client/firefox-bin/firefox-bin-161.0.1-1.gpkg.tar
+573c91467c1f9a3dc256544ccbc650fecdfe81deddc9d54a68c6e2ddf849a14e  ./x11-themes/hicolor-icon-theme/hicolor-icon-theme-0.17-1.gpkg.tar
+c0e55363b6c9657f96aae66cd7cfd10c8df434c09129fc32ffa9b3d7ced76a4d  ./x11-themes/adwaita-icon-theme-legacy/adwaita-icon-theme-legacy-46.2-r1-1.gpkg.tar
+859934984a73013febedaca470cd3c9408322a7795b02d7959d8714d1b69dd25  ./x11-themes/adwaita-icon-theme/adwaita-icon-theme-50.0-r1-1.gpkg.tar
+fbd4a7dd57909a2035c7b0c7d5a42a4bf3e87c7149c2d958472f687429f2e9ea  ./app-accessibility/at-spi2-core/at-spi2-core-2.60.7-1.gpkg.tar
+7deecf402f6979257035b4c7a8b823ca3185ed29b794c79569d70741c0d541cf  ./gnome-base/librsvg/librsvg-2.62.4-1.gpkg.tar
