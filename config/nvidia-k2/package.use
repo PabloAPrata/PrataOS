@@ -1,0 +1,5 @@
+=x11-drivers/nvidia-drivers-595.112.07-r2 X wayland abi_x86_32 abi_x86_64 -modules -dist-kernel -tools -static-libs -persistenced -powerd
+gui-libs/egl-gbm abi_x86_32
+gui-libs/egl-wayland abi_x86_32
+gui-libs/egl-wayland2 abi_x86_32
+gui-libs/egl-x11 abi_x86_32
