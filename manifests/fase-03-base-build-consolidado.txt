@@ -1,0 +1,74 @@
+﻿# Fase 03 - Base de build consolidada (Tarefa 1)
+# Consolidado em 2026-12-04 (America/Sao_Paulo) a partir da Builder
+# Builder: gentoo-builder (192.168.190.129), rootfs /var/lib/gentoo-performance/rootfs/zen3
+#
+# Snapshot Gentoo: c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c (2026-12-02)
+# Fonte: manifests/gentoo-repository.lock (autenticado via metadata/timestamp.commit)
+#
+# Perfil: default/linux/amd64/23.0/systemd (eapi 5)
+# Portage: 3.0.83 (python 3.14.10-final-0, gcc-16, glibc-2.43-r4)
+# Kernel da Builder: 6.18.65-gentoo-dist-bin
+#
+# Flags efetivas:
+#   COMMON_FLAGS="-O2 -pipe"
+#   CFLAGS/CXXFLAGS/FCFLAGS/FFLAGS="${COMMON_FLAGS}"
+#   MAKEOPTS="-j12"
+#   FEATURES="buildpkg"
+#   PKGDIR="/var/cache/binpkgs"
+#   DISTDIR="/var/cache/distfiles"
+#   CPU_FLAGS_X86: aes avx avx2 bmi1 bmi2 f16c fma3 mmx mmxext pclmul popcnt rdrand sha sse sse2 sse3 sse4_1 sse4_2 sse4a ssse3 vpclmulqdq
+#   VIDEO_CARDS="nvidia vmware lavapipe"
+#   GENTOO_MIRRORS="https://distfiles.gentoo.org"
+#
+# Flags genéricas -O2 -pipe: VM não expõe pku/monitor/monitorx/wbnoinvd;
+# znver3 NÃO aplicado. Nenhum binário deve ser descrito como compilado para Zen 3.
+#
+# Espaço em disco (Builder):
+#   Total: 299 GB (/dev/sda2), usado: 22 GB, livre: 275 GB (8%)
+#   Rootfs: 18 GB (binpkgs 2.0 GB + distfiles 5.1 GB + sistema)
+#   Binpkgs: 488 .gpkg.tar
+#   Distfiles: 5.1 GB (cache de fontes)
+#
+# Binpkgs por grupo:
+#   Toolchain: binutils 2.47, GCC 16.2.1, glibc 2.43, LLVM 23.1.6, Rust 1.99.1
+#   Base: systemd, Coreutils, Bash
+#   Gráficos: Mesa 26.2.7, DRM, Wayland, Vulkan loader, XWayland, LLVM 22.1.8
+#   Multimídia: PipeWire 1.6.9, WirePlumber, FFmpeg
+#   Plasma: Plasma 6.7.6, Qt 6.11.3, KDE Frameworks 6.31.0, SDDM 0.21.0 (451 binpkgs)
+#   Navegador: firefox-bin 161.0.1 + deps (20 pacotes)
+#   Flatpak: sys-apps/flatpak 1.18.4 + deps (19 pacotes)
+#   ArtCraft Launcher: v0.3.0+build.19.1 (binário externo, 11 arquivos)
+#
+# Manifestos detalhados:
+#   manifests/fase-03-toolchain-sha256.txt
+#   manifests/fase-03-graficos-sha256.txt
+#   manifests/fase-03-kde-sha256.txt (451 binpkgs)
+#   manifests/fase-03-etapa6-navegador-sha256.txt (20 pacotes)
+#   manifests/fase-03-etapa6-flatpak-sha256.txt (19 pacotes)
+#   manifests/fase-03-etapa6-artcraft-sha256.txt (11 arquivos)
+#
+# USE flags por arquivo (config/portage/package.use/):
+#   base: NetworkManager, Wi-Fi, systemd, Btrfs, installkernel
+#   graphics: Mesa, Wayland, Vulkan, XWayland (abi_x86_32)
+#   kde: Wayland, opengl, vulkan, qml, dbus, avif, libei, kwin lock, -browser-integration
+#   multimedia: PipeWire, WirePlumber, ALSA (abi_x86_32)
+#   browser: firefox-bin wayland, gtk+:3 X wayland, cairo X, freetype harfbuzz
+#
+# Decisões de reuso:
+#   - Snapshot congelado em c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c
+#   - Binpkgs reutilizados sem recompilação ampla
+#   - -O2 -pipe mantido (znver3 NÃO aplicado)
+#   - -browser-integration desabilitado
+#   - Navegador não usa abi_x86_32
+#   - Steam via Flatpak (não overlay)
+#
+# Pendências:
+#   - Kernels personalizados (Fase 04) — K0/K1/K2/K3
+#   - Drivers NVIDIA (Fase 05) — Blackwell SM 12.0
+#   - Configurações de sessão/SDDM não validadas em ambiente gráfico
+#   - Audio real (PipeWire) não testado
+#   - NVIDIA física não validada (VM não valida GPU física)
+#   - Navegador/Steam não testados em sessão gráfica
+#   - Stage 4 / ISO / instalador (Fase 13)
+#   - QA em Testing VM (Fase 14)
+#   - Bare Metal (Fase 15)
