@@ -62,6 +62,22 @@
 #   - Navegador não usa abi_x86_32
 #   - Steam via Flatpak (não overlay)
 #
+# Snapshots VMware (Builder):
+#   builder-base-2026-12-03
+#   builder-portage-boot-2026-12-03
+#   rootfs-zen3-base-2026-12-03
+#   fase-02-concluida-2026-12-03
+# Arquivos da Builder: ~52 GB (VMDK + snapshots)
+# Disco D: 1150 GB livres / 713 GB usados
+#
+# Estimativa de espaço para Stage 4/ISO:
+#   Stage 4 (Core): ~4-8 GB tarball
+#   Stage 4 (Full): ~10-25 GB tarball
+#   ISO Recovery: ~1-2 GB
+#   ISO Core: ~4-8 GB
+#   ISO Full: ~10-25 GB
+#   Espaço livre disponível: 275 GB (Builder) + 1150 GB (Windows D:)
+#   Espaço suficiente para todos os cenários
 # Pendências:
 #   - Kernels personalizados (Fase 04) — K0/K1/K2/K3
 #   - Drivers NVIDIA (Fase 05) — Blackwell SM 12.0
@@ -72,3 +88,4 @@
 #   - Stage 4 / ISO / instalador (Fase 13)
 #   - QA em Testing VM (Fase 14)
 #   - Bare Metal (Fase 15)
+
