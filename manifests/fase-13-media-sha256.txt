@@ -1,0 +1,3 @@
+9167267a807025c46a02ee1a83163a54eff197688549e16b526710103846d601  artifacts/iso/gentoo-prata-core-stage4.tar.zst
+e564611e79da2764ad19001be273716c4a9d533ee5a25ed0e0b7858ad97cacfc  artifacts/iso/gentoo-performance-core-amd64.iso
+be2a7fcd57e8123d3377d5ea24532bdf4bcdfeccd75c390595a6f13eb01aa204  artifacts/iso/gentoo-performance-recovery-amd64.iso

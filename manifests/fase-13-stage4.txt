@@ -1,0 +1,33 @@
+profile=core
+project=3c206283852facbd344a5c4439c873313051ec3a
+gentoo=c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c
+compiler=16.2.1
+
+[make.conf]
+# Rootfs de validacao: generic ate confirmar todas as instrucoes expostas a VM.
+COMMON_FLAGS="-O2 -pipe"
+CFLAGS="${COMMON_FLAGS}"
+CXXFLAGS="${COMMON_FLAGS}"
+FCFLAGS="${COMMON_FLAGS}"
+FFLAGS="${COMMON_FLAGS}"
+MAKEOPTS="-j12"
+FEATURES="buildpkg"
+PKGDIR="/var/cache/binpkgs"
+DISTDIR="/var/cache/distfiles"
+LC_MESSAGES="C.UTF-8"
+
+# Subconjunto observado por cpuid2cpuflags na Builder; confirmar no hardware fisico.
+CPU_FLAGS_X86="aes avx avx2 bmi1 bmi2 f16c fma3 mmx mmxext pclmul popcnt rdrand sha sse sse2 sse3 sse4_1 sse4_2 sse4a ssse3 vpclmulqdq"
+
+# Perfil virtual com Mesa para VMware e lavapipe.
+VIDEO_CARDS="vmware lavapipe"
+
+# Fontes oficiais via HTTPS; integridade conferida pelos manifests do Portage.
+GENTOO_MIRRORS="https://distfiles.gentoo.org"
+
+[package.use/flatpak]
+# Integra a autenticação XWayland de aplicativos X11 com o sandbox.
+sys-apps/flatpak X
+
+[package.use/gaming-devices]
+games-util/game-device-udev-rules acl systemd -elogind

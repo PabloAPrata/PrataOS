@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 022
+
+project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+base=/var/lib/gentoo-performance
+source_root=$base/rootfs/zen3
+work=$base/media
+[[ $# == 1 && $1 =~ ^[0-9a-f]{40}$ && $EUID == 0 && $(hostname) == gentoo-builder ]]
+project_commit=$1
+[[ -x $source_root/usr/lib/systemd/systemd && -x $source_root/usr/bin/startplasma-wayland ]]
+locked=$(sed -n 's/^snapshot_commit=\([0-9a-f]\{40\}\).*/\1/p' "$project/manifests/gentoo-repository.lock")
+read -r repo_commit _ < "$source_root/var/db/repos/gentoo/metadata/timestamp.commit"
+[[ -n $locked && $locked == "$repo_commit" ]]
+if findmnt -rn -o TARGET | grep "^$source_root/" >/dev/null; then
+    echo 'Desmonte os pseudofilesystems do rootfs de build antes de empacotar.' >&2
+    exit 1
+fi
+
+mkdir -p "$work/releases"
+exec 9>"$work/stage4.lock"
+flock -n 9
+stage=$(mktemp -d "$work/stage4.XXXXXX")
+root=$stage/root
+mkdir "$root"
+cleanup() {
+    for path in var/cache/distfiles dev sys proc; do
+        if mountpoint -q "$root/$path"; then umount -R "$root/$path" || return; fi
+    done
+    rm -rf -- "$stage"
+}
+trap cleanup EXIT
+rsync -aHAXx --numeric-ids \
+    --exclude='/boot/*' --exclude='/home/*' --exclude='/root/*' \
+    --exclude='/tmp/*' --exclude='/var/tmp/*' --exclude='/var/cache/*' --exclude='/var/log/*' \
+    --exclude='/usr/lib/modules/*' --exclude='/var/lib/systemd/random-seed' \
+    --exclude='/etc/machine-id' --exclude='/etc/ssh/ssh_host_*' \
+    --exclude='/etc/portage/gnupg/*' \
+    --exclude='/etc/NetworkManager/system-connections/*' --exclude='/var/lib/NetworkManager/*' \
+    "$source_root/" "$root/"
+
+if awk -F: '$3>=1000 && $3<65534 {found=1} END {exit !found}' "$root/etc/passwd"; then
+    echo 'O rootfs de construção contém uma conta de usuário comum.' >&2
+    exit 1
+fi
+install -m644 "$project/config/portage/make.conf" "$root/etc/portage/make.conf"
+for file in flatpak gaming-devices; do
+    install -m644 "$project/config/portage/package.use/$file" "$root/etc/portage/package.use/$file"
+done
+install -D -m644 "$project/config/portage/package.accept_keywords/gaming-devices" \
+    "$root/etc/portage/package.accept_keywords/gaming-devices"
+install -D -m644 "$project/config/systemd/modules-load.d/steam-input.conf" \
+    "$root/etc/modules-load.d/steam-input.conf"
+
+mkdir -p "$root/var/cache/distfiles"
+mount -t proc proc "$root/proc"
+mount -t sysfs -o ro sysfs "$root/sys"
+mount --rbind /dev "$root/dev"
+mount --make-rslave "$root/dev"
+mount --bind "$source_root/var/cache/distfiles" "$root/var/cache/distfiles"
+rm -f -- "$root/etc/resolv.conf"
+printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$root/etc/resolv.conf"
+chroot "$root" env MAKEOPTS=-j8 emerge --getbinpkg=n --quiet-build=y --newuse \
+    =sys-apps/flatpak-1.18.4 =games-util/game-device-udev-rules-20260625
+chroot "$root" usermod -p '!' root
+
+for path in var/cache/distfiles dev sys proc; do umount -R "$root/$path"; done
+rm -f -- "$root/etc/resolv.conf" "$root/var/lib/dbus/machine-id"
+ln -s /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
+install -d "$root/var/lib/dbus"
+ln -s /etc/machine-id "$root/var/lib/dbus/machine-id"
+truncate -s0 "$root/etc/machine-id" "$root/etc/fstab"
+printf '%s\n' gentoo-prata > "$root/etc/hostname"
+rm -rf -- "$root/var/cache/binpkgs" "$root/var/log/portage" "$root/etc/portage/gnupg"
+systemctl --root="$root" set-default graphical.target
+systemctl --root="$root" enable sddm.service NetworkManager.service systemd-resolved.service
+systemctl --root="$root" disable sshd.service
+systemctl --root="$root" --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
+
+manifest_dir=$root/usr/share/prata
+install -d "$manifest_dir"
+printf 'profile=core\nproject=%s\ngentoo=%s\ncompiler=%s\n' \
+    "$project_commit" "$repo_commit" "$(gcc -dumpfullversion)" > "$manifest_dir/stage4.manifest"
+find "$root/var/db/pkg" -mindepth 2 -maxdepth 2 -type d -printf '%P\n' |
+    LC_ALL=C sort > "$manifest_dir/installed-packages.txt"
+for file in make.conf package.use/flatpak package.use/gaming-devices; do
+    printf '\n[%s]\n' "$file"
+    cat "$root/etc/portage/$file"
+done >> "$manifest_dir/stage4.manifest"
+
+archive=gentoo-prata-core-stage4.tar.zst
+tar --numeric-owner --acls --xattrs --xattrs-include='*' -C "$root" -cf - . |
+    zstd -T4 -8 -q -o "$stage/$archive"
+zstd -qt "$stage/$archive"
+python3 "$project/tests/media/check-stage4.py" "$stage/$archive"
+cp "$manifest_dir/"{stage4.manifest,installed-packages.txt} "$work/releases/"
+mv -f "$stage/$archive" "$work/releases/$archive"
+(cd "$work/releases"; sha256sum "$archive" > stage4.sha256)
