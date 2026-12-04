@@ -1,0 +1,2 @@
+# Integra a autenticação XWayland de aplicativos X11 com o sandbox.
+sys-apps/flatpak X
