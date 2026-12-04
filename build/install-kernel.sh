@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install an artifact built by build-kernel.sh in the running target.
+# Install an artifact in the running target or in a mounted offline root.
 archive=${1:?Informe o caminho do pacote .tar.zst}
+target=/
 [[ $EUID == 0 && -d /sys/firmware/efi ]]
-esp=$(bootctl --print-esp-path)
+if [[ $# == 3 && $2 == --offline-root ]]; then
+    target=$(realpath -e -- "$3")
+    [[ $target != / ]]
+    esp=$target/boot
+elif [[ $# == 1 ]]; then
+    esp=$(bootctl --print-esp-path)
+else
+    exit 2
+fi
 [[ $(findmnt -nro FSTYPE --mountpoint "$esp") == vfat ]]
-root_uuid=$(findmnt -nro UUID --mountpoint /)
-[[ $root_uuid =~ ^[[:xdigit:]-]+$ && $(findmnt -nro FSTYPE --mountpoint /) == btrfs ]]
-root_subvolume=$(findmnt -nro FSROOT --mountpoint /)
+root_uuid=$(findmnt -nro UUID --mountpoint "$target")
+[[ $root_uuid =~ ^[[:xdigit:]-]+$ && $(findmnt -nro FSTYPE --mountpoint "$target") == btrfs ]]
+root_subvolume=$(findmnt -nro FSROOT --mountpoint "$target")
 [[ $root_subvolume =~ ^/[[:alnum:]_@./-]*$ ]]
 root_options="root=UUID=$root_uuid rootfstype=btrfs"
 if [[ $root_subvolume != / ]]; then
@@ -33,7 +42,8 @@ exec 9>/run/prata-install-kernel.lock
 flock 9
 modules=$stage/usr/lib/modules/$release
 [[ -s $modules/modules.order ]]
-installed=/usr/lib/modules/$release
+install -d "${target%/}/usr/lib/modules"
+installed=${target%/}/usr/lib/modules/$release
 if [[ -e $installed && $variant == k0 && ! -e $installed/.prata-sha256 ]]; then
     # The official binary kernel can already be installed via Portage.
     diff -qr -- "$modules/kernel" "$installed/kernel"
@@ -44,13 +54,14 @@ else
         cmp "$modules/.prata-sha256" "$installed/.prata-sha256"
         diff -qr "$modules" "$installed"
     else
-        publish_modules=$(mktemp -d /usr/lib/modules/.prata.XXXXXX)
+        publish_modules=$(mktemp -d "${target%/}/usr/lib/modules/.prata.XXXXXX")
         cp -a "$modules/." "$publish_modules/"
         mv -T "$publish_modules" "$installed"
     fi
 fi
 if [[ -d $stage/usr/lib/firmware ]]; then
-    cp -a --update=none "$stage/usr/lib/firmware/." /usr/lib/firmware/
+    install -d "${target%/}/usr/lib/firmware"
+    cp -a --update=none "$stage/usr/lib/firmware/." "${target%/}/usr/lib/firmware/"
 fi
 
 boot_path=/prata/$variant/$release
@@ -60,6 +71,10 @@ for file in vmlinuz initramfs.img; do
     install -m644 "$stage/boot/$file" "$esp$boot_path/$file.new"
     mv -f "$esp$boot_path/$file.new" "$esp$boot_path/$file"
 done
+boot_hashes=${target%/}/usr/lib/prata/boot/$release.sha256
+(cd "$stage/boot"; sha256sum vmlinuz initramfs.img) > "$stage/boot.sha256"
+install -D -m644 "$stage/boot.sha256" "$boot_hashes.new"
+mv -f "$boot_hashes.new" "$boot_hashes"
 entry=$entries/prata-$variant.conf
 printf 'title Gentoo Prata K%s %s\nversion %s\nlinux %s/vmlinuz\ninitrd %s/initramfs.img\noptions %s rw\n' \
     "${variant#k}" "$label" "$release" "$boot_path" "$boot_path" "$root_options" > "$entry.new"
