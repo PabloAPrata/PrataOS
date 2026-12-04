@@ -141,13 +141,13 @@ Sessão padrão Wayland + XWayland; configurar KWin, painel/launcher, SDDM, Dolp
 
 ### 07 — Gaming Stack
 
-Steam (gerenciar jogos), Proton (compatibilidade Windows), ProtonUp-Qt ou equivalente (versões alternativas), DXVK (DirectX → Vulkan), VKD3D-Proton (DX12), Gamescope (sessões de jogos), GameMode (desempenho), MangoHud (FPS/frametime), Lutris (outras plataformas), Wine (compatibilidade adicional), SDL (multimídia), gamepads/udev (controles).
+ProtonUp-Qt ou equivalente (versões alternativas), DXVK (DirectX → Vulkan), VKD3D-Proton (DX12), Gamescope (sessões de jogos), GameMode (desempenho), MangoHud (FPS/frametime), Lutris (outras plataformas), SDL (multimídia), gamepads/udev (controles).
 
 Criar matriz de compatibilidade dos jogos usados; testar Vulkan nativo, DirectX/DXVK/VKD3D, DLSS, ray tracing, NVIDIA Reflex, VRR se suportado, shader cache, áudio/microfone, controles e anticheat. VM valida instalação, dependências e abertura de apps, não FPS comparativo com Windows.
 
 ### 08 — IA local
 
-Aproveitar 16 GB VRAM da RTX 5060 Ti Blackwell/SM 12.0: CUDA, cuBLAS, cuDNN, TensorRT; llama.cpp (LLMs quantizados), PyTorch (computação), Ollama (modelos), ComfyUI (imagens), assistente/automações/apps integradas ao Plasma. WSL2 permite CUDA real via driver NVIDIA do Windows; não instalar driver gráfico Linux convencional dentro do WSL2 (orientação NVIDIA).
+Aproveitar 16 GB VRAM da RTX 5060 Ti Blackwell/SM 12.0: CUDA, cuBLAS, cuDNN, TensorRT; PyTorch (computação), assistente/automações/apps integradas ao Plasma. WSL2 permite CUDA real via driver NVIDIA do Windows; não instalar driver gráfico Linux convencional dentro do WSL2 (orientação NVIDIA).
 
 Testes preliminares:
 
@@ -162,18 +162,11 @@ print(torch.cuda.get_device_name(0))
 print(torch.cuda.get_device_capability(0))
 ```
 
-Build inicial proposto para llama.cpp (validar opções na versão escolhida):
-
-```bash
-cmake -S . -B build -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120
-cmake --build build -j12
-```
-
 Usar ambientes Python isolados e arquivos de dependências versionados para não interferir no SO. Aprovação: CUDA funcional no WSL2, ambientes reproduzíveis e stack preparada no Gentoo.
 
 ### 09 — Navegação e renderização
 
-Firefox: PGO/LTO conforme suporte do pacote; Chromium: comparar binário vs compilação própria; FFmpeg: SIMD/NVENC/NVDEC/CUDA; Blender: CUDA/OptiX; Kdenlive ou equivalente: edição de vídeo; mpv: reprodução acelerada; OBS Studio: captura/codificação GPU. Confirmar uso efetivo da GPU por aplicação, não apenas disponibilidade da aceleração.
+Firefox: PGO/LTO conforme suporte do pacote; FFmpeg: SIMD/NVENC/NVDEC/CUDA; Blender: CUDA/OptiX; mpv: reprodução acelerada; OBS Studio: captura/codificação GPU. Confirmar uso efetivo da GPU por aplicação, não apenas disponibilidade da aceleração.
 
 ### 10 — Armazenamento e segurança
 
