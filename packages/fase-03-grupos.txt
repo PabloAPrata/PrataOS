@@ -1,6 +1,6 @@
-# Etapas 1 a 5 autorizadas; aplicativos da etapa 6 aguardam confirmacao.
+# Etapas 1 a 5 autorizadas; aplicativos Core (QA Fase 13) adicionados explicitamente.
 toolchain: sys-devel/binutils sys-devel/gcc sys-libs/glibc llvm-core/llvm dev-lang/rust
 base: sys-apps/systemd sys-apps/coreutils app-shells/bash
 graphics: media-libs/mesa x11-libs/libdrm dev-libs/wayland media-libs/vulkan-loader x11-base/xwayland
 multimedia: media-video/pipewire media-video/wireplumber media-video/ffmpeg
-desktop: kde-plasma/plasma-meta
+desktop: kde-plasma/plasma-meta kde-apps/konsole kde-apps/dolphin kde-apps/kate kde-apps/ark kde-plasma/spectacle kde-apps/gwenview kde-plasma/plasma-nm kde-plasma/plasma-pa kde-plasma/kscreen kde-plasma/kinfocenter

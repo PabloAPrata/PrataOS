@@ -69,6 +69,14 @@ do sistema a recuperar por PARTUUID antes de executar
 
 ## Validação na Testing VMware
 
+> **Requisito de configuração VMware:** o instalador identifica o disco vazio via
+> `/dev/disk/by-id/`. Em VMs VMware com disco SCSI (`lsilogic`), o guest só expõe
+> WWN/SERIAL (e portanto o symlink de by-id) quando o `.vmx` define
+> `disk.EnableUUID = "TRUE"`. Sem essa propriedade, o `lsblk` mostra SERIAL e WWN vazios
+> e `/dev/disk/by-id/` não lista o disco — o instalador aborta antes de gravar.
+> Adicionar a propriedade ao `.vmx` antes do primeiro boot e rodar `udevadm settle`
+> dentro da VM antes de verificar.
+
 | Verificação | Resultado |
 | --- | --- |
 | Integridade dos artefatos | SHA-256 conferido na Builder e após a cópia para o Windows. O Stage 4 passou na auditoria e contém 818 registros de pacotes. |
@@ -81,6 +89,65 @@ do sistema a recuperar por PARTUUID antes de executar
 O relógio virtual defasado gerou avisos de data futura durante a extração.
 O instalador terminou com código zero e o sistema instalado iniciou pelo disco.
 O perfil físico com K2 e NVIDIA aguarda teste no hardware alvo.
+
+## Pendência de QA — Aplicativos Core ausentes (04/12/2026)
+
+Na QA da Fase 13 foi confirmada a ausência de `kde-apps/konsole` e
+`kde-apps/dolphin` no Stage 4 da ISO Core: executáveis ausentes, registros
+`/var/db/pkg/` ausentes e arquivos `.desktop` ausentes. O manifesto gerado
+(`manifests/fase-13-stage4-packages.txt`, gerado em build a partir do rootfs)
+mostra apenas `kde-apps/kio-extras` e `kde-apps/libkexiv2`; nenhum dos dois
+apps aparece.
+
+Causa: o conjunto de pacotes do desktop era `kde-plasma/plasma-meta`
+(`build/build-packages.sh` e `packages/fase-03-grupos.txt`), que não depende
+de Konsole nem de Dolphin — eles nunca foram adicionados explicitamente.
+
+### Conjunto Core (10 aplicativos)
+
+Componentes fundamentais do Gentoo Core, adicionados explicitamente ao grupo
+`desktop`:
+
+| Pacote | Função |
+| --- | --- |
+| `kde-apps/konsole` | Terminal gráfico |
+| `kde-apps/dolphin` | Gerenciador de arquivos |
+| `kde-apps/kate` | Editor de texto |
+| `kde-apps/ark` | Gerenciador de arquivos compactados |
+| `kde-plasma/spectacle` | Captura de tela |
+| `kde-apps/gwenview` | Visualizador de imagens |
+| `kde-plasma/plasma-nm` | Gerenciamento gráfico de rede |
+| `kde-plasma/plasma-pa` | Controle de áudio |
+| `kde-plasma/kscreen` | Configuração de monitores |
+| `kde-plasma/kinfocenter` | Informações do sistema |
+
+Nota: a tabela de componentes do usuário listava `kde-apps/spectacle`; o
+pacote correto no Gentoo (confirmado no manifesto e nos binpkgs) é
+`kde-plasma/spectacle`.
+
+`kde-plasma/spectacle`, `kde-plasma/plasma-nm`, `kde-plasma/kscreen` e
+`kde-plasma/kinfocenter` já estavam instalados como dependências de
+`plasma-meta`; agora estão declarados explicitamente para proteger o conjunto
+Core contra alterações de dependências. Os demais — `konsole`, `dolphin`,
+`kate`, `ark`, `gwenview` e `plasma-pa` — são novos. O `kde-apps/thumbnailers`
+necessário para os miniaturas do Dolphin é resolvido pelo Portage como
+dependência (simulação sem conflitos; download total informado de 7.774 KiB
+para os três primeiros).
+
+### Correção aplicada no código-fonte
+
+- `build/build-packages.sh` e `packages/fase-03-grupos.txt`: o grupo `desktop`
+  agora inclui os 10 aplicativos Core listados acima.
+- `tests/media/check-stage4.py`: verificação automatizada antes do
+  empacotamento — executáveis (quando existem), registros de Portage e arquivos
+  `.desktop` (quando existem) de todos os aplicativos do conjunto Core. O build
+  aborta se algum item estiver ausente.
+
+Pendência: reconstruir o Stage 4 e a ISO Core na próxima revisão para
+incorporar os novos pacotes e revalidar a instalação offline. O manifesto
+`manifests/fase-13-stage4-packages.txt` será regenerado a partir do rootfs
+corrigido; não editá-lo manualmente. Os kernels K0/K1/K2 e as otimizações
+existentes não são afetados.
 
 - [Manifesto do Stage 4](../manifests/fase-13-stage4.txt)
 - [Pacotes instalados](../manifests/fase-13-stage4-packages.txt)
