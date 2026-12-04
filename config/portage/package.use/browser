@@ -1,0 +1,7 @@
+﻿# Navegador Firefox com Wayland nativo.
+# gtk+:3 precisa de X e wayland explicitamente; cairo precisa de X; freetype precisa de harfbuzz.
+# -browser-integration mantido desabilitado (extensão do Plasma não é requisito para Wayland).
+www-client/firefox-bin wayland
+x11-libs/gtk+:3 X wayland
+x11-libs/cairo X
+media-libs/freetype harfbuzz
