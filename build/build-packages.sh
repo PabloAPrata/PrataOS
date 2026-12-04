@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fase 03: construcao de grupos autorizados, ate o desktop COSMIC.
+# Fase 03: construcao de grupos autorizados, ate o desktop KDE Plasma.
 set -euo pipefail
 root=/var/lib/gentoo-performance/rootfs/zen3
 mode=${1:?Use --pretend ou --build}
@@ -10,7 +10,7 @@ case "$group" in
   base) packages=(sys-apps/systemd sys-apps/coreutils app-shells/bash) ;;
   graphics) packages=(media-libs/mesa x11-libs/libdrm dev-libs/wayland media-libs/vulkan-loader x11-base/xwayland) ;;
   multimedia) packages=(media-video/pipewire media-video/wireplumber media-video/ffmpeg) ;;
-  desktop) packages=(cosmic-base/cosmic-meta) ;;
+  desktop) packages=(kde-plasma/plasma-meta) ;;
   *) echo 'Grupo nao implementado ou nao autorizado' >&2; exit 1 ;;
 esac
 [[ $EUID == 0 && $(hostname) == gentoo-builder && -x "$root/bin/bash" ]]
@@ -33,8 +33,10 @@ mount -t proc proc "$root/proc"
 mount --rbind /sys "$root/sys"; mount --make-rslave "$root/sys"
 mount --rbind /dev "$root/dev"; mount --make-rslave "$root/dev"
 printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$root/etc/resolv.conf"
+emerge_options=()
+if [[ $group == desktop ]]; then emerge_options+=(--update --newuse --backtrack=100); fi
 if [[ $mode == --pretend ]]; then
-  chroot "$root" emerge --pretend --verbose --oneshot "${packages[@]}"
+  chroot "$root" emerge --pretend --verbose --oneshot "${emerge_options[@]}" "${packages[@]}"
 else
-  chroot "$root" env MAKEOPTS=-j6 CARGO_BUILD_JOBS=4 emerge --oneshot --buildpkg --quiet-build=y "${packages[@]}"
+  chroot "$root" env MAKEOPTS=-j6 CARGO_BUILD_JOBS=4 emerge --oneshot --buildpkg --quiet-build=y "${emerge_options[@]}" "${packages[@]}"
 fi

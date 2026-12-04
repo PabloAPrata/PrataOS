@@ -11,10 +11,12 @@ O projeto terá cinco princípios:
 - Máximo desempenho para o hardware específico.
 - Minimalismo de componentes desnecessários, não de consumo de recursos.
 - Prioridade para jogos, IA local, navegação e renderização, nessa ordem.
-- Experiência de utilização inspirada no macOS, utilizando COSMIC e Rust.
+- Experiência de utilização inspirada no macOS, utilizando KDE Plasma e aplicações próprias em Rust.
 - Construção automatizada, versionada, reproduzível e recuperável.
 
 # **1. Arquitetura consolidada**
+
+Decisão de 03/12/2026: KDE Plasma substitui COSMIC como desktop principal. O histórico e o estado da migração constam em `docs/decisoes/2026-12-03-kde-plasma.md`.
 
 | Componente                    | Tecnologia escolhida                                  |
 | ----------------------------- | ----------------------------------------------------- |
@@ -26,7 +28,7 @@ O projeto terá cinco princípios:
 | Inicialização                 | systemd                                               |
 | Kernel                        | Linux personalizado                                   |
 | Escalonamento                 | Linux padrão + sched_ext experimental                 |
-| Desktop                       | COSMIC                                                |
+| Desktop                       | KDE Plasma estável                                    |
 | Interface gráfica             | Wayland + XWayland                                    |
 | GPU                           | NVIDIA Open Kernel Modules                            |
 | Aceleração                    | Vulkan, CUDA, OptiX, NVENC e NVDEC                    |
@@ -129,7 +131,7 @@ Isso permitirá comprovar que o sistema:
 - Cria as partições adequadamente.
 - Configura o systemd.
 - Reconhece o hardware virtual.
-- Inicia o ambiente COSMIC, dentro das limitações gráficas da VM.
+- Inicia o ambiente KDE Plasma, dentro das limitações gráficas da VM.
 - Instala e atualiza pacotes.
 - Recupera-se de falhas.
 - Não depende do ambiente em que foi compilado.
@@ -257,7 +259,7 @@ gentoo-performance/
 │   │   └── experimental.config
 │   │
 │   ├── systemd/
-│   ├── cosmic/
+│   ├── kde/
 │   ├── network/
 │   ├── storage/
 │   └── performance/
@@ -299,7 +301,7 @@ gentoo-performance/
 │
 ├── apps/
 │   ├── performance-daemon/
-│   ├── cosmic-performance-applet/
+│   ├── plasma-performance-applet/
 │   ├── spotlight/
 │   └── system-control/
 │
@@ -388,7 +390,7 @@ Gentoo wiki+1
 
 A instalação física consistirá principalmente em extrair nosso Stage 4, criar as configurações específicas da máquina e instalar o bootloader.
 
-Não será necessário compilar o COSMIC, o GCC, o Firefox e todas as bibliotecas durante a instalação.
+Não será necessário compilar o KDE Plasma, o GCC, o Firefox e todas as bibliotecas durante a instalação.
 
 ## **5.2. O que estará pronto na ISO**
 
@@ -401,7 +403,7 @@ Não será necessário compilar o COSMIC, o GCC, o Firefox e todas as biblioteca
 | Kernel personalizado    | Compilado                                     |
 | Kernel de recuperação   | Incluído                                      |
 | Driver NVIDIA           | Pré-compilado para os kernels correspondentes |
-| COSMIC Desktop          | Instalado e configurado                       |
+| KDE Plasma Desktop      | Instalado e configurado                       |
 | PipeWire                | Configurado                                   |
 | Steam                   | Incluído, conforme licenciamento              |
 | Vulkan                  | Instalado                                     |
@@ -490,7 +492,7 @@ Cada build deverá registrar:
 
 - Commit do repositório do projeto.
 - Commit do repositório de pacotes Gentoo.
-- Commit do overlay COSMIC.
+- Versão estável do KDE Plasma e commit dos repositórios adicionais, se utilizados.
 - Versões do GCC, LLVM e Rust.
 - Versão do kernel e patches.
 - Versão dos drivers NVIDIA e CUDA.
@@ -536,7 +538,7 @@ Drivers e aceleração gráfica
 
 06
 
-COSMIC Desktop
+KDE Plasma Desktop
 
 07
 
@@ -651,7 +653,7 @@ Ordem inicial de trabalho:
 2. Sistema base: systemd, Coreutils, Bash e bibliotecas.
 3. Infraestrutura gráfica: Mesa, DRM, Wayland e Vulkan.
 4. Infraestrutura multimídia: PipeWire e FFmpeg.
-5. Desktop: COSMIC e suas dependências.
+5. Desktop: KDE Plasma estável e suas dependências.
 6. Aplicações de jogos, IA, navegação e produtividade.
 
 Executaremos inicialmente uma configuração conservadora de compilação, mantendo o controle de versões e dependências.
@@ -750,49 +752,17 @@ A compilação e o empacotamento dos módulos NVIDIA podem ser feitos na Builder
 
 O carregamento real desses módulos e a validação do driver dependerão da execução física.
 
-## **Fase 06 — COSMIC Desktop**
+## **Fase 06 — KDE Plasma Desktop**
 
-**Objetivo:** construir nosso ambiente gráfico principal.
+**Objetivo:** construir e validar o ambiente KDE Plasma principal.
 
-O COSMIC pode ser instalado no Gentoo através de um overlay adicional, conforme documentado pelo próprio projeto. Alguns pacotes podem exigir keywords de teste.&#x20;
+Usaremos a versão mais recente marcada como estável para AMD64 no repositório Gentoo fixado para cada build. A atualização do snapshot será uma decisão explícita, registrada no manifesto; não habilitaremos keywords de teste globalmente para obter uma versão mais recente. O snapshot atual oferece Plasma 6.7.6 estável; versões futuras dependerão do snapshot adotado.
 
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+A sessão padrão será Wayland, com XWayland para compatibilidade. Configuraremos KWin, painel e lançador do Plasma, SDDM, Dolphin, Konsole, Configurações do Sistema, notificações e áreas de trabalho. A seleção final de componentes e USE flags será registrada e mantida enxuta.
 
-GitHub+1
+A interface deverá poder ser adaptada à experiência inspirada no macOS. Configurações padrão serão aplicadas a novos usuários sem depender do diretório pessoal da Builder VM. A integração gráfica de ferramentas próprias em Rust será decidida conforme a necessidade, usando interfaces adequadas ao KDE e D-Bus quando aplicável.
 
-
-
-Não habilitaremos pacotes instáveis para todo o sistema apenas para instalar o COSMIC. Faremos exceções específicas e versionadas.
-
-### **Interface pretendida**
-
-[COSMIC DE’s First Seven Months - System76 Blog](https://images.openai.com/static-rsc-4/wYepjFp8xpgO4N0fgNdGLuH8KlA6Ag2UUx5530JWhC6M0glqKz9kDg7NUQet2ZQjYtspJxvFyR-y0llBY4s12sgSOLKIcDNl8YQtYNGI5doLBqG0wv9R420-MTFb5soSpC5M0s0awtJ9HKtvPMriqoLIk8c3NMk9fyG9bvOZpcQ?purpose=inline)
-
-[COSMIC Alpha 6: Big Leaps Forward - System76 Blog](https://images.openai.com/static-rsc-4/JdVeTt7nngFUGzDOh0M4s1oWzRIYJUiuf8w7i2xMkFIllG1rHOEF30MbtgTfSuAIo8PCU1TpW7X5H6KdhGzeVZRStWlUo2FIuoJOj97gjTgk6iJWumURRATMbIP7P-dI5tPVZReK6EOH5mHnTJY4bIpSDo43TZk2AcyDVZ-8DrI?purpose=inline)
-
-[COSMIC Desktop Environment Review: A System 76 Promo Project or Future GNOME Alternative](https://images.openai.com/static-rsc-4/RBrmi96ZxqaRsu0r1u1gtKPAikT-5tniQLIDdJIrIQkwY7jy6fhlucAq39Qm3ymyocxU3ub4tZC9nChhWliORXFNo7PqtGior2kjp2rvt5916DnuyqMSAzHFT_TLsKbCCD4fws2Mq3-qe30sE3Fkzub-B9wf9fLNR6x3vdFZMl8?purpose=inline)
-
-14
-
-Configuração inicial:
-
-| Componente           | Trabalho                            |
-| -------------------- | ----------------------------------- |
-| cosmic-comp          | Compositor Wayland                  |
-| cosmic-session       | Gerenciamento da sessão             |
-| cosmic-greeter       | Login gráfico                       |
-| cosmic-panel         | Barra superior e applets            |
-| cosmic-launcher      | Pesquisa e lançamento de aplicações |
-| cosmic-files         | Gerenciador de arquivos             |
-| cosmic-settings      | Configurações                       |
-| cosmic-terminal      | Terminal                            |
-| cosmic-edit          | Editor de texto                     |
-| cosmic-workspaces    | Gerenciamento de desktops           |
-| cosmic-notifications | Notificações                        |
-
-Definiremos configurações padrão para novos usuários, evitando depender do diretório pessoal de um usuário criado na Builder VM.
-
-**Critério de aprovação:** desktop inicializando na Testing VM, navegação funcional, atalhos, notificações, aplicativos e gerenciamento de sessão funcionando.
+**Critério de aprovação:** desktop inicializando na Testing VM, navegação funcional, atalhos, notificações, aplicativos e gerenciamento de sessão funcionando. A validação da NVIDIA física será feita no hardware alvo.
 
 ## **Fase 07 — Gaming Stack**
 
@@ -855,7 +825,7 @@ Gerenciamento de modelos
 
 Geração de imagens
 
-**Aplicações e integração com o COSMIC**
+**Aplicações e integração com o KDE Plasma**
 
 Assistente local, automações e ferramentas próprias
 
@@ -976,7 +946,7 @@ Snapshots não substituem backups externos.
 
 ## **Fase 11 — Experiência inspirada no macOS**
 
-**Objetivo:** transformar o COSMIC em um ambiente de produtividade integrado, não apenas reproduzir a aparência do macOS.
+**Objetivo:** transformar o KDE Plasma em um ambiente de produtividade integrado, não apenas reproduzir a aparência do macOS.
 
 [Domina la Barra de Menús de tu Mac: Tutorial Completo](https://images.openai.com/static-rsc-4/23LGUa-80v_PvVQvvm4U7ZDFFQ809ncCofi8Yw92bKWj1Ag9GxTlvhICttEsvUpTaebgacigVMoH8Dt4F-rfEzHo14_JFdrliR78z60YX_3j0J78JoKebnwZJnqlTC0gMNACIPmrIRKDCx7Q-nIHlYU_hm5xDcNJldCUvozStTs?purpose=inline)
 
@@ -988,11 +958,11 @@ Snapshots não substituem backups externos.
 
 | Funcionalidade      | Implementação                     | Prioridade   |
 | ------------------- | --------------------------------- | ------------ |
-| Dock                | COSMIC Dock                       | Alta         |
-| Barra superior      | COSMIC Panel                      | Alta         |
+| Dock                | Painel do Plasma configurado como dock                       | Alta         |
+| Barra superior      | Painel do Plasma                      | Alta         |
 | Spotlight           | Launcher + indexador próprio      | Alta         |
-| Mission Control     | COSMIC Workspaces                 | Alta         |
-| Finder              | COSMIC Files                      | Alta         |
+| Mission Control     | Visão geral e áreas de trabalho do Plasma                 | Alta         |
+| Finder              | Dolphin                      | Alta         |
 | Quick Look          | Preview integrado e extensões     | Alta         |
 | Spaces              | Workspaces                        | Alta         |
 | Control Center      | Applet personalizado              | Alta         |
@@ -1002,11 +972,11 @@ Snapshots não substituem backups externos.
 | Keychain            | Secret Service                    | Alta         |
 | Automator           | Motor de automações próprio       | Média        |
 | Activity Monitor    | Monitor desenvolvido em Rust      | Média        |
-| Stage Manager       | Gerenciamento de janelas COSMIC   | Média        |
+| Stage Manager       | Gerenciamento de janelas do KWin   | Média        |
 | Universal Clipboard | Integração própria ou KDE Connect | Baixa        |
 | Apple Intelligence  | Assistente de IA local            | Experimental |
 
-Priorizaremos funcionalidades já existentes no COSMIC. Desenvolveremos componentes próprios somente quando não houver uma solução adequada.
+Priorizaremos funcionalidades já existentes no KDE Plasma. Desenvolveremos componentes próprios somente quando não houver uma solução adequada.
 
 ### **Aplicações próprias**
 
@@ -1014,19 +984,19 @@ Priorizaremos funcionalidades já existentes no COSMIC. Desenvolveremos componen
 
 Pesquisa de arquivos, aplicações, documentos, cálculos, comandos e integração com IA local.
 
-Rust · Tantivy · SQLite · libcosmic
+Rust · Tantivy · SQLite · integração com o Plasma
 
 **System Control Center**
 
 Controle de áudio, rede, monitores, desempenho, GPU e serviços.
 
-Rust · D-Bus · libcosmic
+Rust · D-Bus · integração com o Plasma
 
 **System Monitor**
 
 Monitoramento de CPU, GPU, RAM, VRAM, SSD, temperaturas e processos.
 
-Rust · NVML · sysfs · libcosmic
+Rust · NVML · sysfs · integração com o Plasma
 
 **Automation Engine**
 
@@ -1038,7 +1008,7 @@ Rust · Tokio · systemd · D-Bus
 
 Assistente integrado ao desktop, utilizando modelos executados na RTX 5060 Ti.
 
-Rust · llama.cpp · CUDA · libcosmic
+Rust · llama.cpp · CUDA · integração com o Plasma
 
 Essas aplicações serão empacotadas através de nosso próprio overlay Gentoo. Dessa maneira, poderão ser instaladas, atualizadas e removidas pelo Portage.
 
@@ -1100,7 +1070,7 @@ Não desenvolveremos um novo escalonador de CPU do zero inicialmente. Utilizarem
 
 ## **Fase 13 — Stage 4, instalador e ISO**
 
-Inicialmente, desenvolveremos um instalador em Bash, com validação rigorosa das operações. Posteriormente, poderemos criar uma interface gráfica em Rust usando libcosmic.
+Inicialmente, desenvolveremos um instalador em Bash, com validação rigorosa das operações. Posteriormente, poderemos criar uma interface gráfica integrada ao KDE, com tecnologia a definir.
 
 ### **Fluxo de instalação**
 
@@ -1162,7 +1132,7 @@ Integridade, permissões e arquivos essenciais
 
 **Reinicialização**
 
-Primeiro login no COSMIC
+Primeiro login no KDE Plasma
 
 ### **Segurança do instalador**
 
@@ -1188,7 +1158,7 @@ Produziremos três edições.
 
 Estimativa inicial de tamanho
 
-Sistema base, COSMIC, drivers, ferramentas essenciais e kernel.
+Sistema base, KDE Plasma, drivers, ferramentas essenciais e kernel.
 
 ### **Performance Full**
 
@@ -1229,7 +1199,7 @@ Esta fase será dedicada a tentar encontrar falhas no sistema antes de substitui
 | Instalação em disco vazio | Testing VM      | Completa  |
 | Instalação sem internet   | Testing VM      | Completa  |
 | Boot do Gentoo            | Testing VM      | Completa  |
-| Inicialização do COSMIC   | Testing VM      | Parcial   |
+| Inicialização do KDE Plasma   | Testing VM      | Parcial   |
 | Atalhos e funcionalidades | Testing VM      | Parcial   |
 | Atualizações Portage      | Testing VM      | Completa  |
 | Snapshots Btrfs           | Testing VM      | Completa  |
@@ -1273,7 +1243,7 @@ Adotaremos uma progressão de versões para controlar a evolução do sistema.
    Kernels virtual, físico e de recuperação.
 3. **v0.3 — Desktop**
 
-   COSMIC, Wayland, áudio, rede e aplicações essenciais.
+   KDE Plasma, Wayland, áudio, rede e aplicações essenciais.
 4. **v0.4 — Gaming**
 
    Steam, Proton, Vulkan e ferramentas de desempenho.
@@ -1288,7 +1258,7 @@ Adotaremos uma progressão de versões para controlar a evolução do sistema.
    Recursos inspirados no macOS e aplicações próprias.
 8. **v0.8 — Performance Engine**
 
-   Perfis dinâmicos de desempenho e integração com COSMIC.
+   Perfis dinâmicos de desempenho e integração com KDE Plasma.
 9. **v0.9 — Release Candidate**
 
    Testes de instalação, recuperação e validação virtual.
@@ -1324,7 +1294,7 @@ Também verificaremos Secure Boot. Poderemos implementar assinatura própria dos
 
 # **12. Metodologia de otimização de desempenho**
 
-A construção do sistema não terminará quando o COSMIC iniciar. O objetivo final é obter melhorias mensuráveis.
+A construção do sistema não terminará quando o KDE Plasma iniciar. O objetivo final é obter melhorias mensuráveis.
 
 Compararemos quatro configurações:
 
@@ -1440,7 +1410,7 @@ Kernel e otimizações
 
 **15%**
 
-COSMIC e infraestrutura gráfica
+KDE Plasma e infraestrutura gráfica
 
 **15%**
 
@@ -1490,7 +1460,7 @@ Kernel alternativo e recuperação
 
 **Desktop**
 
-COSMIC funcional
+KDE Plasma funcional
 
 Wayland e NVIDIA funcionando
 
@@ -1527,8 +1497,8 @@ Utilizaremos prioritariamente a documentação oficial e os repositórios dos pr
 | Gentoo       | [Gentoo Handbook](https://wiki.gentoo.org/wiki/Handbook:AMD64?utm_source=chatgpt.com)            |
 | Portage      | [Binary Package Guide](https://wiki.gentoo.org/wiki/Binary_package_guide?utm_source=chatgpt.com) |
 | Catalyst     | [Gentoo Catalyst](https://github.com/gentoo/catalyst?utm_source=chatgpt.com)                     |
-| COSMIC       | [COSMIC Epoch](https://github.com/pop-os/cosmic-epoch?utm_source=chatgpt.com)                    |
-| libcosmic    | [libcosmic](https://github.com/pop-os/libcosmic?utm_source=chatgpt.com)                          |
+| KDE Plasma   | [KDE Plasma](https://kde.org/plasma-desktop/)                                                    |
+| KDE no Gentoo | [Pacotes Plasma](https://packages.gentoo.org/packages/kde-plasma/plasma-meta)                     |
 | Kernel Linux | [Kernel Documentation](https://docs.kernel.org/?utm_source=chatgpt.com)                          |
 | Schedulers   | [sched_ext](https://docs.kernel.org/scheduler/sched-ext.html?utm_source=chatgpt.com)             |
 | CUDA         | [NVIDIA CUDA Documentation](https://docs.nvidia.com/cuda/?utm_source=chatgpt.com)                |
@@ -1632,7 +1602,7 @@ NVIDIA Blackwell
 
 Desktop
 
-COSMIC / Rust
+KDE Plasma / Rust
 
 Kernel
 
