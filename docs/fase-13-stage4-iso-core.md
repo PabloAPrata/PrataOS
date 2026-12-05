@@ -1,5 +1,7 @@
 # Tarefa 6 — Stage 4, ISO Core e mídia de recuperação
 
+A [v0.1 visual do Prata Installer e do Prata Setup](prata-installer-v0.1.md#validação-de-encerramento--05122026) foi concluída em 05/12/2026. A prova de conceito usa dados simulados. A integração com o executor pertence à v0.2.
+
 ## Artefatos
 
 | Arquivo | Conteúdo |

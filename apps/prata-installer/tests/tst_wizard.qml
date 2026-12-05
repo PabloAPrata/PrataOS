@@ -1,0 +1,462 @@
+import QtQuick
+import QtQuick.Controls
+import QtTest
+import "../Prata/Installer"
+
+Item {
+    id: suite
+    width: 960
+    height: 640
+    Wizard {
+        id: wizard
+        anchors.fill: parent
+    }
+    QtObject {
+        id: engineInventory
+        property string status: "unavailable"
+        property var snapshot: ({})
+        property string reviewStatus: "idle"
+        property var review: ({})
+        property string requestedDevice: ""
+        signal changed()
+        function publish(nextStatus, data) {
+            clearReview()
+            status = nextStatus
+            snapshot = data
+            changed()
+        }
+        function prepare(device) {
+            requestedDevice = device
+            reviewStatus = "loading"
+        }
+        function clearReview() {
+            review = ({})
+            reviewStatus = "idle"
+        }
+    }
+
+    TestCase {
+        name: "PrataWizard"
+        when: windowShown
+
+        function init() {
+            failOnWarning(/(QML|Binding loop|TypeError|ReferenceError|Unable to assign|Cannot read property|Cannot open)/)
+            wizard.simulation.timer.stop()
+            wizard.simulation.scenario = Simulation.Normal
+            wizard.simulation.tickInterval = 40
+            wizard.simulation.outcome = ""
+            wizard.simulation.tick = 0
+            wizard.setup = false
+            wizard.inventory = null
+            wizard.english = false
+            wizard.themeMode = 1
+            wizard.lessMotion = true
+            wizard.hostname = "prata"
+            suite.width = 960
+            suite.height = 640
+            wizard.reset()
+            wait(0)
+        }
+
+        function next() {
+            verify(wizard.primaryButton.enabled)
+            mouseClick(wizard.primaryButton)
+            wait(0)
+        }
+
+        function fill(name, value) {
+            const field = findChild(wizard, name)
+            verify(field !== null, name)
+            field.forceActiveFocus()
+            field.selectAll()
+            for (const character of value)
+                keyClick(character)
+        }
+
+        function selectDisk() {
+            wizard.setPage(4)
+            wait(0)
+            mouseClick(findChild(wizard, "disk-0"))
+            compare(wizard.diskIndex, 0)
+        }
+
+        function confirmPlan() {
+            selectDisk()
+            next()
+            next()
+            fill("confirmation", "64F2")
+            verify(wizard.primaryButton.enabled)
+        }
+
+        function test_navigationAndConfirmation() {
+            wizard.primaryButton.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            compare(wizard.page, 1)
+            next()
+            next()
+            next()
+            compare(wizard.page, 4)
+            verify(!wizard.primaryButton.enabled)
+            mouseClick(findChild(wizard, "disk-2"))
+            compare(wizard.diskIndex, -1)
+            selectDisk()
+            next()
+            fill("hostname", "-invalido")
+            verify(!wizard.primaryButton.enabled)
+            fill("hostname", "prata-qa")
+            next()
+            fill("confirmation", "0000")
+            verify(!wizard.primaryButton.enabled)
+            verify(findChild(wizard, "confirmation").validationMessage.length > 0)
+            fill("confirmation", "64f2")
+            verify(wizard.primaryButton.enabled)
+            compare(findChild(wizard, "confirmation").validationMessage, "")
+            mouseClick(wizard.backButton)
+            next()
+            compare(wizard.confirmation, "")
+            verify(!wizard.primaryButton.enabled)
+        }
+
+        function test_keyboardDestination() {
+            wizard.setPage(4)
+            const first = findChild(wizard, "disk-0")
+            verify(first)
+            first.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            compare(wizard.diskIndex, 0)
+            keyClick(Qt.Key_Down)
+            verify(findChild(wizard, "disk-1").activeFocus)
+            compare(wizard.diskIndex, 1)
+            keyClick(Qt.Key_Down)
+            compare(wizard.diskIndex, 1)
+        }
+
+        function test_inventoryStates() {
+            wizard.simulation.scenario = Simulation.NoDisks
+            wizard.setPage(4)
+            compare(wizard.simulation.disks.length, 0)
+            verify(!wizard.primaryButton.enabled)
+            wizard.simulation.scenario = Simulation.Incompatible
+            wizard.setPage(3)
+            verify(!wizard.primaryButton.enabled)
+            for (const scenario of [Simulation.Busy, Simulation.TooSmall]) {
+                wizard.simulation.scenario = scenario
+                wizard.setPage(4)
+                verify(!findChild(wizard, "disk-1").enabled)
+                verify(!findChild(wizard, "disk-2").enabled)
+                mouseClick(findChild(wizard, "disk-1"))
+                compare(wizard.diskIndex, -1)
+                verify(!wizard.primaryButton.enabled)
+            }
+        }
+
+        function test_engineInventoryAndReview() {
+            engineInventory.publish("unavailable", ({}))
+            wizard.inventory = engineInventory
+            wizard.setPage(3)
+            verify(!wizard.primaryButton.enabled)
+            compare(wizard.disks.length, 0)
+            engineInventory.publish("ready", { uefi: true, liveMediaVerified: true, disks: [
+                { name: "Core", size: "4 GiB", kind: "usb", key: "usb-core", state: "media" },
+                { name: "Disco do Engine", size: "32 GiB", kind: "generic", key: "wwn-clean", state: "ready" }
+            ] })
+            next()
+            compare(wizard.page, 4)
+            compare(wizard.disks.length, 2)
+            verify(!findChild(wizard, "disk-0").enabled)
+            mouseClick(findChild(wizard, "disk-1"))
+            compare(wizard.disk.key, "wwn-clean")
+            next()
+            compare(wizard.page, 6)
+            compare(engineInventory.requestedDevice, "wwn-clean")
+            compare(engineInventory.reviewStatus, "loading")
+            engineInventory.review = { deviceId: "wwn-clean", model: "Modelo no plano", size: "32 GiB",
+                esp: "2 GiB", layout: ["gpt", "btrfs", "@root"], validForSeconds: 120,
+                confirmation: "SIMULAR wwn-clean 34359738368" }
+            engineInventory.reviewStatus = "ready"
+            verify(findChild(wizard, "engineReviewDisk").text.includes("Modelo no plano"))
+            verify(findChild(wizard, "engineReviewLayout").text.includes("@root"))
+            verify(findChild(wizard, "engineReviewConfirmation").text.includes("SIMULAR wwn-clean 34359738368"))
+            verify(!wizard.primaryButton.enabled)
+            mouseClick(wizard.backButton)
+            compare(wizard.page, 4)
+            compare(engineInventory.reviewStatus, "idle")
+            next()
+            compare(wizard.page, 6)
+            engineInventory.publish("unavailable", ({}))
+            compare(wizard.diskIndex, -1)
+            compare(wizard.disks.length, 0)
+            wizard.advance()
+            verify(!wizard.simulation.timer.running)
+        }
+
+        function test_diskCardsAdapt() {
+            wizard.setPage(4)
+            const first = findChild(wizard, "disk-0")
+            const second = findChild(wizard, "disk-1")
+            tryVerify(() => first.x < second.x && first.y === second.y)
+            first.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Right)
+            compare(wizard.diskIndex, 1)
+            suite.width = 640
+            suite.height = 360
+            tryVerify(() => first.x === second.x && first.y < second.y)
+            second.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Up)
+            compare(wizard.diskIndex, 0)
+        }
+
+        function test_outcomes_data() {
+            return [{tag: "success", scenario: Simulation.Normal, result: "success"},
+                    {tag: "failure", scenario: Simulation.Failure, result: "failed"},
+                    {tag: "interrupted", scenario: Simulation.Interrupted, result: "interrupted"},
+                    {tag: "disconnect", scenario: Simulation.Disconnected, result: "success"},
+                    {tag: "indeterminate", scenario: Simulation.Indeterminate, result: "success"}]
+        }
+        function test_outcomes(data) {
+            wizard.simulation.scenario = data.scenario
+            if (data.scenario === Simulation.Disconnected)
+                wizard.simulation.tickInterval = 120
+            confirmPlan()
+            next()
+            compare(wizard.page, 7)
+            if (data.scenario === Simulation.Disconnected) {
+                tryCompare(wizard.simulation, "disconnected", true)
+                compare(wizard.page, 7)
+            }
+            if (data.scenario === Simulation.Indeterminate)
+                verify(wizard.simulation.indeterminate)
+            tryCompare(wizard, "page", 8, 4500)
+            compare(wizard.simulation.outcome, data.result)
+        }
+
+        function test_cancel() {
+            wizard.simulation.tickInterval = 200
+            confirmPlan()
+            next()
+            mouseClick(wizard.backButton)
+            compare(wizard.simulation.outcome, "cancelled")
+            compare(wizard.page, 8)
+        }
+
+        function test_setupAccount() {
+            wizard.setup = true
+            wizard.setPage(4)
+            verify(!wizard.primaryButton.enabled)
+            fill("fullName", "Pessoa Teste")
+            fill("username", "root")
+            fill("password", "amostra-42")
+            fill("verification", "amostra-42")
+            verify(!wizard.primaryButton.enabled)
+            fill("username", "visitante")
+            fill("verification", "outra-senha")
+            verify(!wizard.primaryButton.enabled)
+            verify(findChild(wizard, "verification").validationMessage.length > 0)
+            fill("verification", "amostra-42")
+            compare(findChild(wizard, "verification").validationMessage, "")
+            next()
+            compare(wizard.page, 5)
+            mouseClick(wizard.backButton)
+            compare(findChild(wizard, "password").text, "")
+            verify(!wizard.primaryButton.enabled)
+        }
+
+        function test_compactAccountAccessibility_data() {
+            return [
+                {tag: "claro-pt-BR", english: false, theme: 1,
+                    names: ["Nome completo", "Nome da conta", "Senha de teste", "Confirme a senha de teste"]},
+                {tag: "escuro-en", english: true, theme: 2,
+                    names: ["Full name", "Account name", "Test password", "Confirm test password"]}
+            ]
+        }
+
+        function test_compactAccountAccessibility(data) {
+            suite.width = 640
+            suite.height = 360
+            wizard.setup = true
+            wizard.english = data.english
+            wizard.themeMode = data.theme
+            wizard.setPage(4)
+            wait(50)
+            const names = ["fullName", "username", "password", "verification"]
+            const fields = names.map(name => findChild(wizard, name))
+            const values = ["Pessoa Teste", "visitante", "amostra-42", "amostra-24"]
+
+            function checkVisibleFocus(field) {
+                tryVerify(() => {
+                    const position = field.mapToItem(wizard.scroller, 0, 0)
+                    return field.activeFocus && position.x >= 0 && position.y >= 0
+                        && position.x + field.width <= wizard.scroller.availableWidth + 0.5
+                        && position.y + field.height <= wizard.scroller.availableHeight + 0.5
+                }, 2000, field.objectName + " should scroll fully into view")
+            }
+
+            // Tab enters the page from the preceding window control.
+            findChild(wizard, "preferences").forceActiveFocus(Qt.TabFocusReason)
+            for (let i = 0; i < fields.length; ++i) {
+                keyClick(Qt.Key_Tab)
+                const field = fields[i]
+                checkVisibleFocus(field)
+                const info = goldenCheck.accessibleField(field)
+                compare(info.name, data.names[i], field.objectName + " " + JSON.stringify(info)
+                        + " QML: " + field.Accessible.name)
+                verify(info.editable && info.focusable, field.objectName)
+                compare(info.password, i >= 2)
+                for (const character of values[i])
+                    keyClick(character)
+            }
+
+            verify(!wizard.primaryButton.enabled)
+            const error = goldenCheck.accessibleField(fields[3]).description
+            compare(error, data.english ? "The passwords must match." : "As senhas precisam coincidir.")
+            fill("verification", "amostra-42")
+            compare(goldenCheck.accessibleField(fields[3]).description, "")
+            verify(wizard.primaryButton.enabled)
+            for (let i = fields.length - 2; i >= 0; --i) {
+                keyClick(Qt.Key_Tab, Qt.ShiftModifier)
+                checkVisibleFocus(fields[i])
+            }
+        }
+
+        function test_previewOptions() {
+            mouseClick(findChild(wizard, "preferences"))
+            const dialog = findChild(wizard, "previewOptions")
+            tryVerify(() => dialog.opened)
+            const selector = findChild(dialog, "previewTheme")
+            selector.forceActiveFocus()
+            keyClick(Qt.Key_Down)
+            compare(wizard.themeMode, 2)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !dialog.opened)
+        }
+
+        function test_pageTransition() {
+            wizard.lessMotion = false
+            mouseClick(wizard.primaryButton)
+            compare(wizard.page, 1)
+            verify(wizard.pageOpacity < 1)
+            tryCompare(wizard, "pageOpacity", 1)
+            mouseClick(wizard.backButton)
+            compare(wizard.page, 0)
+            wizard.lessMotion = true
+            compare(wizard.pageOpacity, 1)
+            next()
+            compare(wizard.pageOpacity, 1)
+        }
+
+        function test_compactAndBilingual() {
+            for (const size of [[960, 640], [640, 360], [360, 300]]) {
+                suite.width = size[0]
+                suite.height = size[1]
+                for (const english of [false, true]) {
+                    wizard.english = english
+                    wizard.themeMode = english ? 2 : 1
+                    for (const setup of [false, true]) {
+                        wizard.setup = setup
+                        for (let page = 0; page <= wizard.lastPage; ++page) {
+                            wizard.setPage(page)
+                            wait(20)
+                            for (const button of [wizard.backButton, wizard.primaryButton]) {
+                                const position = button.mapToItem(wizard, 0, 0)
+                                verify(!button.visible || (position.x >= 0 && position.y >= 0
+                                       && position.x + button.width <= wizard.width + 0.5
+                                       && position.y + button.height <= wizard.height + 0.5),
+                                       "footer at " + size + " page " + page + " " + button.text
+                                       + " at " + position + ", height " + button.height)
+                            }
+                            compare(wizard.scroller.contentWidth, wizard.scroller.availableWidth)
+                        }
+                        wizard.setPage(0)
+                    }
+                }
+            }
+        }
+
+        function capture(name) {
+            mouseMove(wizard, 4, 4)
+            waitForRendering(wizard)
+            wait(30)
+            grabImage(wizard).save(captureDirectory + "/" + name + ".png")
+            if (goldenDirectory) {
+                const mismatch = goldenCheck.compareCapture(name, goldenDirectory, captureDirectory)
+                verify(mismatch.length === 0, mismatch)
+            }
+        }
+
+        function test_capture() {
+            verify(!goldenDirectory || captureDirectory,
+                   "Set PRATA_CAPTURE_DIR to an output directory separate from PRATA_GOLDEN_DIR.")
+            verify(!goldenDirectory || goldenDirectory !== captureDirectory,
+                   "A regression test must not overwrite its references.")
+            if (!captureDirectory)
+                skip("Set PRATA_CAPTURE_DIR to save the screen catalog.")
+            const installNames = ["01-boas-vindas", "02-idioma", "03-avisos", "04-compatibilidade",
+                                  "05-destino", "06-opcoes", "07-revisao", "08-instalacao", "09-conclusao"]
+            const setupNames = ["01-boas-vindas", "02-regiao", "03-acessibilidade", "04-rede", "05-conta", "06-finalizacao"]
+            for (const theme of [1, 2]) {
+                wizard.themeMode = theme
+                const prefix = theme === 1 ? "claro-" : "escuro-"
+                wizard.setup = false
+                wizard.diskIndex = 0
+                wizard.simulation.outcome = "success"
+                wizard.simulation.tick = 7
+                for (let page = 0; page < installNames.length; ++page) {
+                    wizard.setPage(page)
+                    capture(prefix + "installer-" + installNames[page])
+                }
+                wizard.setPage(6)
+                fill("confirmation", "0000")
+                findChild(wizard, "confirmation").cursorVisible = false
+                capture(prefix + "estado-confirmacao-invalida")
+                wizard.setPage(8)
+                wizard.simulation.outcome = "failed"
+                wizard.details = true
+                capture(prefix + "estado-falha")
+                wizard.details = false
+                wizard.simulation.outcome = "interrupted"
+                capture(prefix + "estado-interrompido")
+                wizard.simulation.outcome = "cancelled"
+                capture(prefix + "estado-cancelado")
+                for (const [scenario, page, name] of [
+                    [Simulation.NoDisks, 4, "sem-discos"], [Simulation.Incompatible, 3, "incompativel"],
+                    [Simulation.Busy, 4, "disco-ocupado"], [Simulation.TooSmall, 4, "espaco-insuficiente"],
+                    [Simulation.Disconnected, 7, "reconectando"], [Simulation.Indeterminate, 7, "indeterminado"]]) {
+                    wizard.simulation.scenario = scenario
+                    wizard.diskIndex = page === 7 ? 0 : -1
+                    wizard.simulation.tick = 4
+                    wizard.setPage(page)
+                    capture(prefix + "estado-" + name)
+                }
+                wizard.simulation.scenario = Simulation.Normal
+                wizard.setup = true
+                for (let page = 0; page < setupNames.length; ++page) {
+                    wizard.setPage(page)
+                    capture(prefix + "setup-" + setupNames[page])
+                }
+                wizard.setPage(4)
+                fill("fullName", "Pessoa Teste")
+                fill("username", "visitante")
+                fill("password", "amostra-42")
+                fill("verification", "amostra-24")
+                findChild(wizard, "verification").cursorVisible = false
+                capture(prefix + "estado-senhas-divergentes")
+                wizard.setPage(0)
+                suite.width = 640
+                suite.height = 360
+                wizard.setPage(4)
+                capture(prefix + "compacto-conta")
+                suite.width = 960
+                suite.height = 640
+                wizard.setPage(0)
+                wizard.setup = false
+                suite.width = 640
+                suite.height = 360
+                wizard.setPage(4)
+                capture(prefix + "compacto-destino")
+                suite.width = 960
+                suite.height = 640
+                wizard.setPage(0)
+            }
+        }
+    }
+}
