@@ -21,14 +21,14 @@ Cobre duas categorias:
 
 | ID | Título | Categoria | Prioridade | Status | Perfil | Fase |
 | --- | --- | --- | --- | --- | --- | --- |
-| BL-001 | Ícone inválido no painel e notificação de pasta de aplicativos desconhecida após primeiro login | bug | P2 | aberto | virtual | primeiro login pós-instalação |
+| BL-001 | Ícone inválido no painel e notificação de pasta de aplicativos desconhecida após primeiro login | bug | P2 | corrigido | virtual | primeiro login pós-instalação |
 
 ## Entradas
 
 ### BL-001 — Ícone inválido no painel e notificação de pasta de aplicativos desconhecida após primeiro login
 
 - **Categoria:** bug
-- **Status:** aberto
+- **Status:** corrigido no commit `97ea0ec`
 - **Prioridade:** P2
 - **Perfil:** virtual
 - **Kernel:** K1
@@ -45,20 +45,21 @@ Cobre duas categorias:
   3. Observar o painel: um ícone inválido aparece.
   4. Clicar no ícone.
 - **Resultado esperado:**
-  O ícone do Discover (ou do aplicativo correspondente) exibe corretamente
-  a imagem adequada e, ao clicar, abre o aplicativo ou exibe uma ação
-  válida, sem notificação de erro.
+  O painel do Core inicia sem o atalho inválido. Quando o Discover está
+  instalado, o atalho existente continua disponível.
 - **Resultado atual:**
   Ícone inválido na barra; ao clicar, notificação "Pasta de aplicativos
   desconhecida" (ícone de erro).
 - **Evidência:** captura de tela anexada à conversa (notificação do Plasma
   com o texto "Notificações do sistema / Pasta de aplicativos desconhecida").
-- **Notas:**
-  - Causa provável: entrada `.desktop` do Discover (`org.kde.discover.desktop`)
-    ausente, mal referenciada ou com ícone/categoria inválidos no Stage 4,
-    fazendo o Plasma não resolver o ícone e a pasta de destino.
-  - Investigar a presença e o conteúdo da entrada `.desktop`, o ícone
-    referenciado e a categoria no Stage 4 antes da ISO.
-  - Registrar se o mesmo comportamento ocorre no perfil físico (K2).
+- **Causa:** o Plasma 6.7.6 inclui `org.kde.discover.desktop` nos atalhos
+  padrão do Gerenciador de Tarefas. A ISO Core não inclui o Discover.
+- **Correção:** o Stage 4 instala um script de atualização do Plasma
+  que remove somente esse atalho dos painéis quando o aplicativo está
+  ausente, inclusive no primeiro login.
+- **Validação:** o teste isolado cobriu o painel padrão, atalhos
+  personalizados, execução repetida e o caso com Discover instalado.
+  O primeiro login com a ISO reconstruída ainda precisa ser verificado
+  na Testing VM. O perfil físico (K2) também segue pendente.
 
 <!-- Copiar o bloco acima para BL-002, BL-003, ... e atualizar a tabela de resumo -->
