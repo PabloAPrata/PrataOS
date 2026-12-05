@@ -89,7 +89,7 @@ InventoryClient::InventoryClient(const QDBusConnection &bus, QObject *parent)
             m_pending->deleteLater();
             m_pending = nullptr;
         }
-        const bool testInterrupted = m_testPending;
+        const bool testInterrupted = m_testPending || m_reviewStatus == QStringLiteral("unconfirmed");
         if (m_testPending) {
             m_testPending->deleteLater();
             m_testPending = nullptr;
@@ -242,10 +242,12 @@ void InventoryClient::startTest(const QString &confirmation)
         m_testPending = nullptr;
         const auto reply = watcher->reply();
         watcher->deleteLater();
-        if (reply.type() == QDBusMessage::ReplyMessage && reply.signature() == QStringLiteral("s") &&
-            reply.arguments().constFirst().toString() == QStringLiteral("simulated")) {
-            publishReview(QStringLiteral("simulated"));
-            return;
+        if (reply.type() == QDBusMessage::ReplyMessage && reply.signature() == QStringLiteral("s")) {
+            const auto status = reply.arguments().constFirst().toString();
+            if (status == QStringLiteral("simulated") || status == QStringLiteral("cancelled")) {
+                publishReview(status);
+                return;
+            }
         }
 
         switch (QDBusError(reply).type()) {
@@ -258,6 +260,7 @@ void InventoryClient::startTest(const QString &confirmation)
         case QDBusError::TimedOut:
         case QDBusError::Disconnected:
         case QDBusError::ServiceUnknown:
+            publish(QStringLiteral("unavailable"));
             publishReview(QStringLiteral("unconfirmed"));
             break;
         default:

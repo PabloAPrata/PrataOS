@@ -2,21 +2,85 @@
 set -euo pipefail
 umask 077
 
+media=${PRATA_MEDIA:-/run/initramfs/live}
+preflight_only=false
+from_plan=false
+cleanup_pending=false
+
+emit_event() {
+    printf 'PRATA_EXECUTOR_V1\t%s\t%s\t%s\n' "$1" "$phase" "$2" >&3
+}
+
+set_phase() {
+    if $from_plan; then
+        phase=$1
+        plan_error=$2
+        emit_event phase -
+    fi
+}
+
+cleanup() {
+    if mountpoint -q "$root"; then umount -R "$root" || return; fi
+    rm -rf -- "$temp"
+}
+
+finish_install() {
+    local status=$1 cleanup_status=0
+    trap - EXIT
+    if $cleanup_pending; then cleanup || cleanup_status=$?; fi
+    if (( cleanup_status != 0 )); then
+        plan_error=cleanup_failed
+        printf 'Falha ao limpar as montagens da instalação.\n' >&2
+        if (( status == 0 )); then status=$cleanup_status; fi
+    fi
+    if (( status == 0 )); then
+        printf 'Instalação offline concluída. Disco %s, sistema %s, entrada %s.\n' "$disk" "$root_uuid" "$entry"
+        if $from_plan; then emit_event done -; fi
+    elif $from_plan; then
+        emit_event error "$plan_error"
+    fi
+    exit "$status"
+}
+
+case ${1:-} in
+    --preflight) preflight_only=true; shift ;;
+    --execute-plan-v1)
+        set +x
+        from_plan=true
+        shift
+        media=/run/initramfs/live
+        exec 3>&1 >&2
+        trap 'finish_install "$?"' EXIT
+        trap 'plan_error=interrupted; exit 130' INT
+        trap 'plan_error=interrupted; exit 143' TERM
+        trap 'exit 1' PIPE
+        set_phase validate invalid_plan
+        ;;
+esac
+payload=$media/prata
+if [[ $EUID != 0 || ! -d /sys/firmware/efi ]]; then
+    plan_error=unsupported_environment
+    exit 1
+fi
 tools=$(dirname -- "$(readlink -e -- "${BASH_SOURCE[0]}")")
 source "$tools/core-payload.sh"
-media=${PRATA_MEDIA:-/run/initramfs/live}
-payload=$media/prata
-preflight_only=false
-if [[ ${1:-} == --preflight ]]; then
-    preflight_only=true
-    shift
-fi
-disk=${1:?Informe /dev/disk/by-id/IDENTIFICADOR}
-profile=${2:?Informe virtual ou physical}
-[[ $EUID == 0 && -d /sys/firmware/efi ]]
-[[ $profile == virtual || $profile == physical ]]
-if $preflight_only; then
+
+if $from_plan; then
+    [[ $# == 6 ]]
+    disk=$1
+    expected_size=$2
+    expected_sequence=$3
+    expected_manifest=$4
+    hostname=$5
+    user=$6
+    profile=virtual
+    [[ $disk =~ ^/dev/disk/by-id/[^/[:cntrl:]]+$ && ${disk##*/} != . && ${disk##*/} != .. ]]
+    [[ $expected_size =~ ^[1-9][0-9]{0,19}$ && $expected_sequence =~ ^[1-9][0-9]{0,19}$ ]]
+    [[ $expected_manifest =~ ^[a-f0-9]{64}$ ]]
+elif $preflight_only; then
     [[ $# == 2 || $# == 3 ]]
+    disk=$1
+    profile=$2
     expected_manifest=${3-}
     if [[ $# == 3 && ! $expected_manifest =~ ^[a-f0-9]{64}$ ]]; then
         printf 'Informe um SHA-256 de manifesto válido.\n' >&2
@@ -24,9 +88,14 @@ if $preflight_only; then
     fi
 else
     [[ $# == 4 ]]
+    disk=$1
+    profile=$2
     hostname=$3
     user=$4
     expected_manifest=
+fi
+[[ $profile == virtual || $profile == physical ]]
+if ! $preflight_only; then
     [[ $hostname =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]]
     [[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $user != root ]]
 fi
@@ -51,12 +120,6 @@ if $preflight_only; then
     exit 0
 fi
 
-verify_payload || { printf 'Payload Core inválido.\n' >&2; exit 1; }
-disk_info=$(bash "$tools/storage-layout.sh" inspect "$disk")
-IFS=$'\t' read -r version expected_size expected_sequence <<< "$disk_info"
-[[ $version == PRATA_DISK_V1 && $expected_size =~ ^[0-9]+$ && $expected_sequence =~ ^[1-9][0-9]*$ ]]
-bash "$tools/storage-layout.sh" plan "$disk"
-printf 'Instalação Core offline, perfil %s, hostname %s, usuário %s.\n' "$profile" "$hostname" "$user"
 read_password() {
     local first second
     printf 'Senha de %s: ' "$1" >&2
@@ -67,12 +130,62 @@ read_password() {
     [[ -n $first && $first == "$second" ]] || { echo 'As senhas devem coincidir e conter caracteres.' >&2; return 1; }
     printf '%s' "$first"
 }
-user_password=$(read_password "$user")
-root_password=$(read_password root)
+invalid_plan_input() {
+    printf 'Entrada do plano inválida ou incompleta.\n' >&2
+    exit 2
+}
+if $from_plan; then
+    # Only the privileged launcher opens this pipe. Records are NUL-terminated.
+    unset user_password root_password
+    plan_error=media_unavailable
+    mount_options=$(findmnt -nro OPTIONS --mountpoint "$media")
+    [[ $mount_options != *$'\n'* && ,$mount_options, == *,ro,* ]] || invalid_plan_input
+    plan_error=invalid_plan
+    [[ -p /proc/self/fd/0 ]] || invalid_plan_input
+    LC_ALL=C IFS= read -r -d '' -n 1025 -t 5 confirmation || invalid_plan_input
+    [[ $confirmation == "FORMATAR ${disk##*/} $expected_size" ]] || invalid_plan_input
+    LC_ALL=C IFS= read -r -d '' -n 1025 -t 5 user_password || invalid_plan_input
+    LC_ALL=C IFS= read -r -d '' -n 1025 -t 5 root_password || invalid_plan_input
+    if LC_ALL=C IFS= read -r -d '' -n 1 -t 5 extra; then
+        invalid_plan_input
+    elif [[ $? != 1 ]]; then
+        invalid_plan_input
+    fi
+    LC_ALL=C
+    for credential in "$user_password" "$root_password"; do
+        [[ -n $credential && ${#credential} -le 1024 && ! $credential =~ [[:cntrl:]] ]] || invalid_plan_input
+    done
+    unset credential
+else
+    verify_payload || { printf 'Payload Core inválido.\n' >&2; exit 1; }
+    disk_info=$(bash "$tools/storage-layout.sh" inspect "$disk")
+    IFS=$'\t' read -r version expected_size expected_sequence <<< "$disk_info"
+    [[ $version == PRATA_DISK_V1 && $expected_size =~ ^[0-9]+$ && $expected_sequence =~ ^[1-9][0-9]*$ ]]
+    bash "$tools/storage-layout.sh" plan "$disk"
+    printf 'Instalação Core offline, perfil %s, hostname %s, usuário %s.\n' "$profile" "$hostname" "$user"
+    user_password=$(read_password "$user")
+    root_password=$(read_password root)
+fi
 [[ $user_password != "$root_password" ]] || { echo 'Use senhas distintas para a conta local e root.' >&2; exit 2; }
+plan_error=lock_failed
 exec 9>>/run/prata-storage-layout.lock
-flock -n 9 || { printf 'Outra operação de instalação está em execução.\n' >&2; exit 1; }
-bash "$tools/storage-layout.sh" apply "$disk" "$expected_size" "$expected_sequence"
+flock -n -E 75 9 || {
+    if [[ $? == 75 ]]; then
+        plan_error=storage_busy
+        printf 'Outra operação de instalação está em execução.\n' >&2
+    else
+        printf 'Não foi possível obter o bloqueio da instalação.\n' >&2
+    fi
+    exit 1
+}
+if $from_plan; then
+    set_phase verify_media payload_invalid
+    verify_payload || { printf 'Payload Core inválido.\n' >&2; exit 1; }
+    set_phase storage storage_failed
+    printf '%s\n' "$confirmation" | bash "$tools/storage-layout.sh" apply "$disk" "$expected_size" "$expected_sequence"
+else
+    bash "$tools/storage-layout.sh" apply "$disk" "$expected_size" "$expected_sequence"
+fi
 
 esp=$disk-part1
 root_part=$disk-part2
@@ -80,16 +193,15 @@ root_uuid=$(blkid -s UUID -o value "$root_part")
 esp_uuid=$(blkid -s UUID -o value "$esp")
 temp=$(mktemp -d /run/prata-install.XXXXXX)
 root=$temp/root
+cleanup_pending=true
+trap 'finish_install "$?"' EXIT
 mkdir "$root"
-cleanup() {
-    if mountpoint -q "$root"; then umount -R "$root" || return; fi
-    rm -rf -- "$temp"
-}
-trap cleanup EXIT
+set_phase deploy deploy_failed
 mount -o subvol=@root "$root_part" "$root"
 zstd -qdc -- "$payload/$stage4" |
     tar --extract --numeric-owner --acls --xattrs --xattrs-include='*' -f - -C "$root"
 [[ -x $root/usr/lib/systemd/systemd && -x $root/usr/bin/startplasma-wayland ]]
+set_phase configure configuration_failed
 install -d "$root"/{boot,home,srv/{games,ai,render},var/cache,.snapshots,swap}
 mount -o umask=0077 "$esp" "$root/boot"
 mount -o subvol=@home "$root_part" "$root/home"
@@ -109,6 +221,7 @@ chroot "$root" useradd --create-home --groups wheel --shell /bin/bash "$user"
 printf '%s:%s\n' "$user" "$user_password" root "$root_password" | chroot "$root" chpasswd
 unset user_password root_password
 
+set_phase boot boot_failed
 bootctl --esp-path="$root/boot" --no-variables install
 bash "$tools/install-kernel.sh" "$payload/k0.tar.zst" --offline-root "$root"
 if [[ $profile == virtual ]]; then
@@ -133,8 +246,8 @@ else
     entry=prata-k2.conf
 fi
 printf 'default %s\ntimeout 3\n' "$entry" > "$root/boot/loader/loader.conf"
+set_phase finalize verification_failed
 [[ -s $root/boot/EFI/BOOT/BOOTX64.EFI && -s $root/boot/loader/entries/$entry ]]
 [[ -s $root/boot/loader/entries/prata-k0.conf && -d $root/home/$user ]]
 [[ -f $root/etc/machine-id && ! -s $root/etc/machine-id ]]
 sync
-printf 'Instalação offline concluída. Disco %s, sistema %s, entrada %s.\n' "$disk" "$root_uuid" "$entry"

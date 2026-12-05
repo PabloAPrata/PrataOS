@@ -2,6 +2,7 @@
 """Exercise the production D-Bus methods against Polkit in the Gentoo QA VM."""
 
 import argparse
+import os
 
 import dbus
 
@@ -24,14 +25,32 @@ def expect_error(client, plan_id, confirmation, name, message):
         raise AssertionError(f"Expected access denial containing {message!r}")
 
 
+def require_active_wayland_session(bus):
+    logind = "org.freedesktop.login1"
+    manager = dbus.Interface(bus.get_object(logind, "/org/freedesktop/login1"), f"{logind}.Manager")
+    path = manager.GetSessionByPID(dbus.UInt32(os.getpid()))
+    session = dbus.Interface(bus.get_object(logind, path), "org.freedesktop.DBus.Properties")
+    properties = session.GetAll(f"{logind}.Session")
+    assert properties["Active"] and not properties["Remote"], properties["Id"]
+    assert properties["Type"] == "wayland" and properties["Seat"][0] == "seat0", properties["Id"]
+    print(f"Active local Wayland caller in session {properties['Id']}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target_device", help="kernel path of the disposable scsi_debug target")
     parser.add_argument("media_device", help="kernel path of the read-only ISO device")
-    parser.add_argument("outcome", choices=("simulated", "denied", "challenge", "preflight-failed"))
+    parser.add_argument("outcome", choices=("simulated", "cancelled", "denied", "challenge", "preflight-failed"))
+    parser.add_argument("--interactive", action="store_true", help="request the real Polkit dialog")
     args = parser.parse_args()
+    if (args.interactive and args.outcome not in ("simulated", "cancelled")) or (
+        args.outcome == "cancelled" and not args.interactive
+    ):
+        parser.error("interactive authorization requires a simulated or cancelled result")
 
     bus = dbus.SystemBus(private=True)
+    if args.interactive or args.outcome == "challenge":
+        require_active_wayland_session(bus)
     client = installer(bus)
     uefi, live_verified, _, _, _, disks = client.GetInventory()
     assert uefi and live_verified, "Engine must identify the source of the Core ISO"
@@ -48,8 +67,10 @@ def main():
     finally:
         other_bus.close()
 
-    if args.outcome == "simulated":
-        assert client.StartTest(plan_id, confirmation, False, timeout=100) == "simulated"
+    if args.outcome in ("simulated", "cancelled"):
+        if args.interactive:
+            print("Requesting interactive StartTest with a fresh plan", flush=True)
+        assert client.StartTest(plan_id, confirmation, args.interactive, timeout=150) == args.outcome
     elif args.outcome == "preflight-failed":
         expect_error(client, plan_id, confirmation, "Failed", "Could not verify the signed Core preflight")
     elif args.outcome == "challenge":

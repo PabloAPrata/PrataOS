@@ -54,9 +54,42 @@ private slots:
 
         client.prepare(QStringLiteral("wwn-qa"));
         QTRY_COMPARE(client.reviewStatus(), QStringLiteral("ready"));
+        const auto confirmation = client.review().value(QStringLiteral("confirmation")).toString();
+        client.startTest(confirmation + QStringLiteral(" "));
+        QCOMPARE(client.reviewStatus(), QStringLiteral("ready"));
+        client.startTest(confirmation);
+        QCOMPARE(client.reviewStatus(), QStringLiteral("testing"));
+        QVERIFY(client.review().isEmpty());
+        client.startTest(confirmation);
+        client.clearReview();
+        QCOMPARE(client.reviewStatus(), QStringLiteral("testing"));
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("simulated"));
+        client.startTest(confirmation);
+        QCOMPARE(client.reviewStatus(), QStringLiteral("simulated"));
+
+        client.prepare(QStringLiteral("wwn-auth-denied"));
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("ready"));
+        client.startTest(client.review().value(QStringLiteral("confirmation")).toString());
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("rejected"));
+        QVERIFY(client.review().isEmpty());
+
+        client.prepare(QStringLiteral("wwn-auth-cancelled"));
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("ready"));
+        client.startTest(client.review().value(QStringLiteral("confirmation")).toString());
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("cancelled"));
+
+        client.prepare(QStringLiteral("wwn-preflight-failed"));
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("ready"));
+        client.startTest(client.review().value(QStringLiteral("confirmation")).toString());
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("failed"));
+
+        client.prepare(QStringLiteral("wwn-interrupt"));
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("ready"));
+        client.startTest(client.review().value(QStringLiteral("confirmation")).toString());
+        QCOMPARE(client.reviewStatus(), QStringLiteral("testing"));
         fixture.terminate();
         QVERIFY(fixture.waitForFinished());
-        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("unavailable"));
+        QTRY_COMPARE(client.reviewStatus(), QStringLiteral("unconfirmed"));
         QVERIFY(client.review().isEmpty());
     }
 

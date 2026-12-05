@@ -52,7 +52,10 @@ case ${0##*/}:${1-} in
             exec 8>>/run/prata-storage-layout.lock
             if flock -n 8; then echo 'lock released before deployment' >&2; exit 71; fi
             echo 'lock held during deployment' >> "$PRATA_QA/result"
-            exit 72
+            case ${PRATA_QA_DEPLOY:-fail} in
+                fail) exit 72 ;;
+                interrupt) kill -TERM "$PPID" ;;
+            esac
         fi ;;
     mountpoint:-q)
         if [[ -f $PRATA_QA/result ]]; then
@@ -60,24 +63,44 @@ case ${0##*/}:${1-} in
             if flock -n 8; then echo 'lock released before cleanup' >&2; exit 71; fi
             echo 'lock held during cleanup' >> "$PRATA_QA/result"
         fi
-        exit 1 ;;
+        [[ ${PRATA_QA_DEPLOY:-fail} == success ]] ;;
+    umount:-R) [[ ${PRATA_QA_CLEANUP:-success} == success ]] ;;
+    chroot:*)
+        case $2 in
+            useradd) mkdir -p "$1/home/${@: -1}" ;;
+            chpasswd) cat >/dev/null ;;
+        esac ;;
+    bootctl:--esp-path=*)
+        esp=${1#*=}
+        mkdir -p "$esp/EFI/BOOT" "$esp/loader/entries"
+        printf 'boot\n' > "$esp/EFI/BOOT/BOOTX64.EFI" ;;
 esac
 MOCK
 chmod +x "$work/bin/mock"
 for tool in blockdev lsblk wipefs swapon blkid sgdisk mkfs.fat mkfs.btrfs udevadm
 do ln -s mock "$work/bin/$tool"; done
-for tool in btrfs chattr sync mount mountpoint; do ln -s mock "$work/bin/$tool"; done
+for tool in btrfs chattr sync mount mountpoint umount chroot bootctl systemctl; do ln -s mock "$work/bin/$tool"; done
 echo 37 > "$work/sequence"
 
 payload=$PRATA_MEDIA/prata
 stage=gentoo-prata-core-stage4.tar.zst
-printf 'fixture stage4\n' | zstd -q -o "$payload/$stage"
+mkdir -p "$work/stage"/{usr/lib/systemd,usr/bin,etc} "$work/tools"
+touch "$work/stage"/{usr/lib/systemd/systemd,usr/bin/startplasma-wayland,etc/machine-id}
+chmod +x "$work/stage"/{usr/lib/systemd/systemd,usr/bin/startplasma-wayland}
+tar -cf - -C "$work/stage" . | zstd -q -o "$payload/$stage"
 printf 'fixture k0\n' > "$payload/k0.tar.zst"
 printf 'fixture k1\n' > "$payload/k1.tar.zst"
 printf 'fixture k2\n' > "$payload/nvidia-k2-595.112.07.tar"
 (cd "$payload"; sha256sum "$stage" k0.tar.zst k1.tar.zst nvidia-k2-595.112.07.tar > SHA256SUMS)
 cp "$payload/SHA256SUMS" "$work/clean-manifest"
-installer=$project/installer/install-core.sh
+cp "$project/installer/"{install-core,core-payload,storage-layout}.sh "$work/tools/"
+cat > "$work/tools/install-kernel.sh" <<'KERNEL'
+#!/usr/bin/env bash
+set -eu
+variant=${1##*/}
+printf 'fixture kernel\n' > "$3/boot/loader/entries/prata-${variant%%.*}.conf"
+KERNEL
+installer=$work/tools/install-core.sh
 trusted_hash=$(sha256sum "$work/clean-manifest")
 trusted_hash=${trusted_hash%% *}
 
@@ -153,4 +176,111 @@ printf '%s\n' senha-teste senha-teste root-teste root-teste 'FORMATAR wwn-prata-
 [[ $(cat "$work/writers") == $'sgdisk\nmkfs.fat\nmkfs.btrfs' ]]
 flock -n /run/prata-storage-layout.lock true
 printf 'Pré-verificação, confirmação e bloqueio da Core validados em namespace isolado.\n'
+
+rm -- "$work/result" "$work/writers"
+mkdir -p /run/initramfs/live
+/usr/bin/mount --bind "$PRATA_MEDIA" /run/initramfs/live
+execute_plan() {
+    bash "$installer" --execute-plan-v1 "$path" "$1" "$2" "$3" prata tester
+}
+confirmation='FORMATAR wwn-prata-fixture 9663676416'
+records() {
+    printf '%s\0' "$1" 'qa-senha-conta' 'qa-senha-root'
+}
+event() {
+    printf 'PRATA_EXECUTOR_V1\t%s\t%s\t%s\n' "$1" "$2" "$3"
+}
+expect_events() {
+    diff -u - "$work/plan.stdout"
+    ! grep -Eq 'qa-senha-conta|qa-senha-root' "$work/plan.stderr"
+}
+reject_plan() {
+    local last_phase=$1 error=$2 phase
+    shift 2
+    if execute_plan "$@" > "$work/plan.stdout" 2> "$work/plan.stderr"; then
+        echo 'O executor aceitou um plano indevido.' >&2
+        exit 1
+    fi
+    [[ ! -e $work/writers ]]
+    {
+        for phase in validate verify_media storage; do
+            event phase "$phase" -
+            if [[ $phase == "$last_phase" ]]; then break; fi
+        done
+        event error "$last_phase" "$error"
+    } | expect_events
+}
+
+records "$confirmation" | reject_plan validate media_unavailable 9663676416 37 "$trusted_hash"
+grep -Fq 'Entrada do plano inválida' "$work/plan.stderr"
+/usr/bin/mount -o remount,bind,ro /run/initramfs/live
+
+records 'SIMULAR wwn-prata-fixture 9663676416' | reject_plan validate invalid_plan 9663676416 37 "$trusted_hash"
+printf '%s\0%s\0%s' "$confirmation" 'qa-senha-conta' 'qa-senha-root' |
+    reject_plan validate invalid_plan 9663676416 37 "$trusted_hash"
+{ records "$confirmation"; printf '\0'; } | reject_plan validate invalid_plan 9663676416 37 "$trusted_hash"
+printf '%s\0%s\0%s\0' "$confirmation" $'senha\nroot:pesquisa' 'qa-senha-root' |
+    reject_plan validate invalid_plan 9663676416 37 "$trusted_hash"
+printf '%s\0%s\0%s\0' "$confirmation" 'qa-senha-conta' 'qa-senha-conta' |
+    reject_plan validate invalid_plan 9663676416 37 "$trusted_hash"
+records "$confirmation" | reject_plan validate invalid_plan 9663676416 0 "$trusted_hash"
+records "$confirmation" | reject_plan verify_media payload_invalid 9663676416 37 "$(printf '%064d' 0)"
+grep -Fq 'manifesto não corresponde' "$work/plan.stderr"
+records 'FORMATAR wwn-prata-fixture 9663676417' | reject_plan storage storage_failed 9663676417 37 "$trusted_hash"
+grep -Fq 'identidade do disco mudou' "$work/plan.stderr"
+records "$confirmation" | reject_plan storage storage_failed 9663676416 36 "$trusted_hash"
+grep -Fq 'identidade do disco mudou' "$work/plan.stderr"
+
+(
+    exec 8>>/run/prata-storage-layout.lock
+    flock -n 8
+    records "$confirmation" | reject_plan validate storage_busy 9663676416 37 "$trusted_hash"
+    grep -Fq 'Outra operação de instalação' "$work/plan.stderr"
+)
+
+status=0
+records "$confirmation" |
+    PRATA_MEDIA=/invalid execute_plan 9663676416 37 "$trusted_hash" > "$work/plan.stdout" 2> "$work/plan.stderr" || status=$?
+[[ $status == 72 ]]
+deployment_events() {
+    local phase
+    for phase in validate verify_media storage deploy; do event phase "$phase" -; done
+}
+{ deployment_events; event error deploy deploy_failed; } | expect_events
+[[ $(cat "$work/result") == $'lock held during deployment\nlock held during cleanup' ]]
+[[ $(cat "$work/writers") == $'sgdisk\nmkfs.fat\nmkfs.btrfs' ]]
+flock -n /run/prata-storage-layout.lock true
+printf 'Entrada do plano, recusa de gravações indevidas e manutenção do lock validadas.\n'
+
+status=0
+records "$confirmation" |
+    PRATA_QA_DEPLOY=interrupt execute_plan 9663676416 37 "$trusted_hash" > "$work/plan.stdout" 2> "$work/plan.stderr" || status=$?
+[[ $status == 143 ]]
+{ deployment_events; event error deploy interrupted; } | expect_events
+flock -n /run/prata-storage-layout.lock true
+
+all_events() {
+    local phase
+    deployment_events
+    for phase in configure boot finalize; do event phase "$phase" -; done
+}
+records "$confirmation" |
+    PRATA_QA_DEPLOY=success execute_plan 9663676416 37 "$trusted_hash" > "$work/plan.stdout" 2> "$work/plan.stderr"
+{ all_events; event done finalize -; } | expect_events
+grep -Fq 'Instalação offline concluída' "$work/plan.stderr"
+[[ -z $(find /run -maxdepth 1 -name 'prata-install.*' -print) ]]
+
+status=0
+records "$confirmation" |
+    PRATA_QA_DEPLOY=success PRATA_QA_CLEANUP=fail execute_plan 9663676416 37 "$trusted_hash" > "$work/plan.stdout" 2> "$work/plan.stderr" || status=$?
+[[ $status == 1 ]]
+{ all_events; event error finalize cleanup_failed; } | expect_events
+! grep -Fq 'Instalação offline concluída' "$work/plan.stderr"
+flock -n /run/prata-storage-layout.lock true
+printf 'Eventos de fase, conclusão, falha e interrupção validados no stdout.\n'
+
+printf '%s\n' senha-teste senha-teste root-teste root-teste "$confirmation" |
+    PRATA_QA_DEPLOY=success bash "$installer" "$path" virtual prata tester > "$work/interactive.stdout" 2> "$work/interactive.stderr"
+grep -Fq 'Instalação offline concluída' "$work/interactive.stdout"
+! grep -Fq 'PRATA_EXECUTOR_V1' "$work/interactive.stdout"
 TEST

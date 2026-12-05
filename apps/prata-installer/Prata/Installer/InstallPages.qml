@@ -477,6 +477,10 @@ Loader {
                 title: backendReview.status === "simulated"
                     ? pages.t("Simulação concluída", "Simulation complete")
                     : pages.t("Revise o plano", "Review the plan")
+                onSubtitleChanged: {
+                    if (subtitle.length)
+                        Accessible.announce(subtitle)
+                }
                 subtitle: {
                     switch (backendReview.status) {
                     case "loading": return pages.t("Preparando o plano…", "Preparing the plan…")
@@ -486,6 +490,8 @@ Loader {
                     case "testing": return pages.t("Aguardando a autorização e o pré-voo.", "Waiting for authorization and preflight.")
                     case "simulated": return pages.t("O pré-voo foi concluído. Nenhum disco foi alterado.",
                                                     "Preflight is complete. No drives were changed.")
+                    case "cancelled": return pages.t("A autorização foi cancelada. Gere um novo plano para tentar de novo.",
+                                                    "Authorization was cancelled. Generate a new plan to try again.")
                     case "rejected": return pages.t("A autorização ou o destino foi recusado. Gere um novo plano para tentar de novo.",
                                                    "Authorization or the destination was rejected. Generate a new plan to try again.")
                     case "unconfirmed": return pages.t("O Engine não devolveu um resultado. Atualize o inventário antes de tentar novamente.",

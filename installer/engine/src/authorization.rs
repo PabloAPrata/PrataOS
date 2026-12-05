@@ -5,6 +5,11 @@ use zbus::{Connection, Proxy, fdo};
 
 const ACTION: &str = "org.prataos.installer.simulate";
 
+pub enum Authorization {
+    Approved,
+    Dismissed,
+}
+
 pub fn caller(header: &Header<'_>) -> fdo::Result<String> {
     header
         .sender()
@@ -16,7 +21,7 @@ pub async fn authorize(
     connection: &Connection,
     caller: &str,
     allow_interaction: bool,
-) -> fdo::Result<()> {
+) -> fdo::Result<Authorization> {
     let authority = Proxy::new(
         connection,
         "org.freedesktop.PolicyKit1",
@@ -31,12 +36,17 @@ pub async fn authorize(
     );
     let details = HashMap::<&str, &str>::new();
     let flags = u32::from(allow_interaction);
-    let ((authorized, challenge, _),): ((bool, bool, HashMap<String, String>),) = authority
+    let ((authorized, challenge, result),): ((bool, bool, HashMap<String, String>),) = authority
         .call("CheckAuthorization", &(subject, ACTION, details, flags, ""))
         .await
         .map_err(|_| authorization_unavailable())?;
-    if authorized {
-        Ok(())
+    if result
+        .get("polkit.dismissed")
+        .is_some_and(|value| !value.is_empty())
+    {
+        Ok(Authorization::Dismissed)
+    } else if authorized {
+        Ok(Authorization::Approved)
     } else {
         let message = if challenge {
             "Polkit authentication required"

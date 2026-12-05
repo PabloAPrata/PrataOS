@@ -186,6 +186,82 @@ O cliente rejeita uma resposta para outro disco ou outra capacidade. Ele descart
 
 No WSL, o teste Qt de `Prepare` usou um serviço de teste em um barramento descartável. Cobriu plano válido, capacidade inteira acima do limite de precisão numérica do JavaScript, destino recusado, resposta para outro disco, expiração, descarte e perda do serviço. O teste QML conferiu os dados da revisão e o retorno ao destino. Também passaram os 11 testes unitários do Engine e a integração Rust com Polkit simulado. As 56 capturas oficiais permaneceram idênticas byte a byte. Os registros estão em `artifacts/prata-engine-v0.2/qt-prepare-regression.txt` e `artifacts/prata-engine-v0.2/qt-prepare-contract-and-goldens.txt`.
 
-## Próximo incremento
+## Décimo terceiro incremento · confirmação e simulação autorizada
 
-Ligar a confirmação da revisão ao teste de autorização `StartTest`. Gerar o pacote com a chave oficial do PrataOS e executar a simulação completa com autenticação gráfica do Polkit na sessão live autorizada. Completar a validação de login com senha no greeter do SDDM. A [baseline visual aprovada da v0.1](prata-installer-v0.1.md#validação-de-encerramento--05122026) continua sendo a referência para a interface.
+Em `prata-installer --inventory`, o botão **Autorizar simulação** exige a frase exata de um plano válido. O cliente envia `StartTest` pela mesma conexão D-Bus de `Prepare`, com autorização interativa solicitada após o clique. Uma tentativa descarta o plano local e impede envios duplicados enquanto o Engine responde. A interface distingue conclusão, recusa, cancelamento, falha e ausência de resultado. Neste último caso, é preciso atualizar o inventário para tentar novamente. O Engine devolve `cancelled` quando o Polkit informa que seu diálogo foi dispensado e encerra a tentativa antes do pré-voo. A resposta `simulated` exige o pré-voo assinado e a revalidação do destino. O fluxo permanece somente leitura. [Resultados de autorização do Polkit](https://polkit.pages.freedesktop.org/polkit/eggdbus-interface-org.freedesktop.PolicyKit1.Authority.html)
+
+No WSL, passaram o teste Qt do protocolo em barramento isolado e a regressão Rust com um Polkit simulado. A suíte cobriu frase incorreta, tentativa duplicada, sucesso, recusa, cancelamento, falha de pré-voo e perda do serviço. O Qt Quick Test também verificou a digitação da frase e o bloqueio durante a tentativa em 640 × 360. A abertura do diálogo Polkit na sessão live gráfica continua pendente. Os registros estão em `artifacts/prata-engine-v0.2/qt-starttest-regression.txt` e `artifacts/prata-engine-v0.2/rust-starttest-regression.txt`.
+
+## Décimo quarto incremento · agente Polkit real em Plasma Wayland
+
+Na Testing VM Gentoo, o cliente de QA foi iniciado pela própria sessão Plasma. Ele verificou no `logind` que o processo pertencia à sessão Wayland local e ativa de `seat0`. O Engine usou a ISO Core publicada em somente leitura para identificar a mídia e um destino `scsi_debug` em memória. A chamada sem interação exigiu autenticação e consumiu o plano. Uma segunda chamada, interativa e com plano novo, levou o Polkit a enviar `BeginAuthentication` ao processo `polkit-kde-authentication-agent-1`, identificado no barramento de sistema. [Interface dos agentes Polkit](https://polkit.pages.freedesktop.org/polkit/polkit-agents.html)
+
+Ao encerrar o Engine de QA, o Polkit enviou `CancelAuthentication` ao mesmo agente. Os contadores de escrita do destino ficaram inalterados. O ensaio verificou a entrega e a retirada do pedido no sistema instalado da Testing. A autenticação com senha e o cancelamento pelo botão do diálogo ainda precisam ser exercitados em uma sessão live gráfica. A sessão temporária foi encerrada e a VM voltou ao greeter antes de ser suspensa. O registro está em `artifacts/prata-engine-v0.2/graphical-polkit-gentoo.txt`.
+
+O [cliente de QA](../tests/engine/check-core-system-dbus.py) aceita `--interactive` com o resultado esperado `simulated` ou `cancelled` para repetir o ensaio interativo em uma sessão Wayland ativa. O cliente verifica a elegibilidade do destino de teste, a exclusão da mídia e o consumo do plano.
+
+## Décimo quinto incremento · entrada interna do executor Core
+
+O modo root `--execute-plan-v1` da CLI Core recebe, em ordem, o caminho persistente do disco, a capacidade em bytes, o `diskseq`, o SHA-256 esperado do manifesto, o hostname e o usuário. O perfil é o virtual. O chamador privilegiado verifica a referência assinada, passa o hash e envia por pipe três campos terminados em NUL, na ordem da frase `FORMATAR <id> <bytes>`, senha da conta de QA e senha de root. O chamador fecha a entrada após o último campo. As credenciais temporárias atendem ao fluxo interno de QA até a criação de conta no primeiro boot.
+
+O executor exige a mídia somente leitura em `/run/initramfs/live`, valida os campos antes de adquirir o lock e verifica o conteúdo da mídia sob o lock. Reaproveita o particionamento da CLI, que confere capacidade e `diskseq` antes e depois de receber a confirmação. O lock permanece ativo durante a implantação e a limpeza. O Engine continua chamando apenas `--preflight`, e a interface D-Bus expõe a simulação `StartTest`.
+
+O teste em namespace privado com ferramentas de gravação substitutas cobriu mídia gravável, input truncado ou excedente, credenciais inválidas, frase incorreta, hash divergente, capacidade ou sequência alteradas, concorrência e retenção do lock durante a limpeza. A CLI interativa e os testes Rust passaram na mesma rodada. O registro do executor está em `artifacts/prata-engine-v0.2/core-executor-plan.txt`.
+
+Em um VMDK novo de 32 GiB, a ISO Core publicada iniciou em UEFI e o `gpgv` do Live verificou a assinatura de QA. O ensaio chamou a entrada interna diretamente. A frase incorreta foi recusada e os contadores de escrita ficaram inalterados. Com o plano válido, o executor criou a GPT, a ESP e o Btrfs, implantou o Stage 4 offline e desmontou o destino. Sem a ISO, o systemd-boot selecionou a entrada K1 e iniciou o kernel `6.18.65-gentoo-prata-k1`. Os logins seriais da conta criada e de root passaram, o diretório pessoal aceitou escrita e `local-fs.target` ficou ativo. O registro está em `artifacts/prata-engine-v0.2/vmdk-core-executor-plan.txt`.
+
+## Décimo sexto incremento · eventos do executor Core
+
+O modo `--execute-plan-v1` emite uma linha por evento em stdout, com quatro campos separados por tabulação e terminados por LF. Os diagnósticos das ferramentas e do executor seguem por stderr. O formato do `--preflight` e a saída interativa foram preservados.
+
+```text
+PRATA_EXECUTOR_V1<TAB>tipo<TAB>fase<TAB>código<LF>
+```
+
+`phase` anuncia o início de uma fase e usa `-` no campo de código. A sequência é `validate`, `verify_media`, `storage`, `deploy`, `configure`, `boot` e `finalize`. `storage` inclui a revalidação e as operações que podem gravar no disco. `done` usa a fase `finalize` e o código `-`. Só é emitido depois das verificações, da sincronização e da limpeza. O consumidor deve exigir `done` e saída zero para confirmar sucesso. `error` traz a fase em curso e um código estável. EOF sem evento terminal, por exemplo após `SIGKILL`, exige tratar o resultado como indeterminado.
+
+| Fase ou condição | Códigos de erro |
+| --- | --- |
+| `validate` | `unsupported_environment`, `invalid_plan`, `media_unavailable`, `lock_failed`, `storage_busy` |
+| `verify_media` | `payload_invalid` |
+| `storage` | `storage_failed` |
+| `deploy` | `deploy_failed` |
+| `configure` | `configuration_failed` |
+| `boot` | `boot_failed` |
+| `finalize` | `verification_failed` |
+| Qualquer fase aplicável | `interrupted`, `cleanup_failed` |
+
+A regressão no WSL em namespace privado comparou a sequência exata de stdout com o formato esperado. Cobriu mídia inadequada, plano inválido, divergência de hash ou de disco, concorrência, falha na implantação, `SIGTERM`, sucesso e falha de desmontagem. O registro está em `artifacts/prata-engine-v0.2/core-executor-events.txt`. O ensaio completo com o novo protocolo em uma instalação real pela interface permanece pendente.
+
+## Lista de tarefas atualizada
+
+### v0.1 · PoC visual
+
+- [x] Concluir o Installer e a prévia do Setup, validar a composição e preservar as 56 [referências aprovadas](prata-installer-v0.1.md#validação-de-encerramento--05122026).
+
+### v0.2 · Instalador funcional
+
+- [x] Expor o inventário do Engine e usar os discos reais na interface.
+- [x] Ligar a revisão a `Prepare` e invalidar planos expirados ou substituídos.
+- [x] Ligar a confirmação a `StartTest` e exercitar o agente Polkit no Plasma Wayland instalado.
+- [x] Preparar a entrada interna do executor com validação de plano, pipe de credenciais e lock compartilhado.
+- [x] Validar a execução direta em VMDK vazio, incluindo recusa sem gravação, instalação, boot sem ISO e credenciais de QA.
+- [x] Emitir e testar fases, erros e conclusão no executor Core.
+- [ ] Gerar o pacote de confiança com chaveiro, fingerprint aprovado e assinatura oficial do PrataOS.
+- [ ] Confirmar autorização com senha, recusa e cancelamento pelo diálogo Polkit no live gráfico.
+- [ ] Ligar o Engine ao executor sob uma ação Polkit específica para gravação, após autenticar a mídia e revalidar o plano.
+- [ ] Consumir os eventos no Engine e exibir o progresso e o resultado na interface.
+- [ ] Instalar pela interface em VMDK vazio e repetir pela interface os casos negados, a interrupção e a recuperação.
+
+### v0.3 · ISO Full
+
+- [ ] Empacotar Installer, Engine, ação Polkit e referência oficial na ISO Full.
+- [ ] Inicializar o Installer na sessão live gráfica e validar boot UEFI, instalação offline e primeiro boot em uma VM independente da Builder.
+- [ ] Repetir as regressões da Core e da Recovery, preservando as imagens publicadas. Investigar se o marcador de desmontagem na ESP volta a ocorrer.
+
+### v1.0 · Prata Setup, SDDM e estabilização
+
+- [ ] Criar a primeira conta no Setup com tratamento seguro da senha e retomada em caso de falha.
+- [ ] Executar o Setup no primeiro boot e devolver o controle ao SDDM após a conclusão.
+- [ ] Validar login com senha no greeter e abertura do Plasma Wayland. Confirmar que o Setup deixa de aparecer nos boots seguintes.
+- [ ] Fechar a matriz de acessibilidade, teclado, renderização por software e acelerada, instalação e recuperação. Conferir os 56 goldens e registrar as limitações da release.

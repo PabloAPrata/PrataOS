@@ -38,6 +38,7 @@ fn preflight_fixture(target: &Target) -> inventory::ReadResult<()> {
 struct TestAuthority {
     caller: String,
     replace_disk: Arc<AtomicBool>,
+    dismiss: Arc<AtomicBool>,
 }
 
 #[zbus::interface(name = "org.freedesktop.PolicyKit1.Authority")]
@@ -57,6 +58,13 @@ impl TestAuthority {
         assert!(details.is_empty());
         assert!(cancellation_id.is_empty());
         assert!(flags <= 1);
+        if flags == 1 && self.dismiss.load(Ordering::Relaxed) {
+            return ((
+                false,
+                false,
+                HashMap::from([("polkit.dismissed".into(), "true".into())]),
+            ),);
+        }
         if flags == 1 && self.replace_disk.load(Ordering::Relaxed) {
             DISK_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         }
@@ -81,6 +89,7 @@ async fn plan_and_simulation_use_polkit_and_recheck_the_disk() {
     let primary = Connection::session().await.unwrap();
     let other = Connection::session().await.unwrap();
     let replace_disk = Arc::new(AtomicBool::new(false));
+    let dismiss = Arc::new(AtomicBool::new(false));
     let _authority = Builder::session()
         .unwrap()
         .name("org.freedesktop.PolicyKit1")
@@ -90,6 +99,7 @@ async fn plan_and_simulation_use_polkit_and_recheck_the_disk() {
             TestAuthority {
                 caller: primary.unique_name().unwrap().to_string(),
                 replace_disk: Arc::clone(&replace_disk),
+                dismiss: Arc::clone(&dismiss),
             },
         )
         .unwrap()
@@ -126,6 +136,22 @@ async fn plan_and_simulation_use_polkit_and_recheck_the_disk() {
         .await
         .unwrap_err();
     assert!(error.to_string().contains("Polkit authentication required"));
+
+    dismiss.store(true, Ordering::Relaxed);
+    PREFLIGHT_OK.store(false, Ordering::Relaxed);
+    let (id, confirmation) = prepare(&client).await;
+    let status: String = client
+        .call("StartTest", &(&id, &confirmation, true))
+        .await
+        .unwrap();
+    assert_eq!(status, "cancelled");
+    let error = client
+        .call::<_, _, String>("StartTest", &(&id, &confirmation, true))
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Plan unavailable"));
+    dismiss.store(false, Ordering::Relaxed);
+    PREFLIGHT_OK.store(true, Ordering::Relaxed);
 
     replace_disk.store(true, Ordering::Relaxed);
     let (id, confirmation) = prepare(&client).await;

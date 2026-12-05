@@ -18,6 +18,7 @@ Item {
         property string reviewStatus: "idle"
         property var review: ({})
         property string requestedDevice: ""
+        property string submittedConfirmation: ""
         signal changed()
         function publish(nextStatus, data) {
             clearReview()
@@ -27,11 +28,17 @@ Item {
         }
         function prepare(device) {
             requestedDevice = device
+            review = ({})
             reviewStatus = "loading"
         }
         function clearReview() {
             review = ({})
             reviewStatus = "idle"
+        }
+        function startTest(phrase) {
+            submittedConfirmation = phrase
+            review = ({})
+            reviewStatus = "testing"
         }
     }
 
@@ -178,6 +185,19 @@ Item {
             verify(findChild(wizard, "engineReviewLayout").text.includes("@root"))
             verify(findChild(wizard, "engineReviewConfirmation").text.includes("SIMULAR wwn-clean 34359738368"))
             verify(!wizard.primaryButton.enabled)
+            suite.width = 640
+            suite.height = 360
+            fill("engineConfirmation", "SIMULAR wwn-clean 34359738368 ")
+            verify(!wizard.primaryButton.enabled)
+            verify(findChild(wizard, "engineConfirmation").validationMessage.length > 0)
+            keyClick(Qt.Key_Backspace)
+            next()
+            compare(engineInventory.submittedConfirmation, "SIMULAR wwn-clean 34359738368")
+            compare(wizard.confirmation, "")
+            compare(wizard.page, 6)
+            verify(!wizard.backButton.enabled)
+            verify(!wizard.primaryButton.enabled)
+            engineInventory.reviewStatus = "simulated"
             mouseClick(wizard.backButton)
             compare(wizard.page, 4)
             compare(engineInventory.reviewStatus, "idle")

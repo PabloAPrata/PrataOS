@@ -150,7 +150,11 @@ impl Installer {
         let caller = authorization::caller(&header)?;
         let plan =
             self.with_plans(|plans| plans.claim(&caller, plan_id, confirmation, Instant::now()))?;
-        authorization::authorize(connection, &caller, allow_interaction).await?;
+        if let authorization::Authorization::Dismissed =
+            authorization::authorize(connection, &caller, allow_interaction).await?
+        {
+            return Ok(("cancelled",));
+        }
         let current = self
             .target(plan.target.device_id.clone(), plan.target.size_bytes)
             .await?;
