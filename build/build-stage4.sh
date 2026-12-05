@@ -51,6 +51,8 @@ install -D -m644 "$project/config/portage/package.accept_keywords/gaming-devices
     "$root/etc/portage/package.accept_keywords/gaming-devices"
 install -D -m644 "$project/config/systemd/modules-load.d/steam-input.conf" \
     "$root/etc/modules-load.d/steam-input.conf"
+install -D -m644 "$project/config/kde/prata-remove-unavailable-discover.js" \
+    "$root/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/prata-remove-unavailable-discover.js"
 
 mkdir -p "$root/var/cache/distfiles"
 mount -t proc proc "$root/proc"

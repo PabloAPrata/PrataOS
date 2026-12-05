@@ -71,6 +71,7 @@ def check_stage4(archive_path):
         "etc/fstab",
         "etc/shadow",
         "usr/lib64/libcanberra-0.30/libcanberra-pulse.so",
+        "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/prata-remove-unavailable-discover.js",
     }
     forbidden = (
         "etc/ssh/ssh_host_",
