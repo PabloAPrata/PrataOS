@@ -247,21 +247,40 @@ A regressão no WSL em namespace privado comparou a sequência exata de stdout c
 - [x] Preparar a entrada interna do executor com validação de plano, pipe de credenciais e lock compartilhado.
 - [x] Validar a execução direta em VMDK vazio, incluindo recusa sem gravação, instalação, boot sem ISO e credenciais de QA.
 - [x] Emitir e testar fases, erros e conclusão no executor Core.
-- [ ] Gerar o pacote de confiança com chaveiro, fingerprint aprovado e assinatura oficial do PrataOS.
-- [ ] Confirmar autorização com senha, recusa e cancelamento pelo diálogo Polkit no live gráfico.
-- [ ] Ligar o Engine ao executor sob uma ação Polkit específica para gravação, após autenticar a mídia e revalidar o plano.
-- [ ] Consumir os eventos no Engine e exibir o progresso e o resultado na interface.
-- [ ] Instalar pela interface em VMDK vazio e repetir pela interface os casos negados, a interrupção e a recuperação.
+
+**Próxima tarefa executável · 02.1.** O leitor de eventos e a política podem ser testados com fixtures enquanto se prepara a sessão live gráfica e se aprova a chave oficial. Os números identificam tarefas pendentes e a coluna de aceite descreve a evidência esperada para fechar cada uma.
+
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| 02.1 | Ler os eventos do executor no Rust | Testes com saída simulada aceitam as fases na ordem do contrato. O Engine reconhece sucesso somente com `done` e código de saída zero. Versão desconhecida, sequência inválida, EOF sem evento terminal e saída não zero nunca resultam em sucesso. |
+| 02.2 | Adicionar ação Polkit específica para gravação | A ação exige autenticação administrativa de uma sessão local ativa e permite negar ou cancelar. Testes com Polkit simulado provam que `StartTest` continua somente leitura e que uma autorização de simulação não libera gravação. |
+| 02.3 | Gerar o pacote de confiança oficial da Core | A partir do fingerprint aprovado pelo responsável pela release, o empacotador existente produz somente chaveiro público, referência e assinatura oficial. A saída valida a referência da mídia e recusa chave divergente ou referência alterada. |
+| 02.4 | Exercitar Polkit no live gráfico de QA | Em sessão Plasma/KWin/Wayland local e ativa de uma VM, o diálogo real permite autenticar, negar e cancelar uma simulação. Os resultados correspondem às três ações e os contadores de escrita do destino ficam inalterados. |
+| 02.5 | Ligar o Engine ao executor autorizado | Com a ação de 02.2, o Engine autentica a mídia e revalida identidade, capacidade, sequência e elegibilidade do disco dedicado vazio antes do lançamento. O launcher de teste comprova execução única e que plano expirado, pertencente a outro cliente, já consumido ou destino trocado impedem o lançamento. Credenciais de QA chegam por pipe e não aparecem em argumentos, eventos ou logs. |
+| 02.6 | Expor fases e resultado no D-Bus | Em barramento descartável com executor simulado, o cliente que iniciou a instalação acompanha as fases e recebe um único resultado final. Outro cliente não pode comandar a operação. Perda do serviço ou resultado indeterminado aparece explicitamente. |
+| 02.7 | Ligar a revisão e o progresso à interface | O Qt Quick Test cobre confirmação, bloqueio de envio duplicado, progresso, sucesso, recusa, cancelamento de autenticação e falha com o serviço de teste. Em 640 × 360, revisão e progresso são utilizáveis por teclado. A composição aprovada é preservada. |
+| 02.8 | Validar instalação offline pela interface | Com o pacote oficial de 02.3 e a ligação de 02.5 a 02.7, iniciar em UEFI sem rede e instalar em VMDK novo. Registrar GPT, ESP e Btrfs esperados, conclusão na interface, boot K1 sem ISO e acesso com as credenciais temporárias de QA. |
+| 02.9 | Validar recusas pela interface | Em VM descartável, testar confirmação errada, disco inelegível ou trocado, assinatura inválida e recusa ou cancelamento de autenticação. O executor permanece inativo e os contadores de escrita do destino ficam inalterados. |
+| 02.10 | Validar interrupção após o início da gravação | Interromper durante a implantação em VMDK descartável. A interface não anuncia sucesso, as montagens são limpas e o lock é liberado. Uma nova tentativa recusa o disco já particionado e o procedimento de recuperação registra o estado resultante. |
 
 ### v0.3 · ISO Full
 
-- [ ] Empacotar Installer, Engine, ação Polkit e referência oficial na ISO Full.
-- [ ] Inicializar o Installer na sessão live gráfica e validar boot UEFI, instalação offline e primeiro boot em uma VM independente da Builder.
-- [ ] Repetir as regressões da Core e da Recovery, preservando as imagens publicadas. Investigar se o marcador de desmontagem na ESP volta a ocorrer.
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| 03.1 | Validar o payload Full no Engine e no executor | A mesma instalação offline aceita a referência assinada e o manifesto da Full. Testes comprovam a recusa, antes de gravar, de payload adulterado, referência de outra edição ou disco abaixo do requisito da Full. |
+| 03.2 | Empacotar Installer, Engine e confiança na Full | A build da Full inclui os binários, o serviço e a configuração D-Bus, a ação Polkit e a referência oficial assinada do payload Full. O manifesto e o SHA-256 da ISO ficam registrados. |
+| 03.3 | Inicializar o Installer no live da Full | Em uma VM independente da Builder, a Full inicia em UEFI e abre o Installer no Plasma Wayland. A interface alcança o Engine e a própria mídia aparece protegida. |
+| 03.4 | Instalar a Full offline e validar o primeiro boot | Com rede desligada, a interface instala a Full em disco vazio. Sem a ISO, o sistema inicia pelo bootloader instalado e alcança o Plasma, com o manifesto da edição Full conferido. |
+| 03.5 | Confirmar a regressão da Core | A ISO Core publicada mantém o SHA-256 original, inicia em UEFI e conclui a instalação offline pelo fluxo previsto para a edição. O destino inicia sem a mídia. |
+| 03.6 | Confirmar a regressão da Recovery e inspecionar a ESP | A ISO Recovery publicada mantém o SHA-256 original e restaura `@root` e a ESP em clone descartável, preservando `@home`. Registrar `fsck.fat -n` com a ESP desmontada antes e depois e o boot após restauração. Se o marcador reaparecer, documentar a origem quando identificada e o impacto no aceite da release. |
 
 ### v1.0 · Prata Setup, SDDM e estabilização
 
-- [ ] Criar a primeira conta no Setup com tratamento seguro da senha e retomada em caso de falha.
-- [ ] Executar o Setup no primeiro boot e devolver o controle ao SDDM após a conclusão.
-- [ ] Validar login com senha no greeter e abertura do Plasma Wayland. Confirmar que o Setup deixa de aparecer nos boots seguintes.
-- [ ] Fechar a matriz de acessibilidade, teclado, renderização por software e acelerada, instalação e recuperação. Conferir os 56 goldens e registrar as limitações da release.
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| 1.0.1 | Criar a primeira conta pelo Prata Setup | O Setup valida os campos e cria a conta com diretório pessoal e permissões esperadas. A senha não aparece em logs ou argumentos. Testes de erro e retomada comprovam que a falha não duplica a conta nem marca o Setup como concluído. |
+| 1.0.2 | Integrar o Setup ao primeiro boot e ao SDDM | Uma instalação recém-concluída inicia no Setup antes do primeiro login e cria a conta durante esse fluxo. Uma falha permite retomar, e a conclusão devolve o controle ao greeter. O Setup deixa de aparecer depois de reiniciar. A instalação da release dispensa as credenciais temporárias de QA. |
+| 1.0.3 | Validar o primeiro login real | No greeter do SDDM, a senha criada no Setup autentica a conta e abre uma sessão Plasma Wayland local. O diretório pessoal é gravável e o login continua funcional após reiniciar. |
+| 1.0.4 | Revalidar acessibilidade e renderização | No snapshot Gentoo fixado, testar Installer e Setup em Plasma/KWin/Wayland com renderização por software e acelerada. Em 640 × 360, todos os campos da conta ficam visíveis ao navegar por Tab e Shift+Tab, e foco, validação, erros e ações desabilitadas permanecem distinguíveis. |
+| 1.0.5 | Revalidar a referência visual | O comparador oficial passa contra as 56 golden screenshots preservadas. Se uma correção funcional ou de acessibilidade exigir diferença visual, registrar a evidência e obter aprovação específica antes de atualizar a referência. |
+| 1.0.6 | Fechar a matriz e registrar a release | O relatório reúne versões, evidências dos testes de instalação, falhas, recuperação e primeiro login, limitações restantes e resultados da regressão visual. Critérios pendentes ficam identificados no relatório e impedem declarar a v1.0 concluída. |
