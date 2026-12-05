@@ -1,24 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mode=${1:?Informe plan ou apply}
-link=${2:?Informe o disco inteiro por /dev/disk/by-id/}
-[[ $# == 2 && $EUID == 0 && ( $mode == plan || $mode == apply ) ]]
-[[ $link =~ ^/dev/disk/by-id/[^/]+$ && -L $link ]]
-disk=$(readlink -e -- "$link")
-size=$(blockdev --getsize64 "$disk")
-[[ $size -ge 8589934592 ]]
+fail() {
+    printf 'Erro de armazenamento: %s\n' "$1" >&2
+    exit 1
+}
+
+[[ $# == 2 ]] || fail "Uso: ${0##*/} {plan|apply} /dev/disk/by-id/IDENTIFICADOR"
+mode=$1
+link=$2
+[[ $mode == plan || $mode == apply ]] || fail 'Informe plan ou apply.'
+[[ $EUID == 0 ]] || fail 'Execute como root.'
+[[ $link =~ ^/dev/disk/by-id/[^/]+$ ]] ||
+    fail 'Informe o disco inteiro por /dev/disk/by-id/IDENTIFICADOR.'
+[[ -L $link ]] || fail "Identificador inexistente ou sem link simbólico: $link. Confira com ls -l /dev/disk/by-id/."
+disk=$(readlink -e -- "$link") || fail "Não foi possível resolver o link $link."
+size=$(blockdev --getsize64 "$disk") || fail "Não foi possível consultar a capacidade de $disk."
+[[ $size -ge 8589934592 ]] || fail "O disco $disk tem $size bytes. O mínimo é 8 GiB."
 check_empty() {
-    local signatures mounts swaps
-    [[ $(readlink -e -- "$link") == "$disk" ]]
-    [[ $(blockdev --getsize64 "$disk") == "$size" ]]
-    [[ $(lsblk -dnro TYPE "$disk") == disk ]]
-    [[ $(lsblk -nr -o TYPE "$disk") == disk ]]
-    signatures=$(wipefs --no-act --noheadings --output TYPE "$disk")
-    mounts=$(lsblk -dnro MOUNTPOINTS "$disk")
-    swaps=$(swapon --show=NAME --noheadings --raw)
-    [[ -z $signatures && -z $mounts ]]
-    ! grep -Fxq -- "$disk" <<< "$swaps"
+    local target current_size type layout signatures mounts swaps
+    target=$(readlink -e -- "$link") || fail "Não foi possível resolver o link $link."
+    [[ $target == "$disk" ]] || fail "O destino do link $link mudou."
+    current_size=$(blockdev --getsize64 "$disk") ||
+        fail "Não foi possível consultar a capacidade de $disk."
+    [[ $current_size == "$size" ]] || fail "A capacidade de $disk mudou."
+    type=$(lsblk -dnro TYPE "$disk") || fail "Não foi possível identificar o tipo de $disk."
+    [[ $type == disk ]] || fail "O alvo $disk não é um disco inteiro."
+    layout=$(lsblk -nr -o TYPE "$disk") || fail "Não foi possível listar os dispositivos associados a $disk."
+    [[ $layout == disk ]] || fail "O disco $disk contém partições ou dispositivos associados."
+    signatures=$(wipefs --no-act --noheadings --output TYPE "$disk") ||
+        fail "Não foi possível verificar as assinaturas em $disk."
+    [[ -z $signatures ]] || fail "O disco $disk contém assinaturas de armazenamento."
+    mounts=$(lsblk -dnro MOUNTPOINTS "$disk") || fail "Não foi possível verificar as montagens de $disk."
+    [[ -z $mounts ]] || fail "O disco $disk está montado."
+    swaps=$(swapon --show=NAME --noheadings --raw) || fail 'Não foi possível verificar a lista de swaps ativos.'
+    [[ $'\n'$swaps$'\n' != *$'\n'"$disk"$'\n'* ]] || fail "O disco $disk está ativo como swap."
 }
 check_empty
 printf 'Disco vazio: %s (%s), %s bytes\n' "$link" "$disk" "$size"
