@@ -51,6 +51,7 @@ install -Dm644 /usr/lib/systemd/boot/efi/systemd-bootx64.efi \
     "$live/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
 install -d "$live/usr/lib/prata-installer" "$live/usr/local/sbin"
 install -m755 "$project/installer/"{install-core,storage-layout,storage-recovery}.sh "$live/usr/lib/prata-installer/"
+install -m644 "$project/installer/core-payload.sh" "$live/usr/lib/prata-installer/"
 install -m755 "$project/build/install-kernel.sh" "$live/usr/lib/prata-installer/"
 ln -s /usr/lib/prata-installer/install-core.sh "$live/usr/local/sbin/prata-install"
 ln -s /usr/lib/prata-installer/storage-recovery.sh "$live/usr/local/sbin/prata-recovery"

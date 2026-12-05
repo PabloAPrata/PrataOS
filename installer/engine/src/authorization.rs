@@ -1,0 +1,52 @@
+use std::collections::HashMap;
+use zbus::message::Header;
+use zbus::zvariant::Value;
+use zbus::{Connection, Proxy, fdo};
+
+const ACTION: &str = "org.prataos.installer.simulate";
+
+pub fn caller(header: &Header<'_>) -> fdo::Result<String> {
+    header
+        .sender()
+        .map(ToString::to_string)
+        .ok_or_else(|| fdo::Error::AccessDenied("No caller identity from the message bus".into()))
+}
+
+pub async fn authorize(
+    connection: &Connection,
+    caller: &str,
+    allow_interaction: bool,
+) -> fdo::Result<()> {
+    let authority = Proxy::new(
+        connection,
+        "org.freedesktop.PolicyKit1",
+        "/org/freedesktop/PolicyKit1/Authority",
+        "org.freedesktop.PolicyKit1.Authority",
+    )
+    .await
+    .map_err(|_| authorization_unavailable())?;
+    let subject = (
+        "system-bus-name",
+        HashMap::from([("name", Value::from(caller))]),
+    );
+    let details = HashMap::<&str, &str>::new();
+    let flags = u32::from(allow_interaction);
+    let ((authorized, challenge, _),): ((bool, bool, HashMap<String, String>),) = authority
+        .call("CheckAuthorization", &(subject, ACTION, details, flags, ""))
+        .await
+        .map_err(|_| authorization_unavailable())?;
+    if authorized {
+        Ok(())
+    } else {
+        let message = if challenge {
+            "Polkit authentication required"
+        } else {
+            "Polkit denied the simulation"
+        };
+        Err(fdo::Error::AccessDenied(message.into()))
+    }
+}
+
+fn authorization_unavailable() -> fdo::Error {
+    fdo::Error::Failed("Could not verify authorization with Polkit".into())
+}

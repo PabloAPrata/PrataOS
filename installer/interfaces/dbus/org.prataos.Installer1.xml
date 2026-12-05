@@ -1,0 +1,20 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node name="/org/prataos/Installer1">
+  <interface name="org.prataos.Installer1">
+    <method name="GetInventory">
+      <arg name="inventory" type="(bbssta(sssstbas))" direction="out"/>
+    </method>
+    <method name="Prepare">
+      <arg name="device_id" type="s" direction="in"/>
+      <arg name="expected_size_bytes" type="t" direction="in"/>
+      <arg name="review" type="(ssstutass)" direction="out"/>
+    </method>
+    <method name="StartTest">
+      <arg name="plan_id" type="s" direction="in"/>
+      <arg name="confirmation" type="s" direction="in"/>
+      <arg name="allow_interaction" type="b" direction="in"/>
+      <arg name="status" type="s" direction="out"/>
+    </method>
+  </interface>
+</node>

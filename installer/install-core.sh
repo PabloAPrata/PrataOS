@@ -3,34 +3,58 @@ set -euo pipefail
 umask 077
 
 tools=$(dirname -- "$(readlink -e -- "${BASH_SOURCE[0]}")")
+source "$tools/core-payload.sh"
 media=${PRATA_MEDIA:-/run/initramfs/live}
 payload=$media/prata
+preflight_only=false
+if [[ ${1:-} == --preflight ]]; then
+    preflight_only=true
+    shift
+fi
 disk=${1:?Informe /dev/disk/by-id/IDENTIFICADOR}
 profile=${2:?Informe virtual ou physical}
-hostname=${3:?Informe o hostname}
-user=${4:?Informe o usuário local}
-[[ $# == 4 && $EUID == 0 && -d /sys/firmware/efi ]]
+[[ $EUID == 0 && -d /sys/firmware/efi ]]
 [[ $profile == virtual || $profile == physical ]]
-[[ $hostname =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]]
-[[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $user != root ]]
-
-# The manifest must cover every file consumed below before the disk plan.
-stage4=gentoo-prata-core-stage4.tar.zst
-nvidia=nvidia-k2-595.112.07.tar
-files=("$stage4" k0.tar.zst)
-if [[ $profile == virtual ]]; then
-    files+=(k1.tar.zst)
+if $preflight_only; then
+    [[ $# == 2 || $# == 3 ]]
+    expected_manifest=${3-}
+    if [[ $# == 3 && ! $expected_manifest =~ ^[a-f0-9]{64}$ ]]; then
+        printf 'Informe um SHA-256 de manifesto válido.\n' >&2
+        exit 1
+    fi
 else
-    files+=("$nvidia")
+    [[ $# == 4 ]]
+    hostname=$3
+    user=$4
+    expected_manifest=
+    [[ $hostname =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]]
+    [[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $user != root ]]
 fi
-for file in "${files[@]}"; do
-    [[ -f $payload/$file && ! -L $payload/$file ]]
-    awk -v file="$file" '$2==file && length($1)==64 && $1 ~ /^[a-f0-9]+$/ {matches++}
-        END { exit matches!=1 }' "$payload/SHA256SUMS"
-done
-(cd "$payload"; sha256sum --strict -c SHA256SUMS)
-zstd -qt "$payload/$stage4"
 
+stage4=$PRATA_CORE_STAGE4
+nvidia=$PRATA_CORE_NVIDIA
+verify_payload() {
+    local manifest
+    manifest=$(prata_core_manifest "$payload" "$profile") || return 1
+    manifest_digest=$(prata_core_manifest_digest "$manifest") || return 1
+    if [[ -n $expected_manifest && $manifest_digest != "$expected_manifest" ]]; then
+        printf 'O manifesto não corresponde ao SHA-256 esperado.\n' >&2
+        return 1
+    fi
+    prata_core_verify_files "$payload" "$manifest"
+}
+
+if $preflight_only; then
+    verify_payload >&2 || { printf 'Payload Core inválido.\n' >&2; exit 1; }
+    disk_info=$(bash "$tools/storage-layout.sh" inspect "$disk")
+    printf 'PRATA_PREFLIGHT_V1\t%s\t%s\n%s\n' "$profile" "$manifest_digest" "$disk_info"
+    exit 0
+fi
+
+verify_payload || { printf 'Payload Core inválido.\n' >&2; exit 1; }
+disk_info=$(bash "$tools/storage-layout.sh" inspect "$disk")
+IFS=$'\t' read -r version expected_size expected_sequence <<< "$disk_info"
+[[ $version == PRATA_DISK_V1 && $expected_size =~ ^[0-9]+$ && $expected_sequence =~ ^[1-9][0-9]*$ ]]
 bash "$tools/storage-layout.sh" plan "$disk"
 printf 'Instalação Core offline, perfil %s, hostname %s, usuário %s.\n' "$profile" "$hostname" "$user"
 read_password() {
@@ -46,7 +70,9 @@ read_password() {
 user_password=$(read_password "$user")
 root_password=$(read_password root)
 [[ $user_password != "$root_password" ]] || { echo 'Use senhas distintas para a conta local e root.' >&2; exit 2; }
-bash "$tools/storage-layout.sh" apply "$disk"
+exec 9>>/run/prata-storage-layout.lock
+flock -n 9 || { printf 'Outra operação de instalação está em execução.\n' >&2; exit 1; }
+bash "$tools/storage-layout.sh" apply "$disk" "$expected_size" "$expected_sequence"
 
 esp=$disk-part1
 root_part=$disk-part2

@@ -6,24 +6,42 @@ fail() {
     exit 1
 }
 
-[[ $# == 2 ]] || fail "Uso: ${0##*/} {plan|apply} /dev/disk/by-id/IDENTIFICADOR"
+[[ $# == 2 || ( $# == 4 && $1 == apply ) ]] ||
+    fail "Uso: ${0##*/} {inspect|plan|apply} /dev/disk/by-id/IDENTIFICADOR"
 mode=$1
 link=$2
-[[ $mode == plan || $mode == apply ]] || fail 'Informe plan ou apply.'
+[[ $mode == inspect || $mode == plan || $mode == apply ]] || fail 'Informe inspect, plan ou apply.'
 [[ $EUID == 0 ]] || fail 'Execute como root.'
-[[ $link =~ ^/dev/disk/by-id/[^/]+$ ]] ||
+[[ $link =~ ^/dev/disk/by-id/[^/[:cntrl:]]+$ ]] ||
     fail 'Informe o disco inteiro por /dev/disk/by-id/IDENTIFICADOR.'
+lock=/run/prata-storage-layout.lock
+if [[ $mode == apply ]]; then
+    if [[ $# == 4 ]]; then
+        [[ /proc/self/fd/9 -ef $lock ]] || fail 'Descritor do bloqueio de instalação inválido.'
+    else
+        exec 9>>"$lock"
+    fi
+    flock -n 9 || fail 'Outra operação de instalação está em execução.'
+fi
 [[ -L $link ]] || fail "Identificador inexistente ou sem link simbólico: $link. Confira com ls -l /dev/disk/by-id/."
 disk=$(readlink -e -- "$link") || fail "Não foi possível resolver o link $link."
 size=$(blockdev --getsize64 "$disk") || fail "Não foi possível consultar a capacidade de $disk."
+sequence=$(blockdev --getdiskseq "$disk") || fail "Não foi possível consultar a sequência de $disk."
+[[ $sequence =~ ^[1-9][0-9]*$ ]] || fail "Sequência inválida para $disk."
 [[ $size -ge 8589934592 ]] || fail "O disco $disk tem $size bytes. O mínimo é 8 GiB."
+if [[ $# == 4 && ( $3 != "$size" || $4 != "$sequence" ) ]]; then
+    fail 'A identidade do disco mudou desde a pré-verificação.'
+fi
 check_empty() {
-    local target current_size type layout signatures mounts swaps
+    local target current_size current_sequence type layout signatures mounts swaps
     target=$(readlink -e -- "$link") || fail "Não foi possível resolver o link $link."
     [[ $target == "$disk" ]] || fail "O destino do link $link mudou."
     current_size=$(blockdev --getsize64 "$disk") ||
         fail "Não foi possível consultar a capacidade de $disk."
     [[ $current_size == "$size" ]] || fail "A capacidade de $disk mudou."
+    current_sequence=$(blockdev --getdiskseq "$disk") || fail "Não foi possível revalidar a sequência de $disk."
+    [[ $current_sequence == "$sequence" ]] || fail "A sequência de $disk mudou."
+    [[ $(blockdev --getro "$disk") == 0 ]] || fail "O disco $disk está em modo somente leitura ou inacessível."
     type=$(lsblk -dnro TYPE "$disk") || fail "Não foi possível identificar o tipo de $disk."
     [[ $type == disk ]] || fail "O alvo $disk não é um disco inteiro."
     layout=$(lsblk -nr -o TYPE "$disk") || fail "Não foi possível listar os dispositivos associados a $disk."
@@ -37,6 +55,10 @@ check_empty() {
     [[ $'\n'$swaps$'\n' != *$'\n'"$disk"$'\n'* ]] || fail "O disco $disk está ativo como swap."
 }
 check_empty
+if [[ $mode == inspect ]]; then
+    printf 'PRATA_DISK_V1\t%s\t%s\n' "$size" "$sequence"
+    exit 0
+fi
 printf 'Disco vazio: %s (%s), %s bytes\n' "$link" "$disk" "$size"
 lsblk -d -o NAME,MODEL,SERIAL,WWN "$disk"
 printf '%s\n' 'GPT: ESP FAT32 de 2 GiB e Btrfs no restante do disco.'
@@ -46,8 +68,6 @@ printf '%s\n' 'Subvolumes: @root @home @games @ai @render @cache @snapshots @swa
 for cmd in sgdisk mkfs.fat mkfs.btrfs udevadm btrfs chattr wipefs; do
     command -v "$cmd" >/dev/null
 done
-exec 9>/run/prata-storage-layout.lock
-flock -n 9
 token="FORMATAR ${link##*/} $size"
 printf 'Digite exatamente para confirmar: %s\n' "$token"
 IFS= read -r answer
