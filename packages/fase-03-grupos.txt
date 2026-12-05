@@ -3,4 +3,4 @@ toolchain: sys-devel/binutils sys-devel/gcc sys-libs/glibc llvm-core/llvm dev-la
 base: sys-apps/systemd sys-apps/coreutils app-shells/bash
 graphics: media-libs/mesa x11-libs/libdrm dev-libs/wayland media-libs/vulkan-loader x11-base/xwayland
 multimedia: media-video/pipewire media-video/wireplumber media-video/ffmpeg
-desktop: kde-plasma/plasma-meta kde-apps/konsole kde-apps/dolphin kde-apps/kate kde-apps/ark kde-plasma/spectacle kde-apps/gwenview kde-plasma/plasma-nm kde-plasma/plasma-pa kde-plasma/kscreen kde-plasma/kinfocenter
+desktop: kde-plasma/plasma-meta kde-apps/konsole kde-apps/dolphin kde-apps/ark kde-plasma/spectacle kde-apps/gwenview kde-plasma/plasma-nm kde-plasma/plasma-pa kde-plasma/kscreen kde-plasma/kinfocenter

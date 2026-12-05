@@ -103,7 +103,7 @@ Causa: o conjunto de pacotes do desktop era `kde-plasma/plasma-meta`
 (`build/build-packages.sh` e `packages/fase-03-grupos.txt`), que não depende
 de Konsole nem de Dolphin — eles nunca foram adicionados explicitamente.
 
-### Conjunto Core (10 aplicativos)
+### Conjunto Core (9 aplicativos)
 
 Componentes fundamentais do Gentoo Core, adicionados explicitamente ao grupo
 `desktop`:
@@ -112,7 +112,6 @@ Componentes fundamentais do Gentoo Core, adicionados explicitamente ao grupo
 | --- | --- |
 | `kde-apps/konsole` | Terminal gráfico |
 | `kde-apps/dolphin` | Gerenciador de arquivos |
-| `kde-apps/kate` | Editor de texto |
 | `kde-apps/ark` | Gerenciador de arquivos compactados |
 | `kde-plasma/spectacle` | Captura de tela |
 | `kde-apps/gwenview` | Visualizador de imagens |
@@ -129,7 +128,7 @@ pacote correto no Gentoo (confirmado no manifesto e nos binpkgs) é
 `kde-plasma/kinfocenter` já estavam instalados como dependências de
 `plasma-meta`; agora estão declarados explicitamente para proteger o conjunto
 Core contra alterações de dependências. Os demais — `konsole`, `dolphin`,
-`kate`, `ark`, `gwenview` e `plasma-pa` — são novos. O `kde-apps/thumbnailers`
+`ark`, `gwenview` e `plasma-pa` — são novos. O `kde-apps/thumbnailers`
 necessário para os miniaturas do Dolphin é resolvido pelo Portage como
 dependência (simulação sem conflitos; download total informado de 7.774 KiB
 para os três primeiros).
@@ -137,7 +136,7 @@ para os três primeiros).
 ### Correção aplicada no código-fonte
 
 - `build/build-packages.sh` e `packages/fase-03-grupos.txt`: o grupo `desktop`
-  agora inclui os 10 aplicativos Core listados acima.
+  agora inclui os 9 aplicativos Core listados acima.
 - `tests/media/check-stage4.py`: verificação automatizada antes do
   empacotamento — executáveis (quando existem), registros de Portage e arquivos
   `.desktop` (quando existem) de todos os aplicativos do conjunto Core. O build

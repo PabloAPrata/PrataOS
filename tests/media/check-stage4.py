@@ -21,12 +21,6 @@ REQUIRED_APPS = (
         "desktop_substr": "dolphin",
     },
     {
-        "name": "kate",
-        "executable": "usr/bin/kate",
-        "pkg_prefix": "var/db/pkg/kde-apps/kate-",
-        "desktop_substr": "kate",
-    },
-    {
         "name": "ark",
         "executable": "usr/bin/ark",
         "pkg_prefix": "var/db/pkg/kde-apps/ark-",

@@ -10,7 +10,7 @@ case "$group" in
   base) packages=(sys-apps/systemd sys-apps/coreutils app-shells/bash) ;;
   graphics) packages=(media-libs/mesa x11-libs/libdrm dev-libs/wayland media-libs/vulkan-loader x11-base/xwayland) ;;
   multimedia) packages=(media-video/pipewire media-video/wireplumber media-video/ffmpeg) ;;
-  desktop) packages=(kde-plasma/plasma-meta kde-apps/konsole kde-apps/dolphin kde-apps/kate kde-apps/ark kde-plasma/spectacle kde-apps/gwenview kde-plasma/plasma-nm kde-plasma/plasma-pa kde-plasma/kscreen kde-plasma/kinfocenter) ;;
+  desktop) packages=(kde-plasma/plasma-meta kde-apps/konsole kde-apps/dolphin kde-apps/ark kde-plasma/spectacle kde-apps/gwenview kde-plasma/plasma-nm kde-plasma/plasma-pa kde-plasma/kscreen kde-plasma/kinfocenter) ;;
   *) echo 'Grupo nao implementado ou nao autorizado' >&2; exit 1 ;;
 esac
 [[ $EUID == 0 && $(hostname) == gentoo-builder && -x "$root/bin/bash" ]]
