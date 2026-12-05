@@ -5,7 +5,8 @@ dev-qt/qttools opengl
 dev-qt/qtmultimedia qml
 kde-frameworks/kwindowsystem X
 app-text/xmlto text
-media-libs/libcanberra alsa
+# O teste de alto-falantes do Plasma usa o backend pulse via PipeWire.
+media-libs/libcanberra alsa pulseaudio
 dev-qt/qtmultimedia opengl
 dev-qt/qtbase libproxy icu
 kde-frameworks/kconfig dbus

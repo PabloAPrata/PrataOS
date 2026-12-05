@@ -66,7 +66,12 @@ REQUIRED_APPS = (
 
 
 def check_stage4(archive_path):
-    required = {"etc/machine-id", "etc/fstab", "etc/shadow"}
+    required = {
+        "etc/machine-id",
+        "etc/fstab",
+        "etc/shadow",
+        "usr/lib64/libcanberra-0.30/libcanberra-pulse.so",
+    }
     forbidden = (
         "etc/ssh/ssh_host_",
         "etc/portage/gnupg/",

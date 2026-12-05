@@ -44,7 +44,7 @@ if awk -F: '$3>=1000 && $3<65534 {found=1} END {exit !found}' "$root/etc/passwd"
     exit 1
 fi
 install -m644 "$project/config/portage/make.conf" "$root/etc/portage/make.conf"
-for file in flatpak gaming-devices; do
+for file in flatpak gaming-devices kde; do
     install -m644 "$project/config/portage/package.use/$file" "$root/etc/portage/package.use/$file"
 done
 install -D -m644 "$project/config/portage/package.accept_keywords/gaming-devices" \
@@ -61,7 +61,7 @@ mount --bind "$source_root/var/cache/distfiles" "$root/var/cache/distfiles"
 rm -f -- "$root/etc/resolv.conf"
 printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$root/etc/resolv.conf"
 chroot "$root" env MAKEOPTS=-j8 emerge --getbinpkg=n --quiet-build=y --newuse \
-    =sys-apps/flatpak-1.18.4 =games-util/game-device-udev-rules-20260625
+    =sys-apps/flatpak-1.18.4 =games-util/game-device-udev-rules-20260625 media-libs/libcanberra
 chroot "$root" usermod -p '!' root
 
 for path in var/cache/distfiles dev sys proc; do umount -R "$root/$path"; done
@@ -83,7 +83,7 @@ printf 'profile=core\nproject=%s\ngentoo=%s\ncompiler=%s\n' \
     "$project_commit" "$repo_commit" "$(gcc -dumpfullversion)" > "$manifest_dir/stage4.manifest"
 find "$root/var/db/pkg" -mindepth 2 -maxdepth 2 -type d -printf '%P\n' |
     LC_ALL=C sort > "$manifest_dir/installed-packages.txt"
-for file in make.conf package.use/flatpak package.use/gaming-devices; do
+for file in make.conf package.use/flatpak package.use/gaming-devices package.use/kde; do
     printf '\n[%s]\n' "$file"
     cat "$root/etc/portage/$file"
 done >> "$manifest_dir/stage4.manifest"
