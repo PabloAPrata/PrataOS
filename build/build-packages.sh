@@ -11,9 +11,26 @@ case "$group" in
   graphics) packages=(media-libs/mesa x11-libs/libdrm dev-libs/wayland media-libs/vulkan-loader x11-base/xwayland) ;;
   multimedia) packages=(media-video/pipewire media-video/wireplumber media-video/ffmpeg) ;;
   desktop) packages=(kde-plasma/plasma-meta kde-apps/konsole kde-apps/dolphin kde-apps/ark kde-plasma/spectacle kde-apps/gwenview kde-plasma/plasma-nm kde-plasma/plasma-pa kde-plasma/kscreen kde-plasma/kinfocenter) ;;
+  full)
+    # C02.1 — lista declarativa do payload Full (não substituir packages/base.txt).
+    # open-vm-tools é EXCLUSIVO do perfil virtual K1: ver full-k1.
+    list="$(dirname "${BASH_SOURCE[0]}")/../packages/full-complete.txt"
+    [[ -r $list ]] || { echo 'packages/full-complete.txt ausente ou ilegível' >&2; exit 1; }
+    packages=($(grep -vE '^\s*(#|$)' "$list"))
+    ;;
+  full-k1)
+    # C02.1 — Full + pacotes exclusivos do perfil virtual K1 (open-vm-tools).
+    # NÃO usar no K2 físico.
+    list="$(dirname "${BASH_SOURCE[0]}")/../packages/full-complete.txt"
+    k1_list="$(dirname "${BASH_SOURCE[0]}")/../packages/full-complete-k1.txt"
+    [[ -r $list && -r $k1_list ]] || { echo 'lista Full/K1 ausente ou ilegível' >&2; exit 1; }
+    packages=($(grep -vE '^\s*(#|$)' "$list") $(grep -vE '^\s*(#|$)' "$k1_list"))
+    ;;
   *) echo 'Grupo nao implementado ou nao autorizado' >&2; exit 1 ;;
 esac
 [[ $EUID == 0 && $(hostname) == gentoo-builder && -x "$root/bin/bash" ]]
+exec 9>/var/lib/gentoo-performance/packages.lock
+flock -n 9 || { echo 'Outro build de pacotes em andamento.' >&2; exit 1; }
 if [[ $mode == --build ]] && grep -Eq -- '(-march=znver3|target-cpu=znver3)' "$root/etc/portage/make.conf"; then
   flags=$(awk -F: '/^flags[[:space:]]*:/ {print $2; exit}' /proc/cpuinfo)
   for flag in pku monitor monitorx wbnoinvd; do

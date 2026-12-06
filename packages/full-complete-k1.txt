@@ -1,0 +1,6 @@
+# C02.1 — Pacotes exclusivos do perfil virtual K1 (VMware/K1).
+# NÃO instalar no K2 físico. NÃO substituir packages/full-complete.txt.
+# open-vm-tools é exclusivo do perfil virtual K1 (ver manifesto).
+
+# VMware/K1 — ferramentas de VM (exclusivas do perfil virtual K1)
+app-emulation/open-vm-tools

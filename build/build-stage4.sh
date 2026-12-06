@@ -4,8 +4,10 @@ umask 022
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 base=/var/lib/gentoo-performance
-source_root=$base/rootfs/zen3
-work=$base/media
+source_root=${PRATA_SOURCE_ROOT:-$base/rootfs/zen3}
+work=${PRATA_MEDIA_WORK:-$base/media}
+profile=${PRATA_PROFILE:-core}
+[[ $profile == core || $profile == full ]]
 [[ $# == 1 && $1 =~ ^[0-9a-f]{40}$ && $EUID == 0 && $(hostname) == gentoo-builder ]]
 project_commit=$1
 [[ -x $source_root/usr/lib/systemd/systemd && -x $source_root/usr/bin/startplasma-wayland ]]
@@ -47,6 +49,16 @@ install -m644 "$project/config/portage/make.conf" "$root/etc/portage/make.conf"
 for file in flatpak gaming-devices kde; do
     install -m644 "$project/config/portage/package.use/$file" "$root/etc/portage/package.use/$file"
 done
+# C02.1 — full-complete package.use e políticas declarativas são exclusivas do perfil Full.
+# Perfis Core e Recovery NÃO recebem full-complete (verificação: profile != core).
+if [[ $profile == full ]]; then
+    install -m644 "$project/config/portage/package.use/full-complete" "$root/etc/portage/package.use/full-complete"
+    install -D -m644 "$project/config/services/prata-service-policy.txt" "$root/etc/prata/service-policy.txt"
+    install -D -m644 "$project/config/kde/kded_device_automounterrc" "$root/etc/xdg/kded_device_automounterrc"
+    install -D -m644 "$project/config/env.d/00-prata-editor.conf" "$root/etc/prata/editor.conf"
+    install -D -m644 "$project/config/profile.d/bash-completion.sh" "$root/etc/profile.d/bash-completion.sh"
+    install -D -m644 "$project/config/profile.d/00-prata-editor.sh" "$root/etc/profile.d/00-prata-editor.sh"
+fi
 install -D -m644 "$project/config/portage/package.accept_keywords/gaming-devices" \
     "$root/etc/portage/package.accept_keywords/gaming-devices"
 install -D -m644 "$project/config/systemd/modules-load.d/steam-input.conf" \
@@ -75,22 +87,33 @@ truncate -s0 "$root/etc/machine-id" "$root/etc/fstab"
 printf '%s\n' gentoo-prata > "$root/etc/hostname"
 rm -rf -- "$root/var/cache/binpkgs" "$root/var/log/portage" "$root/etc/portage/gnupg"
 systemctl --root="$root" set-default graphical.target
+# C02.1 — política de serviços (ver config/services/prata-service-policy.txt):
+# Unidades de SISTEMA: NetworkManager (enable), bluetooth (available — enable), sshd (disable), udisks2 (on-demand — NÃO enable).
+# bluetooth.service é habilitado apenas no perfil Full (Core/Recovery não são afetados).
 systemctl --root="$root" enable sddm.service NetworkManager.service systemd-resolved.service
+if [[ $profile == full ]]; then
+    systemctl --root="$root" enable bluetooth.service
+fi
 systemctl --root="$root" disable sshd.service
+# Unidades de USUÁRIO: pipewire.socket, pipewire-pulse.socket, wireplumber.service (enable); gamemoded (on-demand — NÃO enable).
 systemctl --root="$root" --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
 
 manifest_dir=$root/usr/share/prata
 install -d "$manifest_dir"
-printf 'profile=core\nproject=%s\ngentoo=%s\ncompiler=%s\n' \
-    "$project_commit" "$repo_commit" "$(gcc -dumpfullversion)" > "$manifest_dir/stage4.manifest"
+printf 'profile=%s\nproject=%s\ngentoo=%s\ncompiler=%s\n' \
+    "$profile" "$project_commit" "$repo_commit" "$(gcc -dumpfullversion)" > "$manifest_dir/stage4.manifest"
 find "$root/var/db/pkg" -mindepth 2 -maxdepth 2 -type d -printf '%P\n' |
     LC_ALL=C sort > "$manifest_dir/installed-packages.txt"
 for file in make.conf package.use/flatpak package.use/gaming-devices package.use/kde; do
     printf '\n[%s]\n' "$file"
     cat "$root/etc/portage/$file"
 done >> "$manifest_dir/stage4.manifest"
+if [[ $profile == full ]]; then
+    printf '\n[package.use/full-complete]\n' >> "$manifest_dir/stage4.manifest"
+    cat "$root/etc/portage/package.use/full-complete" >> "$manifest_dir/stage4.manifest"
+fi
 
-archive=gentoo-prata-core-stage4.tar.zst
+archive=gentoo-prata-${profile}-stage4.tar.zst
 tar --numeric-owner --acls --xattrs --xattrs-include='*' -C "$root" -cf - . |
     zstd -T4 -8 -q -o "$stage/$archive"
 zstd -qt "$stage/$archive"

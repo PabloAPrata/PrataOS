@@ -1,0 +1,38 @@
+# PrataOS — Política declarativa de serviços (C02.1, correções finais).
+# Fonte declarativa da política de serviços do payload Full.
+# Distingue unidades de sistema (systemctl --root) e de usuário (systemctl --root --global).
+#
+# Fonte de verdade de execução: build/build-stage4.sh (enable/disable) e o Stage 4 resultante.
+# open-vm-tools (app-emulation/open-vm-tools) é EXCLUSIVO do perfil virtual K1 — não instalar no K2.
+
+# ── Unidades de SISTEMA (systemctl --root) ──────────────────────────────────
+# NetworkManager.service   enable      — ativa por padrão (rede do payload)
+# bluetooth.service        available   — bluez instalado e disponível; não exigir startup
+# sshd.service             disable     — servidor SSH desabilitado por padrão
+# udisks2.service          on-demand   — dbus-activated; NÃO ativar permanentemente
+NetworkManager.service     enable
+bluetooth.service          available
+sshd.service               disable
+udisks2.service            on-demand
+
+# ── Unidades de USUÁRIO (systemctl --root --global) ─────────────────────────
+# pipewire.socket          enable      — socket do PipeWire (todos os usuários)
+# pipewire-pulse.socket    enable      — socket PulseAudio compat
+# wireplumber.service      enable      — user-session (áudio/Bluetooth routing)
+# gamemoded.service        on-demand   — user service dbus-activated; NÃO ativar permanentemente
+pipewire.socket            enable
+pipewire-pulse.socket      enable
+wireplumber.service        enable
+gamemoded.service          on-demand
+
+# ── Não-systemd (wrappers de usuário, nível de sessão) ──────────────────────
+# mangohud                on-demand   — LD_PRELOAD wrapper (nível de usuário)
+# gamescope               on-demand   — wrapper do Steam Flatpak (nível de usuário)
+# gamemode                on-demand   — gamemoderun (nível de usuário)
+mangohud                   on-demand
+gamescope                  on-demand
+gamemode                  on-demand
+
+# ── VM (exclusivo do perfil virtual K1, VMware) ─────────────────────────────
+# open-vm-tools.service    k1-only    — NÃO instalar no K2 físico; ativar somente no VMware
+open-vm-tools             k1-only

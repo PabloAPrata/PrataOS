@@ -1,0 +1,38 @@
+# C02.1 — Complementação funcional da ISO Full (2026-12-05, correções finais).
+# USE flags verificados contra os ebuilds do snapshot Gentoo fixado (c85da85a…).
+# gpl restaurado (default-on no ebuild); x264/x265 habilitados (REQUIRED_USE exige gpl).
+# fdk EXPLICITAMENTE desabilitado (all-rights-reserved + @nonfree + bindist com gpl).
+# AAC nativo; NVENC/NVDEC via nvenc; builds redistribuíveis (GPL-2+, sem nonfree).
+
+# FFmpeg (media-video/ffmpeg 8.1.3-r1): build GPL-2+ (gpl default-on), AAC nativo.
+# Nativos sem flag: H.264/H.265/MPEG-2/AAC/MP3/FLAC/AC3/JPEG/PNG/MP4/MKV/AVI/MOV.
+# Externas (flags válidas do ebuild 8.1.3-r1): dav1d (AV1 decode), libaom (AV1 encode),
+#   vpx (VP8/VP9), webp (WebP), opus (Opus), vorbis (Vorbis), lame (MP3 encode),
+#   x264 (H.264 encode), x265 (H.265 encode), nvenc (NVENC/NVDEC — headers nv-codec-headers).
+# NVDEC: habilitado pelo flag nvenc (ebuild: nvenc:cuvid,ffnvcodec,nvdec,nvenc →
+#   configure --enable-cuvid --enable-ffnvcodec --enable-nvdec --enable-nvenc).
+# NÃO usar fdk (all-rights-reserved + @nonfree + bindist com gpl).
+# AVIF/HEIF: não suportados pelo ffmpeg; tratados por libavif/libheif e kimageformats.
+media-video/ffmpeg gpl x264 x265 dav1d libaom vpx webp opus vorbis lame nvenc -fdk
+
+# GStreamer (media-libs/gstreamer): flags válidas do ebuild (caps, introspection, nls, ptp, test).
+# Codec support vem dos plugins (gst-plugins-meta abaixo), não do core.
+media-libs/gstreamer nls
+
+# GStreamer plugins meta (media-plugins/gst-plugins-meta): flags válidas do ebuild
+# (a52 aac alsa cdda dts dv dvb dvd ffmpeg flac jack lame libass modplug mp3 mpeg ogg opus
+#  oss pulseaudio taglib theora v4l vaapi vcd vorbis vpx wavpack X x264).
+# x264 restaurado (H.264 encode nos plugins; GPL em plugins, redistribuível).
+# jpeg/png/webp/avif/heif/x265 NÃO são flags do gst-plugins-meta — vêm de gst-plugins-good/bad.
+media-plugins/gst-plugins-meta aac flac lame mpeg mp3 ogg opus vorbis vpx x264 vaapi
+
+# KDE: suporte MTP para smartphones Android via kio-extras.
+kde-apps/kio-extras mtp
+
+# NTFS-3G como alternativa ao driver kernel ntfs3 (não substituir o driver nativo).
+sys-fs/ntfs3g ntfsprogs
+
+# open-vm-tools: exclusivo do perfil virtual K1 (ver manifesto; não instalar no K2).
+# Flags válidas do ebuild (X +deploypkg +dnet doc +fuse gtkmm +icu multimon pam
+#   +resolutionkms +ssl +vgauth).
+app-emulation/open-vm-tools X deploypkg resolutionkms

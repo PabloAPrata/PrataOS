@@ -1,0 +1,54 @@
+# C02.1 — Complementação funcional da ISO Full (2026-12-05).
+# Pacotes novos; NÃO substituir packages/base.txt nem os artefatos existentes.
+# Verificação de nomes reais no snapshot Gentoo fixado (c85da85a…) pendente — Builder offline.
+
+# Ferramentas de terminal e desenvolvimento
+app-editors/nano
+dev-vcs/git
+net-misc/curl
+net-misc/wget
+sys-process/htop
+app-shells/bash-completion
+net-misc/openssh
+app-misc/ca-certificates
+x11-misc/xdg-utils
+
+# Multimídia (FFmpeg já presente; adicionar GStreamer)
+media-libs/gstreamer
+media-plugins/gst-plugins-meta
+
+# Fontes (Noto/Noto Emoji já presentes; corefonts bloqueado — ver manifesto)
+media-fonts/noto
+media-fonts/noto-emoji
+
+# Compactação e arquivos
+app-arch/unrar
+app-arch/7zip
+app-arch/zip
+app-arch/unzip
+
+# Sistemas de arquivos (btrfs-progs já presente)
+sys-fs/ntfs3g
+sys-fs/exfatprogs
+sys-fs/dosfstools
+
+# Conectividade (NetworkManager, wpa_supplicant, bluez já presentes)
+net-wireless/bluez
+
+# Dispositivos externos e smartphones
+sys-fs/udisks2
+media-libs/libmtp
+kde-apps/kio-extras
+
+# Integração com o desktop (flatpak, xdg-desktop-portal, kwallet já presentes)
+
+# Diagnóstico de hardware
+sys-apps/nvme-cli
+sys-apps/pciutils
+sys-apps/usbutils
+
+# Bluedevil (KDE Plasma Bluetooth)
+kde-plasma/bluedevil
+
+# open-vm-tools: EXCLUSIVO do perfil virtual K1 — ver packages/full-complete-k1.txt
+# (não instalar no K2 físico; não listar aqui)
