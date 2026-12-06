@@ -1,333 +1,138 @@
-# Gentoo Performance Workstation — especificação v1.0 planejada
+# AGENTS.md — PrataOS
 
-## 1. Objetivo e princípios
+**Última atualização: 06/12/2026.** Regras de operação aplicáveis a todos os agentes, independentemente do modelo ou da ferramenta utilizada.
 
-Construir e manter uma infraestrutura própria de engenharia de sistemas para compilar, configurar, atualizar, testar, distribuir e reinstalar continuamente um Gentoo personalizado. Usar o Windows atual para desenvolvimento e testes; produzir uma ISO própria com sistema pré-compilado, configurado e parcialmente validado, não instalar Gentoo convencionalmente para personalizá-lo depois. Concluir a maior parte do trabalho antes da migração física.
+## 1. Missão
 
-- Performance-first: máximo desempenho no hardware-alvo; eliminar componentes desnecessários, não minimizar consumo de recursos.
-- Prioridades: jogos > IA local > navegação > renderização.
-- Experiência de produtividade inspirada no macOS, com KDE Plasma e aplicações próprias em Rust.
-- Construção automatizada, versionada, reproduzível e recuperável; otimizações condicionadas a benchmarks e estabilidade.
+Evoluir o PrataOS existente: Gentoo AMD64, Portage, systemd, glibc e multilib, otimizado para jogos, IA local, navegação e multimídia. Preservar KDE Plasma/KWin/Wayland, XWayland, kernels K0/K1/K2, Core, Recovery e instalador próprio. Priorizar a Full funcional com instalação offline e recuperação; não reconstruir o que funciona sem justificativa. Não retomar COSMIC nem substituir a Builder.
 
-## 2. Plataforma de referência e arquitetura
+Pilares de evolução: Semantic Scheduling, Adaptive Resource Management, Low-Copy Architecture, Latency-First Desktop, Profile-Guided System Optimization e Reliability by Design. Implementá-los somente nos checkpoints previstos, com evidências e rollback; confiabilidade é requisito desde o baseline.
 
-Hardware: Ryzen 7 5700X (Zen 3, 8C/16T); RTX 5060 Ti 16 GB (Blackwell, SM 12.0); 32 GB DDR4-3200 CL16 dual channel (4 módulos); MSI B550M PRO-VDH; SSD NVMe Fanxiang S660 2 TB PCIe 4.0; water cooler 240 mm; monitor Full HD 144 Hz.
+## 2. Fontes de verdade
 
-Stack: Gentoo AMD64, glibc, multilib 32/64 bits, Portage, systemd, kernel Linux personalizado e modular (scheduler padrão + sched_ext experimental), KDE Plasma estável, Wayland + XWayland, NVIDIA Open Kernel Modules, Vulkan/CUDA/OptiX/NVENC/NVDEC, PipeWire + WirePlumber, Btrfs, systemd-boot, Rust/Python/Bash, Git, Catalyst + scripts próprios, ISO com instalador automatizado, snapshots + kernel alternativo + mídia de recuperação.
+- `AGENTS.md`: regras operacionais, escopo e limites; não concede permissões do sistema.
+- `ROADMAP.md`: checkpoint ativo, prioridades, dependências, estados e evidências atuais.
+- `ARCHITECTURE.md`: decisões e contratos técnicos; distinguir propostas de implementação existente.
+- `MIGRATION.md`: histórico da consolidação e reaproveitamento seletivo; não autoriza migração, cópia de código ou reinício de A01.
+- `docs/prata-installer-v0.2.md`: IDs, contratos e critérios normativos do Installer v0.2, v0.3 e v1.0. Preservar os 18 incrementos históricos e as 56 goldens aprovadas.
+- `docs/contrato-armazenamento-recuperacao.md`: contrato de disco, ESP, Btrfs e recuperação.
+- `docs/fase-13-stage4-iso-core.md`, `docs/fase-13-full-manifest.md`, `docs/fase-13-qa-vmware-setup.md` e `docs/fase-04-kernels.md`: composição, procedência, QA e kernels.
+- Código, Git, manifests, hashes e logs: evidências do estado efetivo. Não presumir que um arquivo documentado existe nem que um teste histórico passou na revisão atual.
 
-Decisão de 03/12/2026: KDE Plasma substitui COSMIC; histórico/estado da migração em `docs/decisoes/2026-12-03-kde-plasma.md`.
+Leia primeiro o ROADMAP e apenas os trechos pertinentes dos contratos e do código. Não use `docs/CONTEXTO-OPENCODE.md` como fonte de retomada: o antigo contexto de transferência foi descontinuado. Instruções antigas de inicialização do Inkling e reinício de A01 não se aplicam. Divergências críticas entre documentação, código e evidências bloqueiam a tarefa; reporte-as, sem alterar contratos por conta própria.
 
-## 3. Ambientes de construção e ferramentas
+## 3. Modelo de trabalho e delegação
 
-Fluxo: Windows físico (desenvolvimento/orquestração) → WSL2 e Builder VM → Gentoo Custom ISO (sistema + instalador + recuperação) → Testing VM independente → instalação física.
+O operador controla prioridades, autorizações, execução privilegiada e promoção de artefatos. O desenvolvimento principal é conduzido com ChatGPT e/ou Codex sob orientação do operador. ChatGPT pode preparar comandos, patches e critérios de teste; quando não tiver acesso ao ambiente real, o operador executa e devolve os resultados. Nunca alegar execução ou acesso que não ocorreu.
 
-- **WSL2 + Ubuntu:** scripts de construção, Git, aplicações Rust, bibliotecas Python, testes preliminares CUDA/IA, automação de builds, logs e benchmarks. Não é o ambiente principal de validação do SO: kernel e virtualização específicos da Microsoft.
-- **Gentoo Builder VM:** Gentoo completo com Portage, GCC/LLVM/Rust, Catalyst (stages e imagens LiveCD/LiveGUI), chroot; compilar kernel e binpkgs, empacotar sistema e gerar ISO inicializável. Compilar em filesystem Linux interno à VM, não em NTFS compartilhado.
-- **Gentoo Testing VM:** instalar a ISO em disco vazio, testar UEFI, particionamento, systemd, hardware virtual, Plasma (limitações gráficas), instalação/atualização de pacotes e recuperação; comprovar independência do ambiente de build.
-- **Windows:** WSL2 + Ubuntu (desenvolvimento/computação), VMware Workstation (virtualização), VS Code (edição), Git, Windows Terminal (gerenciar ambientes), PowerShell (automação), Rufus ou Ventoy (mídia), HWiNFO (hardware), CapFrameX (jogos), CrystalDiskMark (SSD). Preferir inicialmente VMware pela aceleração gráfica Linux virtual (OpenGL via Mesa, sem acesso direto à RTX); Hyper-V e QEMU como alternativas de compatibilidade.
+OpenCode/Inkling via Basalt é ferramenta auxiliar opcional, não responsável pelo roadmap ou pelo desenvolvimento principal. Delegar apenas tarefas pequenas, delimitadas e explicitamente solicitadas, como leitura de logs, inventário somente leitura, revisão de diffs, documentação pontual ou ajustes locais simples e verificáveis. Não delegar automaticamente mudanças de arquitetura, integração do Installer, segurança, operações privilegiadas, builds, gerenciamento de VMs, assinatura ou acesso a discos. Não iniciar checkpoint por conta própria nem ampliar o escopo delegado. A promoção de resultados auxiliares depende de revisão e testes pelo responsável.
 
-| VM | vCPU | RAM | Disco expansível | Firmware |
-|---|---:|---:|---:|---|
-| Builder | 12 de 16 | 22 de 32 GB | 300 GB | UEFI |
-| Testing | 8 | 12 GB | 100 GB | UEFI |
+### Fluxo de execução
 
-Não executar ambas simultaneamente com essas alocações; encerrar WSL2 quando dispensável durante builds pesados. Reserva planejada: Builder 300 GB + Testing 100 GB + ISOs/versões anteriores 80 GB + WSL2/ferramentas 30 GB + benchmarks/auxiliares 40 GB = 550 GB. Discos expansíveis não ocupam necessariamente a capacidade total de imediato; verificar espaço livre real antes de começar.
+1. Verifique raiz, branch e `git status --short`; preserve alterações existentes, inclusive arquivos não rastreados. Não confunda CRLF/LF com mudanças funcionais.
+2. Consulte o checkpoint ativo no ROADMAP. Se o operador pedir o próximo checkpoint, escolha o primeiro pronto da frente prioritária, com dependências atendidas e autorização adequada. Não reinicie uma tarefa em execução, não mude de frente automaticamente nem repita inventários históricos sem motivo.
+3. Defina o escopo, arquivos e critérios de aceite. Faça alterações mínimas; teste casos positivos e negativos pertinentes e revise o diff. Não altere arquivos de outro trabalho ativo.
+4. Registre comandos, resultados, revisão/dirty tree, logs e artefatos relevantes. Atualize somente o estado e as evidências do checkpoint no ROADMAP e o documento normativo diretamente afetado, se estiver no escopo; não reescreva o planejamento ou o histórico.
+5. Encerre após um checkpoint por padrão. Lotes ou mudanças de frente exigem autorização explícita. Se bloqueado, reporte a menor ação necessária do operador.
 
-## 4. Repositório, automação e artefatos
+Estados do ROADMAP: `validado` (aceite satisfeito no ambiente e escopo registrados), `operacional` (utilizável ou encerrado administrativamente com limitações), `parcial`, `em execução`, `pendente`, `bloqueado`. Não confundir integridade, build, teste estático, teste funcional e homologação física.
 
-Nome provisório `gentoo-performance`. Registrar todas as alterações manuais e versionar configurações relevantes no Git; excluir binários compilados, ISOs, caches, senhas e chaves privadas do versionamento normal.
+## 4. Limites e eficiência
 
-Estrutura planejada (listas entre chaves representam entradas distintas):
+- Até **25 chamadas de ferramentas e cinco arquivos de implementação por checkpoint**, além do registro no ROADMAP; orçamento maior somente com autorização. Para tarefas auxiliares, limite-se ao menor escopo necessário. Conte chamadas efetivamente realizadas, sem inventar contagens.
+- Após duas falhas semelhantes, duas tentativas inconclusivas ou três correções simples, pare e reporte. Ao identificar repetição no raciocínio ou dependência de intervenção humana, encerre a investigação. Não consuma orçamento apenas por estar disponível.
+- Agrupe comandos relacionados preservando códigos de saída; use `set -eo pipefail`/`set -euo pipefail` quando apropriado e preserve a falha do build ao usar `tee`. Não repita testes conclusivos, releia arquivos sem necessidade ou despeje logs completos. Recorte evidências relevantes e mantenha logs completos nos caminhos apropriados.
+- Bash nativo no WSL2 para edição e testes locais. Não use PowerShell/cmd.exe/wsl.exe como wrappers do Bash. Operações Windows necessárias: executáveis Windows autorizados via interoperabilidade WSL2, Windows-MCP ou operador.
+- Não faça commit, push, merge, reset destrutivo, `git clean`, alterações de remotes, mudanças arquiteturais, atualizações do snapshot Gentoo ou instalação de novas aplicações/runtimes de IA sem aprovação explícita.
 
-```text
-gentoo-performance/
-  README.md, CHANGELOG.md, Makefile
-  config/
-    hardware/{zen3.conf,b550.conf,blackwell.conf}
-    portage/{make.conf,package.use/,package.accept_keywords/,package.env/,repos.conf/}
-    kernel/{generic.config,virtual.config,physical.config,experimental.config}
-    systemd/, kde/, network/, storage/, performance/
-  packages/{base,desktop,gaming,ai,rendering,development}.txt
-  overlays/performance-overlay/
-  patches/{kernel/,packages/}
-  build/{bootstrap,build-rootfs,build-packages,build-kernel,build-stage4,build-iso}.sh
-  installer/{disk,filesystem,deploy,bootloader,firstboot}.sh
-  catalyst/{catalyst.conf,stage4.spec,livecd.spec}
-  apps/{performance-daemon/,plasma-performance-applet/,spotlight/,system-control/}
-  tests/{boot/,installer/,desktop/,gaming/,compute/,recovery/}
-  benchmarks/, manifests/, docs/, artifacts/
-```
+## 5. Engenharia e segurança
 
-Interface própria a implementar (não comandos nativos do Gentoo): `make bootstrap`, `make rootfs`, `make packages`, `make kernel`, `make stage4`, `make iso`, `make test`, `make release`. Meta: reconstrução integral com `make release`.
+- Reutilize scripts, binpkgs e configurações compatíveis; verifique origem, assinatura conforme política, hashes, ABI, USE, CPU, dependências e versões. Não invente resultados, APIs, metadados ou assinaturas. Não regenere checksums para legitimar arquivos inconsistentes.
+- Build e caches em filesystem Linux, nunca rootfs em DrvFS. Use staging isolado, locks por perfil, caminhos absolutos/canônicos validados, namespace de montagem privado e cleanup apenas de recursos próprios. Namespace não é sandbox de segurança. Não inicie builds concorrentes na Builder mesmo com locks distintos.
+- Operações privilegiadas (inclusive SSH como root na Builder), criação/alteração ou operação de VMs/VMDKs, mounts, chroot e gravação em dispositivos exigem autorização específica e escopo explícito. Acesso SSH funcional não é autorização irrestrita. Não acesse discos físicos para gravação sem gate D01, autorização própria, backup externo verificado e identificação do disco vazio dedicado. Não sonde discos físicos por conveniência.
+- Preserve Core/Recovery publicadas, releases, snapshots consistentes e alterações de terceiros; publique revisões distintas. Não sobrescreva mídia publicada, rootfs ou cache para resolver falhas. Não desative testes, Polkit, assinaturas, proteções de disco ou recuperação para obter sucesso.
+- Use `sudo -n` apenas para comandos autorizados; quando necessário o operador autentica com `sudo -v`. Não altere sudoers, não conceda NOPASSWD, não solicite ou imprima segredos, não procure chaves privadas antigas nem tente contornar autenticação. Nunca copie chaves privadas, senhas, identidade de máquina ou configuração privada do host para Git, logs, rootfs distribuído ou mídias.
+- Preservar UI Qt Quick/Kirigami/C++23 não privilegiada, Engine Rust, interface D-Bus `org.prataos.Installer1`, executor Bash e ações Polkit distintas de simulação e gravação. Não modificar contratos, UX ou goldens aprovadas sem autorização.
+- Preservar identidade persistente, diskseq, disco vazio, proteção da mídia, plano único vinculado ao remetente, expiração, confirmação, revalidação sob lock e assinatura confiável. Credenciais somente pelo canal privado previsto, nunca argv/logs/eventos. EOF, perda de serviço ou divergência de protocolo não são sucesso. Não repetir escrita automaticamente após falha.
+- Flags genéricas `-O2 -pipe` no baseline; Zen 3, sched_ext, PGO/LTO e tuning apenas em perfis experimentais após testes comparáveis. O nome histórico do rootfs `zen3` não prova uso de `-march=znver3`. K3 é candidato futuro E06 após homologação física e baseline medido; compilar para inventário real e preservar K0/K2 como alternativas independentes. Não reduzir drivers ou subsistemas por presunção.
 
-Usar Catalyst + automação específica de instalação, não clonar disco virtual (evitar transportar configurações da VM). Quatro artefatos:
+## 6. Estado de referência e proteção dos artefatos
 
-- `gentoo-zen3-stage4.tar.zst`: sistema completo pré-compilado/configurado, pronto para extração no SSD.
-- `binpkgs/`: repositório privado de pacotes Zen 3, reutilizável para reinstalações/alterações sem recompilação.
-- `gentoo-performance-amd64.iso`: Live inicializável + instalador + imagem do sistema.
-- `gentoo-performance-rescue.iso`: ambiente independente para reparo, snapshots e reinstalação do bootloader.
+Referência datada de 06/12/2026, não um segundo roadmap. Consultar `ROADMAP.md` para o estado mais recente. A fase A está operacionalmente encerrada, com pendências explicitamente transferidas; não reiniciar A01–A06. Frente prioritária: Installer v0.2. 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. 02.3 continua bloqueada pela confiança oficial. C02.1 é frente secundária, parcial; não iniciar automaticamente. K3 e os seis pilares não bloqueiam a primeira Full funcional.
 
-A instalação extrairá Stage 4, configurará a máquina e instalará o bootloader, sem recompilar Plasma, GCC, Firefox e bibliotecas. ISO: base/bibliotecas compiladas; Portage/USE flags configurados; kernel personalizado compilado e kernel de recuperação incluído; NVIDIA pré-compilado para os kernels correspondentes; Plasma e apps nativas instalados, Plasma/PipeWire/temas/atalhos/perfis configurados; infraestrutura de snapshots; Steam conforme licença; Vulkan instalado; CUDA instalado ou no bundle de IA. Usuário/senha, particionamento, UUIDs e identificadores definidos/gerados na instalação. Modelos de IA em bundle opcional; biblioteca de jogos instalada depois. Separar modelos e jogos da ISO principal para evitar reconstruções enormes.
-
-## 5. Compilação e reprodutibilidade
-
-Compilar uma vez na Builder e reutilizar binpkgs via Portage. Configuração inicial conservadora:
-
-```bash
-COMMON_FLAGS="-march=znver3 -O2 -pipe"
-CFLAGS="${COMMON_FLAGS}"
-CXXFLAGS="${COMMON_FLAGS}"
-FCFLAGS="${COMMON_FLAGS}"
-FFLAGS="${COMMON_FLAGS}"
-RUSTFLAGS="-C target-cpu=znver3"
-MAKEOPTS="-j12"
-FEATURES="buildpkg"
-PKGDIR="/var/cache/binpkgs"
-DISTDIR="/var/cache/distfiles"
-VIDEO_CARDS="nvidia"
-```
-
-Usar `-march=znver3` (suportado pelo GCC), não `native`: o hypervisor pode expor CPU/instruções diferentes do Ryzen físico. Verificar AVX2, FMA e demais instruções na VM para evitar falhas de programas recém-compilados durante build/testes. Perfis virtuais acrescentam Mesa e suporte ao dispositivo gráfico virtual.
-
-Perfis: `generic` (Live/recuperação, ampla compatibilidade); `zen3` (produção); `experimental` (LTO, PGO, BOLT, patches). Experimental não substitui automaticamente produção: exigir ganhos e estabilidade comprovados.
-
-Manifesto por build: commits do projeto e repositório Gentoo; versão estável do Plasma e commits de repositórios adicionais, se usados; versões GCC/LLVM/Rust, kernel/patches, NVIDIA/CUDA; USE flags/opções de compilação; lista completa de pacotes; SHA-256 dos artefatos. Reproduzir a mesma configuração lógica; identidade binária byte a byte é meta adicional, não garantia inicial.
-
-## 6. Roadmap (16 fases, estado inicial: 0/16, 0%)
-
-Cada fase tem objetivo, entregáveis e critérios de aprovação. Não migrar fisicamente antes de aprovar componentes essenciais.
-
-### 00 — Preparação e benchmarks do Windows
-
-Estabelecer referência objetiva: inventário e temperaturas (HWiNFO), RAM/Infinity Fabric (ZenTimings), CPU (Cinebench), GPU (3DMark ou jogos), jogos (CapFrameX), SSD (CrystalDiskMark), IA (llama-bench), renderização (Blender Benchmark), backup em disco externo/armazenamento independente.
-
-Registrar FPS médio, 1%/0,1% lows, frametime, temperaturas, frequências, potência, uso de GPU e memória; verificar BIOS, Resizable BAR, velocidade PCIe negociada, FCLK e saúde do SSD. Aprovação: benchmarks registrados, hardware estável e backup verificável.
-
-### 01 — Laboratório virtual
-
-Instalar WSL2/Ubuntu e hypervisor; criar Builder e Testing com UEFI/discos virtuais; instalar Gentoo oficial na Builder, configurar SSH/Git, testar AVX2/FMA e demais instruções relevantes, criar snapshot inicial. Entrega: Builder funcional e Testing independente (ver seção 3).
-
-### 02 — Gentoo base e Portage
-
-Construir rootfs a partir de Stage 3 oficial AMD64/systemd/glibc/multilib. Configurar perfil/repositórios/flags do Portage, Zen 3 e `CPU_FLAGS_X86` (`cpuid2cpuflags` no hardware físico + informações conhecidas do CPU, sem depender só da VM), português brasileiro/UTF-8, `America/Sao_Paulo`, NetworkManager, systemd, Polkit/firewall/permissões, estrutura de usuários para instalação, limites do journald e política de pacotes estáveis. Aprovação: rootfs funcional, dependências resolvidas e sem serviços desnecessários.
-
-### 03 — Compilação e binpkgs
-
-Ordem: (1) GCC/binutils/glibc/LLVM/Rust; (2) systemd/Coreutils/Bash/bibliotecas; (3) Mesa/DRM/Wayland/Vulkan; (4) PipeWire/FFmpeg; (5) Plasma estável/dependências; (6) jogos/IA/navegação/produtividade. Começar com opções conservadoras e controlar versões/dependências. Exemplos a incorporar aos scripts:
-
-```bash
-emerge --pretend --verbose --update --deep --newuse @world
-emerge --ask --update --deep --newuse @world
-emerge --ask --emptytree @world
-```
-
-`--emptytree` recompila a árvore de dependências do conjunto selecionado: usar somente em builds controlados. Entrega: repositório privado de binpkgs otimizados + manifesto.
-
-### 04 — Engenharia do kernel
-
-Variantes: K0 Recovery (abrangente, instalação/recuperação); K1 Virtual (VMware/VirtIO/Hyper-V); K2 Zen 3 (produção física); K3 Experimental (patches, sched_ext, ajustes avançados). Basear K2 no inventário físico e em configuração Gentoo funcional; não gerar diretamente com `make localmodconfig` na VM, pois selecionaria módulos do hardware virtual em vez da MSI B550M PRO-VDH.
-
-Avaliar Zen 3/SMT/AMD P-State; Dynamic Preemption; timer 250 vs 1000 Hz; EEVDF/sched_ext; THP/Huge Pages/PSI; io_uring/NVMe multiqueue; MSI/MSI-X/gerenciamento PCI; KVM AMD/IOMMU; mitigações/seccomp/namespaces; perf/eBPF/tracing seletivo. Manter drivers gráficos virtuais no K1 e físicos necessários no K2; compilar módulos NVIDIA separadamente por kernel aplicável e gerar initramfs compatíveis (microcódigo AMD, armazenamento, recuperação). Aprovação: kernels compilados sem erros, boot virtual funcional, kernel físico empacotado com módulos correspondentes.
-
-### 05 — Drivers e aceleração gráfica
-
-Preparar driver NVIDIA compatível com Blackwell e Open Kernel Modules; CUDA SM 12.0; Vulkan loader/bibliotecas NVIDIA; OpenGL GLVND; Wayland DRM KMS/sincronização explícita; XWayland para jogos/apps; bibliotecas gráficas 32/64 bits; NVENC/NVDEC; Mesa virtual/fallback. Builder pode compilar/empacotar módulos sem acesso direto à RTX; carregamento e validação reais só no hardware físico.
-
-### 06 — KDE Plasma Desktop
-
-Usar a versão mais recente marcada estável para AMD64 no snapshot Gentoo fixado para cada build (snapshot atual: Plasma 6.7.6 estável). Atualizar snapshot apenas por decisão explícita registrada no manifesto; não habilitar keywords de teste globalmente para obter versão mais nova.
-
-Sessão padrão Wayland + XWayland; configurar KWin, painel/launcher, SDDM, Dolphin, Konsole, Configurações do Sistema, notificações e workspaces. Manter seleção de componentes/USE flags enxuta e registrada; adaptar experiência ao macOS, aplicar defaults a novos usuários sem depender da home da Builder. Definir integração gráfica Rust conforme necessidade, interfaces KDE/D-Bus quando aplicável. Aprovação: Plasma inicia na Testing VM, navegação, atalhos, notificações, apps e sessão funcionam; NVIDIA validada fisicamente.
-
-### 07 — Gaming Stack
-
-ProtonUp-Qt ou equivalente (versões alternativas), DXVK (DirectX → Vulkan), VKD3D-Proton (DX12), Gamescope (sessões de jogos), GameMode (desempenho), MangoHud (FPS/frametime), Lutris (outras plataformas), SDL (multimídia), gamepads/udev (controles).
-
-Criar matriz de compatibilidade dos jogos usados; testar Vulkan nativo, DirectX/DXVK/VKD3D, DLSS, ray tracing, NVIDIA Reflex, VRR se suportado, shader cache, áudio/microfone, controles e anticheat. VM valida instalação, dependências e abertura de apps, não FPS comparativo com Windows.
-
-### 08 — IA local
-
-Aproveitar 16 GB VRAM da RTX 5060 Ti Blackwell/SM 12.0: CUDA, cuBLAS, cuDNN, TensorRT; PyTorch (computação), assistente/automações/apps integradas ao Plasma. WSL2 permite CUDA real via driver NVIDIA do Windows; não instalar driver gráfico Linux convencional dentro do WSL2 (orientação NVIDIA).
-
-Testes preliminares:
-
-```bash
-nvidia-smi
-```
-
-```python
-import torch
-print(torch.cuda.is_available())
-print(torch.cuda.get_device_name(0))
-print(torch.cuda.get_device_capability(0))
-```
-
-Usar ambientes Python isolados e arquivos de dependências versionados para não interferir no SO. Aprovação: CUDA funcional no WSL2, ambientes reproduzíveis e stack preparada no Gentoo.
-
-### 09 — Navegação e renderização
-
-Firefox: PGO/LTO conforme suporte do pacote; FFmpeg: SIMD/NVENC/NVDEC/CUDA; Blender: CUDA/OptiX; mpv: reprodução acelerada; OBS Studio: captura/codificação GPU. Confirmar uso efetivo da GPU por aplicação, não apenas disponibilidade da aceleração.
-
-### 10 — Armazenamento e segurança
-
-Proposta Linux exclusivo após migração completa no Fanxiang S660 2 TB: EFI 2 GiB + Btrfs no restante, com subvolumes sem tamanhos fixos, compartilhando capacidade:
-
-- `@root` SO; `@home` arquivos pessoais; `@games` Steam/jogos; `@ai` modelos; `@render` projetos de vídeo; `@cache` caches/temporários; `@snapshots` snapshots; `@swap` swapfile Btrfs (sem compressão/CoW e demais requisitos).
-
-Em dual boot, preservar partições Windows. Implementar Snapper ou equivalente, backups externos (snapshots não os substituem), TRIM periódico, monitoramento SMART/NVMe, firewall, opção LUKS2.
-
-### 11 — Experiência inspirada no macOS
-
-Priorizar produtividade integrada, não apenas aparência. Reutilizar funcionalidades do Plasma; desenvolver componentes próprios somente se não houver solução adequada.
-
-| Prioridade | Recurso macOS → implementação |
+| Artefato | Identidade / limite da evidência |
 |---|---|
-| Alta | Dock → painel Plasma como dock; barra superior → painel Plasma; Spotlight → launcher + indexador próprio; Mission Control → visão geral/workspaces Plasma; Finder → Dolphin; Quick Look → preview integrado/extensões; Spaces → workspaces; Control Center → applet próprio; Time Machine → Btrfs + Restic; Keychain → Secret Service |
-| Média | AirDrop → LocalSend; FileVault → LUKS2; Automator → motor próprio; Activity Monitor → monitor Rust; Stage Manager → gerenciamento de janelas KWin |
-| Baixa | Universal Clipboard → integração própria ou KDE Connect |
-| Experimental | Apple Intelligence → assistente IA local |
+| Core/Recovery publicadas | `artifacts/iso/`; Core original de 04/12 com 833 registros e Kate; imutáveis; regressão 03.5/03.6 pendente. |
+| Nova Core | `artifacts/iso/new.20261205/`; 828 registros, nove apps, sem Kate; integridade e auditoria estática aprovadas; C03 pendente. |
+| Full candidata | `artifacts/iso/new.20261205-full/`; 853 registros; build e integridade aprovados; C02.1 e integração v0.3/homologação pendentes. |
+| Live gráfica QA | Mídia separada, baseada na Core original assinada para QA; QA v2 homologada em simulação, com patches integrados; N.7 pendente. |
 
-Aplicações próprias em Rust, empacotadas no overlay para instalação/atualização/remoção pelo Portage:
+Lista canônica Core: Konsole, Dolphin, Ark, Spectacle, Gwenview, plasma-nm, plasma-pa, KScreen e KInfoCenter. Preservar Steam Flatpak, Firefox, ArtCraft e composição Full aprovada; IA local não é pacote padrão autorizado. Não confundir presença de Plasma no payload com desktop no ambiente Live; Full candidata CLI não equivale à Full definitiva gráfica.
 
-- **Spotlight Engine:** busca de arquivos, apps, documentos, cálculos, comandos e IA local; Tantivy, SQLite, Plasma.
-- **System Control Center:** áudio, rede, monitores, desempenho, GPU e serviços; D-Bus, Plasma.
-- **System Monitor:** CPU, GPU, RAM, VRAM, SSD, temperaturas e processos; NVML, sysfs, Plasma.
-- **Automation Engine:** automações locais, gatilhos, atalhos e tarefas; Tokio, systemd, D-Bus.
-- **Local Intelligence:** assistente desktop com modelos executados na RTX 5060 Ti; llama.cpp, CUDA, Plasma.
+A ISO QA está registrada na Builder em `/var/lib/gentoo-performance/qa-live/releases/gentoo-performance-qa-live-amd64.iso`, SHA-256 `f1f65dee7a1280024dbf3b28b7f0dce5e126f7aa4b48874a0ccb976c1ced610e`. O log de build está na cópia isolada `qa-source.ajDsHMJf/build-qa-live.log` sob `/var/lib/gentoo-performance/`. Verificar existência, hash e transferência antes de usar; não presumir que foi copiada ao host. Não reconstruir a ISO se o artefato válido estiver disponível. O El Torito UEFI registrado e o contrato D-Bus testado no WSL2 não demonstram boot ou Polkit gráfico real.
 
-### 12 — Gerenciador de desempenho em Rust
+## 7. Infraestrutura de automação e QA
 
-`Performance Engine` (nome provisório): serviço central que adapta recursos à atividade via interfaces kernel, systemd, cgroups, D-Bus e NVIDIA; pode detectar jogos/cargas IA e sugerir mudança de perfil. Perfis: Gaming, AI Compute, Desktop, Rendering. Protótipo Gaming: CPU baixa latência, GPU prioriza gráficos, scheduler Gaming se validado, descarregar modelos IA ociosos, armazenamento prioriza tarefas interativas, pausar indexação; maximizar estabilidade de FPS e reduzir frametime. Protótipo apenas conceitual, sem alterar desempenho real. Não criar scheduler do zero inicialmente; usar mecanismos existentes e medir resultados.
+### Ambiente e acesso
 
-### 13 — Stage 4, instalador e ISO
+- Checkout oficial: `/mnt/d/Code/Projetos/PrataOS` (`D:\Code\Projetos\PrataOS`); confirme com `git rev-parse --show-toplevel`.
+- Host Windows, WSL2 Ubuntu para desenvolvimento, VMware Workstation para Builder e Testing independentes. OpenCode/Windows-MCP são opcionais; não dependências do build.
+- Builder é ambiente oficial de build; Testing não gera releases. QA Live deve usar VM independente descartável; não reutilizar a Testing instalada como prova de boot Live. Verifique recursos do host antes de ligar VMs simultaneamente.
 
-Instalador inicialmente Bash, com validação rigorosa; GUI integrada ao KDE opcional posteriormente, tecnologia a definir. Artefatos e conteúdo conforme seção 4.
-
-Fluxo obrigatório, em ordem:
-
-1. Boot pelo pendrive (UEFI + Live).
-2. Detectar CPU, GPU, memória, NVMe e rede.
-3. Selecionar disco e modo (limpo, dual boot ou recuperação).
-4. Definir usuário, senha, hostname e criptografia.
-5. Mostrar partições afetadas e confirmar operações no disco.
-6. Extrair Stage 4.
-7. Configurar fstab, UUIDs, initramfs e serviços da máquina.
-8. Instalar systemd-boot e entradas de recuperação.
-9. Verificar integridade, permissões e arquivos essenciais.
-10. Reiniciar e realizar primeiro login no Plasma.
-
-Segurança obrigatória: validar identidade/capacidade do disco, partições existentes, presença do Windows, mostrar operações destrutivas, confirmar explicitamente antes de qualquer formatação, verificar integridade do Stage 4 e registrar logs. Não incluir senhas, identificadores (inclusive `machine-id`, conforme systemd) ou chaves SSH privadas da Builder.
-
-Edições (tamanhos iniciais estimados, dependentes de pacotes/compressão):
-
-- **Performance Core (4–8 GB):** base, Plasma, drivers, ferramentas essenciais, kernel.
-- **Performance Full (10–25 GB):** Core + jogos, IA, renderização, desenvolvimento; principal imagem de migração, instalação básica offline. Logins, jogos, modelos e componentes com restrições de distribuição podem exigir internet posteriormente.
-- **Performance Recovery (1–2 GB):** kernel abrangente e ferramentas de recuperação.
-
-Usar mídia que suporte arquivos >4 GB, evitando o limite do FAT32 para a ISO completa.
-
-### 14 — Quality Assurance (antes de substituir Windows)
-
-Buscar falhas antes da migração. Matriz indica capacidade de validação, não testes já realizados:
-
-| Ambiente | Validação | Testes |
+| Recurso | Builder | Testing |
 |---|---|---|
-| Builder VM | Completa | Compilação do sistema/kernel, resolução de dependências, geração Stage 4/ISO |
-| Testing VM | Completa | Boot ISO UEFI, instalação em disco vazio/offline, boot Gentoo, atualizações Portage, snapshots Btrfs, recuperação do boot |
-| Testing VM | Parcial | Inicialização Plasma, atalhos e funcionalidades |
-| WSL2/VM | Completa | Testes unitários Rust |
-| WSL2 | Parcial | CUDA na RTX 5060 Ti |
-| Hardware físico | Pendente | NVIDIA nativo, FPS jogos, latência kernel, Resizable BAR, monitor 144 Hz/VRR, temperaturas/boost |
+| IP conhecido (DHCP) | `192.168.190.129` | `192.168.190.130` |
+| SSH nativo WSL2 | Validado em 06/12 | Validado em 05/12 |
+| Usuário / chave | `root` / `~/.ssh/prata-builder` | `prataqa` / `~/.ssh/prata-testing` |
+| Kernel verificado | `6.18.65-gentoo-dist-bin` | `6.18.65-gentoo-prata-k1` |
+| VMware Tools | Não verificado | 13.0.10 instalado |
 
-Limitação: VM convencional no Windows não valida plenamente NVIDIA nativo; Microsoft não oferece suporte oficial a passthrough DDA/GPU-P convencional em Windows cliente/hardware desktop alvo. Não depender de passthrough experimental da única RTX. CUDA computacional em WSL2 não substitui testes físicos de driver NVIDIA, Wayland, Vulkan e desempenho de jogos. Validação de drivers nativos, ajuste final do kernel, compatibilidade real de jogos e otimização efetiva de CPU/GPU dependem do Gentoo físico.
+Os IPs podem mudar. Verifique identidade do host e hostname antes de operar; não desative `StrictHostKeyChecking` ou aceite troca de host key automaticamente. As chaves ficam fora do repositório. Preserve a chave autorizada anterior da Builder; não altere autenticação, senhas ou configuração SSH sem necessidade e autorização.
 
-### 15 — Bare Metal e migração
+Comandos de verificação de conectividade (executar apenas no escopo autorizado):
 
-Não apagar Windows imediatamente. Sequência: (1) backup externo de arquivos/chaves; (2) gerar/verificar ISO; (3) criar pendrive bootável; (4) boot físico pelo pendrive; (5) verificar CPU/GPU/rede/SSD/periféricos; (6) validar boot/NVIDIA em Live apropriada; (7) instalar primeiro em partição separada ou SSD secundário; (8) testar Gentoo físico; (9) comparar desempenho com Windows; (10) migrar arquivos/apps; (11) remover Windows somente após aprovação.
+```bash
+# Builder — conexão root, requer autorização de uso.
+ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 \
+    -i ~/.ssh/prata-builder root@192.168.190.129 'whoami; hostname; uname -r'
 
-Se houver BitLocker/criptografia de dispositivo, salvar chave de recuperação e verificar estado antes de modificar partições/UEFI. Verificar Secure Boot: assinatura própria de kernels/módulos NVIDIA ou desativação temporária para testes mediante decisão explícita.
-
-## 7. Releases
-
-| Versão | Nome | Escopo |
-|---|---|---|
-| v0.1 | Foundation | Base, Portage, Zen 3, ambiente de compilação |
-| v0.2 | Kernel | Kernels virtual, físico e recuperação |
-| v0.3 | Desktop | Plasma, Wayland, áudio, rede, apps essenciais |
-| v0.4 | Gaming | Steam, Proton, Vulkan, ferramentas de desempenho |
-| v0.5 | Compute | CUDA, PyTorch, llama.cpp, renderização |
-| v0.6 | Installer | Stage 4, instalador automatizado, primeira ISO |
-| v0.7 | Native Experience | Recursos macOS e apps próprias |
-| v0.8 | Performance Engine | Perfis dinâmicos e integração Plasma |
-| v0.9 | Release Candidate | Instalação, recuperação, validação virtual |
-| v1.0 | Production | Instalação física, benchmarks, aprovação do hardware real |
-
-Não exigir todas as apps próprias para a primeira versão utilizável; experiência macOS pode evoluir após migração.
-
-## 8. Metodologia de desempenho
-
-Comparar A: Windows atual (original); B: Gentoo padrão (sem otimizações agressivas); C: Gentoo Zen 3 (compilação/kernel personalizados); D: Gentoo Experimental (PGO/LTO/sched_ext/ajustes). CachyOS como referência externa opcional para evitar otimizações não competitivas.
-
-Gentoo Performance Index (calculadora ponderada para futuros benchmarks): referência = 100; exemplo inicial Gentoo = 100,00, diferença 0,00% (valores ilustrativos, não medições; permitir redefinir valores).
-
-| Métrica | Unidade/indicador | Peso inicial proposto |
-|---|---|---:|
-| Jogos | FPS médio e estabilidade de frametime | 30% |
-| IA local | tokens/s | 25% |
-| Responsividade/navegação | pontuação | 15% |
-| Renderização de vídeo | segundos | 10% |
-| Computação geral | pontuação | 10% |
-| Estabilidade | pontuação | 5% |
-| Armazenamento | MB/s | 5% |
-
-Estabilidade mínima obrigatória independentemente do índice. Avaliar cada otimização isoladamente; descartar scheduler, flag ou ajuste de kernel que piore resultados. Não presumir ganhos por adoção em outra distribuição de desempenho.
-
-Esforço estimado por área (distribuição, não duração): ambiente/base 10%; kernel/otimizações 15%; Plasma/gráficos 15%; gaming/IA/multimídia 15%; apps Rust 20%; instalador/ISO 10%; testes/validação física 15%.
-
-## 9. Aprovação v1.0 (estado inicial: 0/20)
-
-Sistema concluído somente após cumprir os 20 requisitos:
-
-- Construção: [ ] compilado para Zen 3; [ ] binpkgs próprios; [ ] configurações versionadas; [ ] pipeline automatizado.
-- Instalação: [ ] ISO UEFI; [ ] instalação básica offline; [ ] instalador validado em disco virtual vazio; [ ] kernel alternativo e recuperação.
-- Desktop: [ ] Plasma funcional; [ ] Wayland/NVIDIA funcionais; [ ] áudio/periféricos funcionais; [ ] monitor 144 Hz.
-- Desempenho: [ ] Steam/Proton funcionais; [ ] CUDA nativo funcional; [ ] renderização acelerada; [ ] benchmarks comparativos registrados.
-- Confiabilidade: [ ] atualizações testadas; [ ] snapshots/recuperação testados; [ ] segurança preservada; [ ] estabilidade comprovada no hardware físico.
-
-## 10. Referências técnicas
-
-Priorizar documentação oficial e repositórios dos projetos:
-
-- [Gentoo Handbook AMD64](https://wiki.gentoo.org/wiki/Handbook:AMD64), [Portage Binary Package Guide](https://wiki.gentoo.org/wiki/Binary_package_guide), [Catalyst](https://github.com/gentoo/catalyst).
-- [KDE Plasma](https://kde.org/plasma-desktop/), [Plasma no Gentoo](https://packages.gentoo.org/packages/kde-plasma/plasma-meta).
-- [Linux Kernel](https://docs.kernel.org/), [sched_ext](https://docs.kernel.org/scheduler/sched-ext.html), [GCC](https://gcc.gnu.org/).
-- [NVIDIA CUDA](https://docs.nvidia.com/cuda/), [CUDA WSL Guide](https://docs.nvidia.com/cuda/wsl-user-guide/).
-- [Valve Proton](https://github.com/ValveSoftware/Proton), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Btrfs](https://btrfs.readthedocs.io/).
-- Outras fontes citadas: Gentoo wiki (stages, Catalyst e binpkgs; espelho `emirror.d0a.io`), `austriancoder.pages.freedesktop.org` (gráficos virtuais VMware/Mesa), Freedesktop (machine-id), Microsoft Learn (limitações DDA/GPU-P); referência CUDA on WSL 13.5.
-
-## 11. Primeira etapa prática
-
-Preparar Windows e inventariar hardware sem alterações destrutivas. Executar no PowerShell como administrador:
-
-```powershell
-# Windows
-Get-ComputerInfo | Select-Object WindowsProductName, WindowsVersion, OsBuildNumber, OsArchitecture
-# BIOS
-Get-CimInstance Win32_BIOS | Select-Object Manufacturer, SMBIOSBIOSVersion, ReleaseDate
-# Placa-mãe
-Get-CimInstance Win32_BaseBoard | Select-Object Manufacturer, Product, Version
-# RAM
-Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer, PartNumber, Capacity, Speed, ConfiguredClockSpeed, DeviceLocator
-# Armazenamento
-Get-PhysicalDisk | Select-Object FriendlyName, MediaType, BusType, Size, HealthStatus
-Get-Volume | Select-Object DriveLetter, FileSystem, Size, SizeRemaining
-# GPU/driver
-nvidia-smi
-# Virtualização
-Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors, VirtualizationFirmwareEnabled, SecondLevelAddressTranslationExtensions
-# WSL
-wsl --status
-wsl --list --verbose
+# Testing — usuário sem root irrestrito.
+ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 \
+    -i ~/.ssh/prata-testing prataqa@192.168.190.130 'whoami; hostname; uname -r'
 ```
 
-São comandos diagnósticos; ausência de WSL ou `nvidia-smi` não impede preparação posterior. Últimos dados essenciais para definir o laboratório: versão Windows, espaço livre SSD, BIOS e suporte à virtualização.
+SCP validado na Testing; transferência por SSH/tar validada na Builder durante 02.4-I. Utilize SSH/SCP nativos com a chave e host corretos; confira hashes após copiar artefatos. Não redescubra canais funcionais, procure senhas ou repita autenticações falhas sem hipótese nova. Na Builder, usar diretório isolado por tarefa; preservar releases originais. A recuperação de acesso root por `systemd.debug_shell=1` foi temporária; não a reative para automação. O acesso por chave foi verificado após a reinicialização normal.
+
+### Privilégios administrativos na Testing
+
+`prataqa` (UID 1001) possui sudo instalado, com autenticação do operador e apenas estes comandos administrativos documentados:
+
+```bash
+sudo -n /usr/bin/journalctl --no-pager -u polkit.service
+sudo -n /usr/bin/systemctl --no-pager status polkit.service
+```
+
+O cache de autenticação pode não ser compartilhado entre sessões SSH. Se necessário, solicitar ao operador `sudo -v` no contexto apropriado; não repetir `sudo -n` após falha de autenticação. Foram verificadas a leitura do journal após autenticação e a recusa de `sudo -n /usr/bin/id`. Não habilite SSH root na Testing, não altere sudoers, não obtenha shell root nem use outros comandos privilegiados sem autorização específica. Para permissões adicionais, informar comando exato, finalidade e justificativa; não alterá-las autonomamente.
+
+### VMware Tools e interação gráfica
+
+Testing: `app-emulation/open-vm-tools` 13.0.10, USE `-X -resolutionkms -multimon`; `vmtoolsd.service` e `vgauthd.service` ativos e habilitados, verificados em 05/12. Não reinstalar nem mudar flags para solucionar problemas não demonstrados. Não presumir Tools disponíveis no Live QA ou Builder.
+
+Windows-MCP está configurado globalmente e foi validado com OpenCode. QA05 comprovou SCP, foco da janela VMware via barra de tarefas, enumeração de janelas/elementos, mouse/cliques, abertura/fechamento do menu View e entrega estrutural de Escape/Tab. O suporte multimodal consumiu captura da janela VMware, mas a área do console estava preta; não houve confirmação visual do guest nem do recebimento das teclas nele. Não declarar automação gráfica do guest homologada com base nisso. Detalhes históricos em `docs/fase-13-qa-vmware-setup.md` e no ROADMAP.
+
+Ordem de preferência: Bash local → SSH no guest autorizado → SCP para arquivos → `vmrun` autorizado para gerenciar VMs → Windows-MCP para interação visual → operador quando necessário. Não presumir Windows-MCP disponível para todos os agentes. Capture screenshots apenas após mudanças relevantes; reutilize a última captura válida. Se App switch falhar, use a barra de tarefas, já validada. Não repita Snapshot sem nova hipótese nem dispute mouse/teclado com o operador. Se não houver confirmação visual do guest, solicite intervenção quando necessária; não avance às cegas.
+
+### QA do Installer e isolamento
+
+- A confiança QA de 02.4 é distinta da confiança oficial de 02.3. Material assinado QA corresponde à Core original de 04/12, não à nova Core ou à Full. Nunca usar a chave QA para desbloquear 02.3 ou promover produção; verificar assinatura, fingerprint e referência contra fonte confiável. Não gerar chave/assinatura para contornar aprovação do responsável pela release.
+- 02.4-J deve verificar o Live real: UEFI/K0, sessão local ativa Plasma/Wayland, SDDM, agente KDE Polkit, barramento de sistema e Engine, payload e mídia protegida. Verificar o usuário `plasmaqa` não administrativo e credencial temporária definida apenas pelo operador no ambiente descartável; não embutir senhas nem habilitar acesso remoto privilegiado por conveniência.
+- 02.4-K/L/M: aprovação, recusa e cancelamento reais pelo operador no diálogo, com novos planos, identidade do destino revalidada e evidências independentes dos contadores de escrita antes/depois em dispositivo descartável. Não automatizar aprovação Polkit, simular a decisão humana, confundir cancelamento por matar o Engine com cancelamento do operador ou executar `--execute-plan-v1` nesses ensaios. Qualquer escrita inesperada ou identidade ambígua interrompe o teste.
+- A instalação real só pode ocorrer nos checkpoints apropriados, com autorização expressa e VMDK vazio dedicado. Preservar isolamento, rede desligada nos testes offline e proteção da mídia de instalação. Não usar discos físicos, compartilhamentos que exponham dados do host, credenciais reais ou dispositivos não autorizados em QA. Não incorporar contas, credenciais, console privilegiado ou ferramentas exclusivas de QA às ISOs de produção.
+
+## 8. Resposta final e handoff
+
+Em português, de forma objetiva: **Status**, **Alterações**, **Testes** (comandos, resultados, ambiente e testes não executados), **Evidências** (caminhos, hashes ou logs), **Chamadas** (quando aplicável), **Pendências** e **Próximo checkpoint**. Para tarefas pequenas, use resposta proporcional ao escopo. Diferencie evidência observada de hipótese; nunca declare aprovação sem cumprir o aceite. Se houver bloqueio, preserve evidências e informe a menor intervenção necessária. Não inicie o próximo checkpoint ao terminar o atual.
+
+### Registro de continuidade — 02.4-N.6
+
+02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites. Não repetir automaticamente a regressão já demonstrada. Não tratar material QA como oficial, não remover os patches de cancelamento e não executar gravação real na 02.5 sem os gates normativos. Antes de fechar N.7, conferir os artefatos locais e registrar o journal final ausente.

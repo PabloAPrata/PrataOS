@@ -28,9 +28,21 @@ def expect_error(client, plan_id, confirmation, name, message):
 def require_active_wayland_session(bus):
     logind = "org.freedesktop.login1"
     manager = dbus.Interface(bus.get_object(logind, "/org/freedesktop/login1"), f"{logind}.Manager")
-    path = manager.GetSessionByPID(dbus.UInt32(os.getpid()))
+    pid = dbus.UInt32(os.getpid())
+    try:
+        path = manager.GetSessionByPID(pid)
+    except dbus.DBusException as error:
+        if error.get_dbus_name() != f"{logind}.NoSessionForPID":
+            raise
+        user_path = manager.GetUserByPID(pid)
+        user = dbus.Interface(bus.get_object(logind, user_path), "org.freedesktop.DBus.Properties")
+        assert user.Get(f"{logind}.User", "UID") == os.getuid()
+        _, path = user.Get(f"{logind}.User", "Display")
+        assert path != "/", "No graphical display session"
     session = dbus.Interface(bus.get_object(logind, path), "org.freedesktop.DBus.Properties")
     properties = session.GetAll(f"{logind}.Session")
+    assert os.getuid() != 0 and properties["User"][0] == os.getuid(), "Session UID mismatch"
+    assert properties["Class"] == "user", properties["Class"]
     assert properties["Active"] and not properties["Remote"], properties["Id"]
     assert properties["Type"] == "wayland" and properties["Seat"][0] == "seat0", properties["Id"]
     print(f"Active local Wayland caller in session {properties['Id']}", flush=True)
@@ -43,10 +55,10 @@ def main():
     parser.add_argument("outcome", choices=("simulated", "cancelled", "denied", "challenge", "preflight-failed"))
     parser.add_argument("--interactive", action="store_true", help="request the real Polkit dialog")
     args = parser.parse_args()
-    if (args.interactive and args.outcome not in ("simulated", "cancelled")) or (
-        args.outcome == "cancelled" and not args.interactive
+    if (args.interactive and args.outcome not in ("simulated", "cancelled", "denied")) or (
+        args.outcome in ("cancelled", "denied") and not args.interactive
     ):
-        parser.error("interactive authorization requires a simulated or cancelled result")
+        parser.error("interactive authorization requires a simulated, cancelled or denied result")
 
     bus = dbus.SystemBus(private=True)
     if args.interactive or args.outcome == "challenge":
@@ -76,7 +88,14 @@ def main():
     elif args.outcome == "challenge":
         expect_error(client, plan_id, confirmation, "AccessDenied", "Polkit authentication required")
     else:
-        expect_error(client, plan_id, confirmation, "AccessDenied", "Polkit denied the simulation")
+        print("Requesting interactive StartTest with a fresh plan", flush=True)
+        try:
+            client.StartTest(plan_id, confirmation, True, timeout=150)
+        except dbus.DBusException as error:
+            assert error.get_dbus_name() == "org.freedesktop.DBus.Error.AccessDenied", error
+            assert "Polkit denied the simulation" in error.get_dbus_message(), error
+        else:
+            raise AssertionError("Expected access denial containing 'Polkit denied the simulation'")
     expect_error(client, plan_id, confirmation, "InvalidArgs", "Plan unavailable")
     bus.close()
     print(f"D-Bus outcome={args.outcome}; media excluded, caller isolated, plan consumed")

@@ -1,5 +1,5 @@
 profile=core
-project=3c206283852facbd344a5c4439c873313051ec3a
+project=30ee47858ed7b93f613b166564bf3cb033494a8a
 gentoo=c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c
 compiler=16.2.1
 

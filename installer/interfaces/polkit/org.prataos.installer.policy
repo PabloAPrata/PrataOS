@@ -13,4 +13,15 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
   </action>
+  <action id="org.prataos.installer.write">
+    <description>Authorize writing PrataOS to the selected disk</description>
+    <description xml:lang="pt_BR">Autorizar a gravação do PrataOS no disco selecionado</description>
+    <message>Authenticate as an administrator to partition the selected disk and install PrataOS.</message>
+    <message xml:lang="pt_BR">Autentique-se como administrador para particionar o disco selecionado e instalar o PrataOS.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
 </policyconfig>

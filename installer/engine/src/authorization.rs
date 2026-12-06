@@ -3,7 +3,31 @@ use zbus::message::Header;
 use zbus::zvariant::Value;
 use zbus::{Connection, Proxy, fdo};
 
-const ACTION: &str = "org.prataos.installer.simulate";
+#[derive(Clone, Copy)]
+pub enum Action {
+    Simulate,
+    // Only the isolated test requests this action until the write route is wired.
+    #[cfg(test)]
+    Write,
+}
+
+impl Action {
+    fn id(self) -> &'static str {
+        match self {
+            Self::Simulate => "org.prataos.installer.simulate",
+            #[cfg(test)]
+            Self::Write => "org.prataos.installer.write",
+        }
+    }
+
+    fn denial_message(self) -> &'static str {
+        match self {
+            Self::Simulate => "Polkit denied the simulation",
+            #[cfg(test)]
+            Self::Write => "Polkit denied writing to the destination disk",
+        }
+    }
+}
 
 pub enum Authorization {
     Approved,
@@ -20,6 +44,7 @@ pub fn caller(header: &Header<'_>) -> fdo::Result<String> {
 pub async fn authorize(
     connection: &Connection,
     caller: &str,
+    action: Action,
     allow_interaction: bool,
 ) -> fdo::Result<Authorization> {
     let authority = Proxy::new(
@@ -37,7 +62,10 @@ pub async fn authorize(
     let details = HashMap::<&str, &str>::new();
     let flags = u32::from(allow_interaction);
     let ((authorized, challenge, result),): ((bool, bool, HashMap<String, String>),) = authority
-        .call("CheckAuthorization", &(subject, ACTION, details, flags, ""))
+        .call(
+            "CheckAuthorization",
+            &(subject, action.id(), details, flags, ""),
+        )
         .await
         .map_err(|_| authorization_unavailable())?;
     if result
@@ -51,7 +79,7 @@ pub async fn authorize(
         let message = if challenge {
             "Polkit authentication required"
         } else {
-            "Polkit denied the simulation"
+            action.denial_message()
         };
         Err(fdo::Error::AccessDenied(message.into()))
     }

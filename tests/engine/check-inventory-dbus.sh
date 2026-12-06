@@ -4,8 +4,9 @@ set -euo pipefail
 engine=$(realpath -- "${1:?Informe o executável prata-engine}")
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 xml=$root/installer/interfaces/dbus/org.prataos.Installer1.xml
+policy=$root/installer/interfaces/polkit/org.prataos.installer.policy
 
-dbus-run-session -- bash -s -- "$engine" "$xml" <<'SESSION'
+dbus-run-session -- bash -s -- "$engine" "$xml" "$policy" <<'SESSION'
 set -euo pipefail
 "$1" --session &
 pid=$!
@@ -36,7 +37,7 @@ if [[ $rejected != *"Simulation authorization requires the system bus"* && $reje
     printf '%s\n' "$rejected" >&2
     exit 1
 fi
-python3 - "$2" "$actual" "$result" <<'PY'
+python3 - "$2" "$actual" "$result" "$3" <<'PY'
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -61,7 +62,22 @@ assert wire["type"] == expected.find("./method/arg").attrib["type"], wire["type"
 assert architecture and memory > 0
 assert all((not eligible and reasons) if not (uefi and live) else eligible == (not reasons)
            for _, _, _, _, _, eligible, reasons in disks)
+
+policy = ET.parse(sys.argv[4]).getroot()
+actions = policy.findall("./action")
+assert sorted(action.attrib["id"] for action in actions) == [
+    "org.prataos.installer.simulate",
+    "org.prataos.installer.write",
+]
+for action in actions:
+    assert {setting.tag: setting.text for setting in action.findall("./defaults/*")} == {
+        "allow_any": "no",
+        "allow_inactive": "no",
+        "allow_active": "auth_admin",
+    }
+    assert not action.findall("./annotate[@key='org.freedesktop.policykit.imply']")
 print(f"GetInventory respondeu no barramento privado; {len(disks)} dispositivos; live verificado: {live}")
 print("Prepare rejeitou um caminho arbitrário e StartTest rejeitou o barramento de sessão.")
+print("A política separa simulação e gravação, sem autorização implícita ou persistente.")
 PY
 SESSION

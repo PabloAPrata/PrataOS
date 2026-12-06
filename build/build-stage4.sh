@@ -3,6 +3,7 @@ set -euo pipefail
 umask 022
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$project/build/polkit-fix.sh"
 base=/var/lib/gentoo-performance
 source_root=${PRATA_SOURCE_ROOT:-$base/rootfs/zen3}
 work=${PRATA_MEDIA_WORK:-$base/media}
@@ -22,6 +23,13 @@ fi
 mkdir -p "$work/releases"
 exec 9>"$work/stage4.lock"
 flock -n 9
+# Published releases are immutable; build a new revision in a fresh work directory.
+for name in "gentoo-prata-${profile}-stage4.tar.zst" stage4.manifest installed-packages.txt stage4.sha256; do
+    [[ ! -e $work/releases/$name && ! -L $work/releases/$name ]] || {
+        echo "Release existente: $work/releases/$name; use PRATA_MEDIA_WORK novo." >&2
+        exit 1
+    }
+done
 stage=$(mktemp -d "$work/stage4.XXXXXX")
 root=$stage/root
 mkdir "$root"
@@ -76,6 +84,7 @@ rm -f -- "$root/etc/resolv.conf"
 printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$root/etc/resolv.conf"
 chroot "$root" env MAKEOPTS=-j8 emerge --getbinpkg=n --quiet-build=y --newuse \
     =sys-apps/flatpak-1.18.4 =games-util/game-device-udev-rules-20260625 media-libs/libcanberra
+prata_polkit_build "$project" "$root"
 chroot "$root" usermod -p '!' root
 
 for path in var/cache/distfiles dev sys proc; do umount -R "$root/$path"; done
@@ -112,6 +121,10 @@ if [[ $profile == full ]]; then
     printf '\n[package.use/full-complete]\n' >> "$manifest_dir/stage4.manifest"
     cat "$root/etc/portage/package.use/full-complete" >> "$manifest_dir/stage4.manifest"
 fi
+
+printf '\n[polkit-fix.sha256]\n' >> "$manifest_dir/stage4.manifest"
+cat "$manifest_dir/polkit-fix.sha256" >> "$manifest_dir/stage4.manifest"
+(cd "$root" && sha256sum --strict -c usr/share/prata/polkit-fix.sha256)
 
 archive=gentoo-prata-${profile}-stage4.tar.zst
 tar --numeric-owner --acls --xattrs --xattrs-include='*' -C "$root" -cf - . |

@@ -1,6 +1,8 @@
 # Manifesto de edições Core/Full — C01 (2026-12-05)
 
-**Status: C02 executado (2026-12-05) — Stage 4 Full e mídia Live Full gerados e validados na Builder.** Core preservada como base; alterações definitivas registradas abaixo. Artefatos em `artifacts/iso/new.20261205-full/`.
+**Última atualização: 06/12/2026.** C01 e C02 operacionais: composição aprovada e candidata de engenharia Full construída e verificada estaticamente em 05/12/2026. C02.1 parcial (configurações preparadas, sem resolução final de dependências ou novo build). A Full definitiva com Installer v0.3 ainda não foi construída nem homologada. Artefatos C02 em `artifacts/iso/new.20261205-full/`.
+
+Fonte de prioridades e estados: `ROADMAP.md`; contratos e critérios normativos do Installer: `docs/prata-installer-v0.2.md`. As evidências de 05/12 abaixo descrevem a revisão efetivamente construída, não a composição final futura. Esta atualização é documental: não houve nova inspeção do checkout, compilação ou homologação da Full.
 
 ## Prioridades (ordem de decisão do operador)
 
@@ -9,9 +11,25 @@
 3. Navegação
 4. Produção multimídia
 
-## Core (base — validada, não alterada)
+## Core (base da Full — distinguir revisões)
 
-A Core é o artefato publicado e validado (A04/A05): Stage 4 3,16 GB compactado / **10,95 GB descompactado**, 487 476 arquivos, **828 registros de Portage**, ISO Core **4,83 GB** (medido). 9 apps Core (konsole, dolphin, ark, spectacle, gwenview, plasma-nm, plasma-pa, kscreen, kinfocenter), sem Kate.
+| Revisão / artefato | Registros de Portage | Local / estado |
+|---|---:|---|
+| Core publicada original (04/12) | 833 | `artifacts/iso/` — imutável, com Kate; evidências históricas de instalação e boot K1, regressão 03.5 pendente |
+| Nova Core A04/A05 (05/12) | 828 | `artifacts/iso/new.20261205/` — candidata sem Kate; integridade e auditoria estática verificadas; homologação em VM pendente (C03) |
+| Full C02 (05/12) | 853 | `artifacts/iso/new.20261205-full/` — candidata de engenharia, derivada da base de 828 registros; não homologada |
+
+A nova Core tem Stage 4 3,16 GB compactado / **10,95 GB de fluxo tar descompactado**, 487 476 arquivos (entradas no tar), ISO Core **4,83 GB** (medido). Lista canônica: 9 apps Core (konsole, dolphin, ark, spectacle, gwenview, plasma-nm, plasma-pa, kscreen, kinfocenter), sem Kate. Os requisitos abaixo referem-se a essa composição, não à revisão original.
+
+| Artefato | SHA-256 documentado |
+|---|---|
+| Stage 4 Core original | `cb9f92b57ac195bd577540fda28be65bda9008ae3fe9bfb105161ad166054790` |
+| ISO Core original | `c1c970a0f30e6a1341e9a067607795b07255cbfb71b9122b81f48ef95741781c` |
+| Stage 4 Core A04 | `cf14133ffc3ae72c1ea14596c65fedf84b485ed023ece2131b36026da0f9e742` |
+| ISO Core A04 | `1c3aadb403e352a7db08887b803bf5c03c5622b388ef189f94e8c69b367346af` |
+| ISO Recovery A04 | `5cf0e95e49b56a156d5d61699507351e30f7508476189296ef222cad7e311aa2` |
+
+Hashes da Full C02 e da Recovery publicada original: consultar os respectivos `SHA256SUMS` preservados e conferir contra os artefatos. Não substituir manifestos nem promover candidatas para resolver divergências de procedência.
 
 ### Componentes Core (obrigatórios, já presentes)
 
@@ -43,7 +61,7 @@ A Core é o artefato publicado e validado (A04/A05): Stage 4 3,16 GB compactado 
 - Steam Flatpak system-wide (i386 compat), firefox-bin Wayland, craftlauncher, steam-input.conf
 - Manifesto: profile=core, project=35ba4d0, gentoo=c85da85a…, compiler=16.2.1
 
-## Full (aprovada — C02)
+## Full (composição aprovada — candidata C02)
 
 **Full = Core + jogos + reprodução multimídia.** IA local NÃO incluída por padrão (instalável posteriormente). Navegação herdada da Core (firefox-bin).
 
@@ -82,17 +100,20 @@ A Core é o artefato publicado e validado (A04/A05): Stage 4 3,16 GB compactado 
 
 ### Requisitos do live (Full)
 
-- Igual ao Core (K0, SquashFS, initramfs, ferramentas live, instalador) — sem novos pacotes no live; o payload instalado é o que muda
-- Tamanho do live: inalterado (~1,2 GB squashfs + initramfs)
+**Candidata de engenharia C02 (histórico):** live textual equivalente ao Core (K0, SquashFS, initramfs, ferramentas live e instalador CLI), sem novos pacotes gráficos no live; mudou o payload instalado. Estimativa histórica do live: ~1,2 GB de SquashFS + initramfs.
+
+**Full definitiva v0.3 (pendente, 03.2/03.3):** live K0 com KDE Plasma/KWin/Wayland e Installer gráfico, Engine privilegiado, serviço/política D-Bus, ações Polkit separadas e referência oficial assinada da Full. Preservar ferramentas de armazenamento, recuperação e proteção da mídia de instalação. O live e o payload são componentes independentes: não copiar indiscriminadamente os pacotes do payload para o live. Medir novamente o tamanho da ISO após a integração. O requisito histórico de live inalterado não se aplica a esta etapa.
+
+A ISO gráfica de QA da tarefa 02.4 é independente: usa a Core original e confiança exclusiva de QA; não é a Full v0.3 nem deve fornecer credenciais, chaves ou configurações de QA à release.
 
 ### Requisitos do payload instalado (Full)
 
 - Mesmo Stage 4 Core + pacotes adicionais (jogos + reprodução multimídia)
-- O instalador verifica o manifesto SHA-256 e o Stage 4 antes do plano; o payload Full deve ser recusado se a edição não for Full
+- Requisito normativo 03.1 (pendente): Engine e executor verificam a referência oficial assinada, edição, manifesto e integridade do payload, além da capacidade do destino, antes de qualquer gravação. Rejeitar referência de outra edição, payload adulterado e destino insuficiente; preservar todas as revalidações de identidade e autorização da v0.2.
 - Não reciclar identidade da Builder (machine-id, UUIDs, credenciais)
 - Steam Flatpak, firefox-bin, ArtCraft preservados como na Core
 - FFmpeg, PipeWire e aceleração de vídeo por hardware preservados
-- Integração de Gamescope, MangoHud e GameMode com Steam Flatpak garantida
+- Integração funcional de Gamescope, MangoHud e GameMode com Steam Flatpak é requisito a demonstrar; a auditoria C02 comprovou presença de componentes, não sua execução dentro do sandbox.
 - Sem serviços permanentemente ativos sem necessidade
 
 ## Classificação resumida
@@ -112,14 +133,14 @@ A Core é o artefato publicado e validado (A04/A05): Stage 4 3,16 GB compactado 
 | PGO/LTO, sched_ext, zen3 | | | | ✓ |
 | Apps próprios em Rust | | | | ✓ |
 
-## Tamanhos estimados
+## Tamanhos medidos e estimativas (candidatas de 05/12)
 
-### Core (medido, não estimado)
+### Nova Core A04/A05 (medido, não estimado)
 
 | Métrica | Valor | Fonte |
 |---|---|---|
 | Stage 4 compactado | 3,16 GB | `artifacts/iso/new.20261205/gentoo-prata-core-stage4.tar.zst` |
-| Stage 4 descompactado (sistema instalado) | 10,95 GB | `zstd -t` (10 952 683 520 bytes) |
+| Stage 4 descompactado (fluxo tar; não equivale ao espaço efetivamente ocupado no Btrfs) | 10,95 GB | `zstd -t` (10 952 683 520 bytes) |
 | ISO Core | 4,83 GB | `artifacts/iso/new.20261205/gentoo-performance-core-amd64.iso` |
 | Arquivos no Stage 4 | 487 476 | `tar -tf` |
 | Registros de Portage | 828 | `installed-packages.txt` |
@@ -129,7 +150,7 @@ A Core é o artefato publicado e validado (A04/A05): Stage 4 3,16 GB compactado 
 | Métrica | Valor medido | Fonte |
 |---|---|---|
 | Stage 4 compactado | 3,18 GB (3 177 653 394 B) | `artifacts/iso/new.20261205-full/gentoo-prata-full-stage4.tar.zst` |
-| Stage 4 descompactado (sistema instalado) | 10,99 GB (10 999 470 080 B) | `zstd -t` |
+| Stage 4 descompactado (fluxo tar; não equivale ao espaço efetivamente ocupado no Btrfs) | 10,99 GB (10 999 470 080 B) | `zstd -t` |
 | ISO Full | 4,85 GB (4 846 696 448 B) | `artifacts/iso/new.20261205-full/gentoo-performance-full-amd64.iso` |
 | ISO Recovery | 0,62 GB (620 949 504 B) | `artifacts/iso/new.20261205-full/gentoo-performance-recovery-amd64.iso` |
 | Arquivos no Stage 4 | 489 675 | `tar -tf` |
@@ -155,13 +176,13 @@ A Core é o artefato publicado e validado (A04/A05): Stage 4 3,16 GB compactado 
 
 ## Notas e restrições
 
-- A Core é a base da Full: nenhum pacote Core é removido ou recompilado nesta etapa.
+- A nova Core de 828 registros é a base da Full C02: nenhum pacote Core foi removido ou recompilado nessa etapa histórica. C02.1 pode exigir recompilação seletiva de dependências com USE diferentes, apenas no ambiente Full isolado.
 - IA local não é aprovada para instalação por padrão (decisão do operador em A03/C01); a Full default não a inclui.
 - Novos apps só com autorização do operador (C01).
 - Não reciclar identidade da Builder (machine-id, UUIDs, credenciais, chaves SSH).
-- O live não ganha novos pacotes na Full — apenas o payload instalado.
-- A Full não deve ser declarada homologada sem a Fase C (03.3/03.4/03.5).
-- O limite de 8 GiB da Core (prata-installer-v0.2.md) será verificado quando o plano puder referenciar um payload Full.
+- O live da candidata C02 não ganhou novos pacotes; a Full definitiva exige o live gráfico descrito acima.
+- A Full não deve ser declarada funcional sem o gate completo da Fase C (03.1–03.6), incluindo a Fase B e a decisão de escopo C02.1. C03 é a homologação independente da nova Core.
+- O limite de 8 GiB da Core não deve ser reutilizado automaticamente para a Full. O mínimo técnico da edição Full deve ser definido e validado em 03.1, considerando payload, ESP, kernels e overhead do armazenamento. Os ~25 GB mínimos e ~40 GB recomendados são estimativas, não limites comprovados pelo Engine.
 
 ## Aprovação necessária antes do C02
 
@@ -279,7 +300,7 @@ A Core é o artefato publicado e validado (A04/A05): Stage 4 3,16 GB compactado 
 - gamescope 3.17.0: gamescope, gamescopectl, gamescopereaper, gamescope-type, libVkLayer_FROG_gamescope_wsi_x86_64.so, scripts Steam Deck
 - gamemoded 1.8.2: gamemoded, gamemodelist, gamemoderun, systemd user service dbus-activated, polkit rules, limits.d
 - mangohud 0.8.4: mangohud (LD_PRELOAD wrapper), libMangoHud.so/opengl/shim
-- Integração: wrappers do Steam Flatpak (gamemoderun/mangohud/gamescope) — nível de usuário, não embutido no stage4
+- Integração proposta: wrappers de usuário (gamemoderun/mangohud/gamescope). A presença no host não demonstra visibilidade no sandbox Flatpak. Validar mecanismos compatíveis com runtime/extensões e arquiteturas efetivas do Steam, execução Proton, overlay, GameMode e Gamescope; não ampliar permissões indiscriminadamente. Testar funcionamento e fallback, com GPU física quando necessário.
 
 ### K2 e módulos NVIDIA no payload
 
@@ -302,17 +323,19 @@ Alterações CRLF→LF pré-existentes (docs/*, manifests/*, tests/*, installer/
 
 ### Pendências de homologação
 
-UEFI boot da Full, instalação offline, boot sem ISO, login, apps/BL-001, DHCP/DNS/HTTPS, áudio, jogos/FPS, CUDA — Fase C (03.3/03.4/03.5) e Fase D (física). Homologação completa e integração definitiva da ISO Full aguardam a conclusão do instalador próprio (Fase B).
+UEFI boot, instalação offline, boot sem ISO, login, apps/BL-001, DHCP/DNS/HTTPS e áudio: homologação em VM na Fase C, com regressões Core/Recovery separadas (03.5/03.6) e nova Core (C03). Jogos, FPS, aceleração real e CUDA/IA opcional: Fase D, com hardware físico e cargas autorizadas. CUDA Toolkit não é requisito da primeira Full. A integração definitiva aguarda a Fase B.
 
 ## Próximo passo
 
-Fase C: homologação da Full em Testing VM (03.3/03.4) e revalidação Core publicada imutável (03.5). Não declarar homologação física nem v1.0.
+**Frente prioritária em 06/12/2026: Installer v0.2 (Fase B).** 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.
+
+**Frente secundária:** C02.1 permanece parcial. A Builder está acessível por SSH via WSL2 (231 GiB livres e 21 GiB de RAM na verificação de 06/12); isso remove o impedimento histórico de acesso, mas não autoriza build concorrente nem comprova resolução de dependências. Seguir a prioridade do ROADMAP e usar diretório/perfil isolado. Não declarar homologação física nem v1.0.
 
 ---
 
 ## C02.1 — Complementação funcional da ISO Full (2026-12-05, correções finais)
 
-**Status: preparado para compilação — NÃO compilado, NÃO gerado Stage 4/ISO.** Nenhum pacote foi instalado ou recompilado; nenhuma ISO ou Stage 4 foi reconstruída. Os artefatos Core/Full/Recovery existentes permanecem intactos.
+**Status em 06/12/2026: parcial — preparado para validação Portage; NÃO compilado, NÃO gerado Stage 4/ISO C02.1.** Nenhum pacote foi instalado ou recompilado nesta complementação segundo as evidências disponíveis. A Full de 853 registros corresponde ao C02, não ao C02.1. Preservar os artefatos Core/Full/Recovery existentes. A presença das configurações foi documentada em 05/12; a versão atual do checkout ainda deve ser reconfirmada.
 
 ### Auditoria do manifesto existente (853 registros — Full C02)
 
@@ -362,7 +385,7 @@ Fase C: homologação da Full em Testing VM (03.3/03.4) e revalidação Core pub
 
 ### Configurações Portage preparadas (correções finais)
 
-- `config/portage/package.use/full-complete` — USE flags verificados contra os ebuilds do snapshot fixado. gpl restaurado (default-on no ebuild); x264/x265 habilitados (REQUIRED_USE exige gpl); fdk explicitamente desabilitado (all-rights-reserved + @nonfree + bindist com gpl). AAC nativo; NVENC/NVDEC via nvenc; builds redistribuíveis (GPL-2+, sem nonfree). Nenhum flag inexistente. Ver matriz de codecs abaixo.
+- `config/portage/package.use/full-complete` — USE flags verificados contra os ebuilds do snapshot fixado. gpl restaurado (default-on no ebuild); x264/x265 habilitados (REQUIRED_USE exige gpl); fdk explicitamente desabilitado (all-rights-reserved + @nonfree + bindist com gpl). AAC nativo; NVENC/NVDEC via nvenc; objetivo de build GPL-2+ sem nonfree; verificar licenças efetivas e condições de distribuição. Nenhum flag inexistente. Ver matriz de codecs abaixo.
 - `packages/full-complete.txt` — lista declarativa de pacotes novos (28 pacotes, Full). NÃO substituir `packages/base.txt` nem os artefatos existentes.
 - `packages/full-complete-k1.txt` — lista declarativa K1-only (open-vm-tools). NÃO instalar no K2 físico.
 - `build/build-packages.sh` — grupos `full` e `full-k1` leem as listas declarativas (`grep -vE '^\s*(#|$)'`). `full` = Full; `full-k1` = Full + K1-only.
@@ -372,11 +395,13 @@ Fase C: homologação da Full em Testing VM (03.3/03.4) e revalidação Core pub
 
 **FFmpeg (media-video/ffmpeg 8.1.3-r1)** — flags válidas do ebuild: `X alsa amf amr amrenc appkit bluray bs2b bzip2 cairo cdio chromaprint chromium codec2 cuda-clang dav1d doc drm dvd fdk flite fontconfig frei0r fribidi gcrypt gme gmp gnutls gpl gsm iec61883 ieee1394 jack jpeg2k jpegxl kvazaar ladspa lame lcms libaom libaribb24 libass libcaca libilbc liblc3 libplacebo librtmp libsoxr lv2 lzma modplug nvenc ocr openal opencl opencolorio opengl openh264 openmpt openssl opus pulseaudio qrcode qsv quirc rabbitmq rav1e rist rubberband samba sdl snappy sndio soc sofa speex srt ssh svg svt-av1 theora truetype twolame v4l vaapi vdpau verify-sig vidstab vmaf vorbis vpx vulkan webp x264 x265 xml xvid zeromq zimg zlib zvbi`.
 
-**Build GPL-2+ (redistribuível)**: `gpl x264 x265 dav1d libaom vpx webp opus vorbis lame nvenc -fdk`. gpl restaurado (default-on no ebuild); x264/x265 habilitados (REQUIRED_USE exige gpl — satisfeito); fdk explicitamente desabilitado (all-rights-reserved + @nonfree + bindist com gpl). Sem libmpeg2/heif/jpeg/png/aac/ac3/nvdec (flags inexistentes).
+**Build GPL-2+ (configuração pretendida, sujeita a validação de licenças)**: `gpl x264 x265 dav1d libaom vpx webp opus vorbis lame nvenc -fdk`. gpl restaurado (default-on no ebuild); x264/x265 habilitados (REQUIRED_USE exige gpl — satisfeito); fdk explicitamente desabilitado (all-rights-reserved + @nonfree + bindist com gpl). Sem libmpeg2/heif/jpeg/png/aac/ac3/nvdec (flags inexistentes).
 
 **NVDEC**: habilitado pelo flag `nvenc` — o ebuild mapeia `nvenc:cuvid,ffnvcodec,nvdec,nvenc` → configure `--enable-cuvid --enable-ffnvcodec --enable-nvdec --enable-nvenc`. Não existe flag `nvdec` separada.
 
-| Codec | Biblioteca | Modo | Status |
+A matriz abaixo descreve capacidades previstas e bibliotecas identificadas na auditoria histórica. Os símbolos ✓ não comprovam codecs habilitados no binário C02 nem funcionamento no futuro C02.1. Conferir `ffmpeg -buildconf`, `ffmpeg -encoders`, `ffmpeg -decoders`, `ffmpeg -formats`, `ffmpeg -hwaccels`, plugins GStreamer e amostras reais após o build.
+
+| Codec / formato | Biblioteca | Modo previsto | Estado documental |
 |---|---|---|---|
 | H.264/AVC | libx264 (encode); nativo (decode) | encode/decode ✓ | ✓ |
 | H.265/HEVC | libx265 (encode); nativo (decode) | encode/decode ✓ | ✓ |
@@ -393,20 +418,20 @@ Fase C: homologação da Full em Testing VM (03.3/03.4) e revalidação Core pub
 | PNG | nativo | ✓ | ✓ |
 | WebP | libwebp 1.6.0 ✓ | ✓ | ✓ |
 | AVIF | libavif 1.3.0 ✓ (kimageformats, não ffmpeg) | ✓ (via Qt/KDE) | ✓ |
-| HEIF | libheif (ausente) — não suportado pelo ffmpeg | ✗ | pendente |
+| HEIF | libheif (ausente); verificar suporte efetivo no FFmpeg e Qt/KDE da revisão | ✗ | pendente |
 | MP4/MKV/AVI/MOV | nativo | ✓ | ✓ |
-| WebM | libvpx (ausente) | ✗ | pendente |
-| NVENC/NVDEC | nvenc flag (headers nv-codec-headers) | ✓ (headers, sem binários proprietários) | ✓ |
+| WebM | contêiner; codecs dependem da combinação usada | verificar mux/demux e codecs | pendente |
+| NVENC/NVDEC | nvenc flag (headers nv-codec-headers) | compilação prevista; execução depende de driver/GPU | pendente de build e teste físico |
 
-**GStreamer (media-libs/gstreamer + media-plugins/gst-plugins-meta)** — flags válidas do ebuild do gst-plugins-meta: `a52 aac alsa cdda dts dv dvb dvd ffmpeg flac jack lame libass modplug mp3 mpeg ogg opus oss pulseaudio taglib theora v4l vaapi vcd vorbis vpx wavpack X x264`. Flags usados: `aac flac lame mpeg mp3 ogg opus vorbis vpx x264 vaapi`. x264 restaurado (H.264 encode nos plugins; GPL em plugins, redistribuível). jpeg/png/webp/avif/heif/x265 NÃO são flags do gst-plugins-meta — vêm de gst-plugins-good/bad (não listados aqui).
+**GStreamer (media-libs/gstreamer + media-plugins/gst-plugins-meta)** — flags válidas do ebuild do gst-plugins-meta: `a52 aac alsa cdda dts dv dvb dvd ffmpeg flac jack lame libass modplug mp3 mpeg ogg opus oss pulseaudio taglib theora v4l vaapi vcd vorbis vpx wavpack X x264`. Flags usados: `aac flac lame mpeg mp3 ogg opus vorbis vpx x264 vaapi`. x264 restaurado (H.264 encode nos plugins; conferir licenças e obrigações da combinação efetiva). jpeg/png/webp/avif/heif/x265 NÃO são flags do gst-plugins-meta — vêm de gst-plugins-good/bad (não listados aqui).
 
-**Distinção explícita**: codecs **nativos** (H.264/H.265/MPEG-2/AAC/FLAC/AC3/JPEG/PNG/MP4/MKV/AVI/MOV) não exigem flag nem biblioteca; codecs **externos** (AV1 via libaom/dav1d, VP8/VP9 via libvpx, WebP via libwebp, Opus, Vorbis, MP3 via lame, H.264 via x264, H.265 via x265, NVENC/NVDEC via nvenc) exigem flag + biblioteca; **encoding vs decoding**: H.264/H.265 decode nativo, encode via x264/x265 (gpl); AV1 encode via libaom, decode via dav1d; MP3 encode via lame, decode nativo; NVENC/NVDEC via nvenc (headers nv-codec-headers).
+**Distinção explícita** (capacidades previstas, não testes executados; MP4/MKV/AVI/MOV são contêineres): codecs **nativos** (H.264/H.265/MPEG-2/AAC/FLAC/AC3/JPEG/PNG/MP4/MKV/AVI/MOV) não exigem flag nem biblioteca; codecs **externos** (AV1 via libaom/dav1d, VP8/VP9 via libvpx, WebP via libwebp, Opus, Vorbis, MP3 via lame, H.264 via x264, H.265 via x265, NVENC/NVDEC via nvenc) exigem flag + biblioteca; **encoding vs decoding**: H.264/H.265 decode nativo, encode via x264/x265 (gpl); AV1 encode via libaom, decode via dav1d; MP3 encode via lame, decode nativo; NVENC/NVDEC via nvenc (headers nv-codec-headers).
 
 **Obrigações de redistribuição GPL** (build GPL-2+):
-- GPL-2+ é licença OSI-aprovada — redistribuível.
-- Obrigações: (a) manter os avisos de copyright e licença; (b) disponibilizar o código-fonte (Gentoo constrói a partir de distfiles — fonte disponível); (c) não impor restrições adicionais; (d) marcar arquivos modificados.
-- A build GPL-2+ NÃO é nonfree (sem fdk/@nonfree). O flag `gpl` habilita código GPL-2+ (redistribuível). O fdk (all-rights-reserved + @nonfree) é explicitamente desabilitado.
-- AVIF/HEIF não suportados pelo ffmpeg; tratados por libavif/libheif e kimageformats (kimageformats é GPL-2+, redistribuível).
+- GPL-2+ permite redistribuição sujeita ao cumprimento das condições aplicáveis.
+- Obrigações: (a) manter os avisos de copyright e licença; (b) cumprir as condições aplicáveis de disponibilização do código-fonte correspondente, incluindo patches e scripts necessários; a existência de distfiles upstream não comprova cumprimento; (c) não impor restrições adicionais; (d) marcar arquivos modificados.
+- A configuração pretende evitar nonfree (sem fdk/@nonfree); verificar as licenças do conjunto efetivamente resolvido. O flag `gpl` habilita código GPL-2+ (redistribuível). O fdk (all-rights-reserved + @nonfree) é explicitamente desabilitado.
+- AVIF/HEIF: verificar suporte efetivo no FFmpeg e na pilha Qt/KDE; libavif/libheif e kimageformats são caminhos considerados. Não presumir suporte nem ausência apenas pela lista de USE flags.
 
 ### Política declarativa de serviços (correções finais)
 
@@ -416,7 +441,7 @@ Fase C: homologação da Full em Testing VM (03.3/03.4) e revalidação Core pub
 | Serviço | Estado | Mecanismo |
 |---|---|---|
 | NetworkManager.service | enable | systemd (build-stage4.sh, todos os perfis) |
-| bluetooth.service | available | systemd (build-stage4.sh, APENAS Full — não Core/Recovery) |
+| bluetooth.service | available (estado pretendido; confirmar) | política Full, sem habilitação permanente presumida; resolver divergência com registro histórico de `enable` antes do build |
 | sshd.service | disable | systemd (build-stage4.sh, todos os perfis) |
 | udisks2.service | on-demand | dbus-activated (não em build-stage4.sh) |
 
@@ -449,7 +474,7 @@ Fase C: homologação da Full em Testing VM (03.3/03.4) e revalidação Core pub
 - `AutomountOnLogin=false` — não montar na inicialização (apenas quando conectado)
 - `AutomountUnknownDevices=true` — montar todos os dispositivos removíveis (não apenas os "remembered")
 
-Mecanismo nativo: kded (KDE daemon) + kded_device_automounter + udisks2 (on-demand, dbus-activated). Apenas mídia removível (USB, SD, etc.) é montada automaticamente — partições internas (/, /home, ESP) e mídia protegida (LUKS, BitLocker) NÃO são montadas automaticamente. Auto-exec de executáveis removíveis NÃO é permitido (KDE Plasma não executa binários removíveis automaticamente; sem autorun).
+Mecanismo nativo: kded (KDE daemon) + kded_device_automounter + udisks2 (on-demand, dbus-activated). Requisito de aceite: apenas mídia removível (USB, SD etc.) deve ser montada automaticamente; partições internas, ESP e mídia protegida (LUKS/BitLocker) não devem ser montadas ou desbloqueadas automaticamente. Sem auto-exec/autorun. As opções preparadas não comprovam sozinhas essa restrição; testar mídia conhecida/desconhecida e classificação de discos no sistema instalado, sem usar discos físicos de produção.
 
 ### Editor padrão de terminal (C02.1)
 
@@ -472,7 +497,7 @@ Mecanismo nativo: kded (KDE daemon) + kded_device_automounter + udisks2 (on-dema
 **Requisitos de driver/firmware/udev (auditoria estática)**:
 
 - xpad (Xbox): CONFIG_JOYSTICK_XPAD=m, CONFIG_JOYSTICK_XPAD_FF=y, CONFIG_JOYSTICK_XPAD_LEDS=y — K1/K2
-- hid-microsoft: CONFIG_HID_MICROSOFT (base Gentoo) — Xbox Wireless Adapter, Xbox One Elite
+- hid-microsoft: CONFIG_HID_MICROSOFT (base Gentoo) — suporte HID Microsoft a verificar por modelo; não constitui prova de suporte ao adaptador Xbox Wireless proprietário
 - hid-generic: CONFIG_HID_GENERIC (base Gentoo) — controles genéricos
 - hid-playstation: CONFIG_HID_PLAYSTATION (base Gentoo) — DualShock/DualSense
 - uinput: CONFIG_UINPUT=m (K0/K1/K2 via steam-input.conf) — Steam Input
@@ -481,16 +506,16 @@ Mecanismo nativo: kded (KDE daemon) + kded_device_automounter + udisks2 (on-dema
 - force feedback: CONFIG_JOYSTICK_XPAD_FF=y (K1/K2) — feedback de força Xbox
 - udev rules: 60-game-input.rules (85 regras) + 60-game-vr.rules (game-device-udev-rules-20260625)
 - Steam Input: uinput (modules-load.d/steam-input.conf)
-- xpadneo/Xbox Wireless Adapter: NÃO necessário (xpad já cobre Xbox; hid-microsoft cobre Xbox Wireless Adapter)
+- xpadneo e suporte ao Xbox Wireless Adapter proprietário: necessidade a decidir conforme modelo e transporte (USB, Bluetooth, adaptador dedicado). Não presumir cobertura pelo xpad/hid-microsoft; validar controles reais, force feedback e reconexão antes de declarar suporte.
 - GameSir: per protocols (hid-generic/hidraw) — sem regras específicas; pendente
 
 ### open-vm-tools: exclusivo do perfil virtual K1
 
 `packages/full-complete-k1.txt` — lista declarativa K1-only. open-vm-tools NÃO instalado no K2 físico. Mecanismo: grupo `full-k1` em build/build-packages.sh (Full + K1-only). Não listar em packages/full-complete.txt (Full compartilhado).
 
-**Disponibilidade offline**: open-vm-tools é instalado no rootfs via grupo `full-k1` (Full + K1-only) — disponível offline no Stage 4 do perfil virtual K1. NÃO é instalado no K2 físico.
+**Disponibilidade offline (requisito ainda não demonstrado)**: o grupo `full-k1` foi preparado para incluir open-vm-tools; definir como o payload compartilhado oferece os binpkgs e dependências offline ao destino virtual K1 (ou variante de Stage 4 separada, com manifesto e confiança próprios). Não incluir o pacote no sistema K2 físico. Validar seleção, ausência no K2 e instalação offline no K1; a lista declarativa por si só não implementa o fluxo.
 
-**Ativação somente no VMware**: open-vm-tools.service é ativado apenas no perfil virtual K1 (VMware). O Stage 4 compartilhado NÃO habilita open-vm-tools.service (K1-only). A ativação do serviço no perfil virtual K1 é uma ação K1-específica que deve ser tratada pelo instalador (Fase B, owned por outro agente) — NÃO modificar o instalador. O Stage 4 compartilhado NÃO ativa open-vm-tools.service.
+**Ativação somente no VMware (pendente de integração)**: o Stage 4 compartilhado não deve habilitar serviços VMware. A instalação/ativação deve ser implementada na etapa autorizada de integração do Installer, com validação do ambiente virtual e identificação dos nomes reais das unidades (na Testing, `vmtoolsd.service` e `vgauthd.service` foram validadas). Não assumir `open-vm-tools.service` como nome válido sem conferir o pacote. Não modificar o Installer durante C02.1 sem coordenação com a Fase B. A instalação de ferramentas na Testing para QA não comprova integração na Full.
 
 **Flags válidas do ebuild (X +deploypkg +dnet doc +fuse gtkmm +icu multimon pam +resolutionkms +ssl +vgauth)**: `X deploypkg resolutionkms` (sem gtkmm/pam/ssl — não exigidos).
 
@@ -498,7 +523,7 @@ Mecanismo nativo: kded (KDE daemon) + kded_device_automounter + udisks2 (on-dema
 
 - `full-complete` package.use: instalado APENAS no perfil Full (`profile == full`) — Core e Recovery NÃO recebem.
 - Políticas declarativas (service-policy.txt, kded_device_automounterrc, editor.conf, bash-completion.sh, 00-prata-editor.sh): instaladas APENAS no perfil Full — Core e Recovery NÃO recebem.
-- bluetooth.service enable: aplicado APENAS no perfil Full — Core e Recovery NÃO são afetados.
+- Bluetooth: restrito à política Full. O registro de 05/12 menciona `enable`, mas a tabela declarativa indica `available`; confirmar configuração efetiva e alinhar script/política antes de compilar. Não alterar Core/Recovery. Proposta conservadora: disponível sob demanda, sem habilitação permanente automática até confirmação do operador.
 - Manifesto stage4.manifest: `full-complete` package.use incluído APENAS no perfil Full.
 - Grupos `full`/`full-k1` em build-packages.sh: novos; grupos existentes (toolchain, base, graphics, multimedia, desktop) NÃO são afetados.
 - Política de serviços (NetworkManager/sshd/pipewire/wireplumber): aplicada a todos os perfis (Core e Full) — mesma como antes (sem alteração).
@@ -508,22 +533,22 @@ Mecanismo nativo: kded (KDE daemon) + kded_device_automounter + udisks2 (on-dema
 | Pacote | Licença | Decisão |
 |---|---|---|
 | media-fonts/corefonts | MSttfEULA (EULA restritivo) | BLOQUEADO — ver abaixo |
-| app-arch/unrar | unRAR (free utility, não OSI) | Aceito com ACCEPT_LICENSE="unRAR" — redistribuição permitida (não-profit, unmodified, EULA acompanhado) |
+| app-arch/unrar | unRAR (free utility, não OSI) | Aceito na configuração proposta; redistribuição condicionada à verificação dos termos efetivos |
 | app-arch/7zip | LGPL-2/BSD | Aceito |
 | app-arch/zip | Info-ZIP (BSD-like) | Aceito |
 | media-plugins/gst-plugins-meta | metapackage | Aceito |
 | app-emulation/open-vm-tools | LGPL-2.1 | Aceito (exclusivo K1) |
 | kde-plasma/bluedevil | GPL-2 | Aceito |
 
-**unrar (app-arch/unrar)**: licença unRAR — free utility, não OSI. Termos: redistribuição livre (incluindo em outros pacotes), sem cobrança de taxa, não-profit, não-modificado, EULA acompanhado. Aceito com ACCEPT_LICENSE="unRAR". NÃO substituir por 7zip (LGPL/BSD) — ambos são válidos; unrar é necessário para RAR.
+**unrar (app-arch/unrar)**: decisão histórica de incluir junto com 7zip, aceitando `unRAR` de forma específica para o pacote. A aceitação Portage não equivale a autorização de redistribuição: conferir os termos efetivos da versão, avisos, restrições e compatibilidade com a distribuição pretendida antes de incluir na ISO compartilhada. Não substituir silenciosamente a seleção aprovada.
 
 ### Bloqueio: media-fonts/corefonts (MSttfEULA)
 
-O EULA MSttfEULA permite redistribuição de cópias não modificadas acompanhadas do EULA, não-profit. Porém:
+A interpretação histórica do EULA MSttfEULA admite redistribuição sob condições; os termos efetivos não foram revalidados nesta atualização. A política conservadora permanece:
 - O EULA é restritivo e não é aceito por padrão pelo Gentoo (ACCEPT_LICENSE padrão exclui MSttfEULA).
 - A ISO é um artefato de distribuição que pode ser compartilhado; a interpretação conservadora é bloquear a incorporação direta.
 - **Decisão:** NÃO incorporar corefonts na ISO por padrão. Fontes solicitadas (Arial, Times New Roman, Verdana, Courier New, Georgia, Trebuchet MS, Comic Sans MS, Impact, Webdings, Andale Mono) NÃO são substituídas silenciosamente — estão registradas como bloqueadas.
-- **Mecanismo legítimo de instalação posterior:** `emerge media-fonts/corefonts` com ACCEPT_LICENSE="MSttfEULA" após aceitar o EULA, ou baixar o EUupdate.EXE original de fontes oficiais.
+- **Instalação posterior (opcional):** confirmar fonte legítima e termos vigentes, aceitar o EULA individualmente e configurar a licença apenas para `media-fonts/corefonts` antes de `emerge`. Não ampliar `ACCEPT_LICENSE` globalmente nem incorporar o pacote à ISO por padrão.
 
 ### Estimativa de impacto no armazenamento
 
@@ -545,12 +570,14 @@ O EULA MSttfEULA permite redistribuição de cópias não modificadas acompanhad
 
 ### Pendências de compilação e homologação
 
-1. **emerge --pretend** — requer Builder (hostname gentoo-builder). Builder offline; Testing VM em execução. NÃO executado.
-2. **Instalação do Stage 4** — requer Builder + nova build. NÃO executada.
-3. **corefonts** — bloqueado por licença (ver seção acima).
-4. **ntfs3 driver** — verificar CONFIG_NTFS3_FS no snapshot Gentoo fixado (Builder offline).
-5. **open-vm-tools** — exclusivo do perfil virtual K1; não instalar no K2. Ativação do serviço no perfil virtual K1 deve ser tratada pelo instalador (Fase B, outro agente).
-6. **Testes funcionais** — pendentes de homologação na Testing VM (03.3/03.4).
+1. **Portage** — Builder acessível desde 06/12, mas `emerge --pretend` do C02.1 NÃO executado. Validar listas, USE, licenças, deps e impacto no ambiente Full isolado; revisar bloqueios e alterações propostas antes de autorizar build.
+2. **Escopo/rebuild** — decisão do operador: incluir C02.1 na primeira Full ou adiar explicitamente seus itens não obrigatórios. Se incluído, compilar apenas o necessário, gerar novo Stage 4/ISO candidata em diretórios separados, validar integridade e registrar novos manifestos. NÃO executado.
+3. **corefonts** — bloqueado pela política de licença (fora da ISO padrão); não é bloqueio para a Full sem fontes proprietárias.
+4. **NTFS3** — verificar `CONFIG_NTFS3_FS` nos kernels K0/K1/K2 efetivamente empacotados e distinguir driver de kernel de `ntfs3g` em userspace; testar leitura/escrita em mídia descartável e fallback conforme escopo.
+5. **Bluetooth** — resolver `available` versus `enable`; validar política e operação quando houver dispositivo compatível.
+6. **open-vm-tools** — implementar/validar instalação offline e ativação exclusiva K1/VMware, sem pacote/serviço no K2 físico; integração Installer coordenada e autorizada.
+7. **Testes funcionais** — Full definitiva em VM independente (03.3/03.4); validar também wrappers Steam Flatpak, codecs, serviços, automount, MTP, arquivos compactados e periféricos conforme itens incluídos; GPU real, controles físicos e aceleração na Fase D.
+8. **Locks A06** — regressão completa de `build-packages.sh` ainda pendente; executar no próximo build autorizado pertinente, sem recompilar a Core apenas para testar o lock.
 
 ### Testes executados
 
@@ -564,8 +591,38 @@ O EULA MSttfEULA permite redistribuição de cópias não modificadas acompanhad
 
 ### Riscos e limitações
 
-- Nenhuma compilação foi executada; nenhuma dependência foi resolvida; nenhum pacote foi instalado.
+- Nenhuma compilação C02.1 foi executada; nenhuma resolução final de dependências foi demonstrada; nenhum pacote C02.1 foi instalado. Não extrapolar os testes do C02 para essa complementação.
 - Os nomes de pacotes foram verificados via documentação oficial do Gentoo (snapshot fixado), não via `emerge --pretend` na Builder.
 - O `build/build-stage4.sh` agora instala `full-complete` package.use + políticas declarativas — mas apenas no perfil Full; o Stage 4 existente não foi modificado.
 - O `packages/full-complete.txt` é consumido pelo grupo `full` em build/build-packages.sh — mas apenas no perfil Full; o rootfs existente não foi modificado.
-- open-vm-tools: a ativação do serviço no perfil virtual K1 deve ser tratada pelo instalador (Fase B) — NÃO modificado aqui.
+- open-vm-tools: instalação offline e ativação seletiva K1/VMware dependem da integração autorizada do Installer — NÃO implementadas aqui.
+
+
+## Gate de integração e homologação (atualizado em 06/12/2026)
+
+Não substituir IDs normativos nem relaxar critérios de `docs/prata-installer-v0.2.md`. Os checkpoints complementares do ROADMAP não equivalem a entregas do Installer.
+
+| ID | Estado atual | Condição para aceite / avanço |
+|---|---|---|
+| C01 | operacional | Composição aprovada, exclusões preservadas |
+| C02 | operacional | Candidata de engenharia construída; manifestos e integridade verificados estaticamente |
+| C02.1 | parcial | Decisão de escopo registrada; requisitos incluídos validados; rebuild separado se autorizado |
+| Fase B | em execução | QA v2 homologada; N.6/N.7 pendentes de aplicação/encerramento; 02.3 bloqueada; concluir critérios v0.2 antes de integração definitiva |
+| 03.1 | pendente | Após C02 e B: congelar payload Full escolhido, validar referência assinada, edição, adulteração e capacidade antes de gravar |
+| 03.2 | pendente | Empacotar Installer/Engine, D-Bus, Polkit, referência oficial e payload Full; registrar manifesto e SHA-256 da nova ISO |
+| 03.3 | pendente | UEFI em VM independente, Plasma Wayland, Installer conectado ao Engine e mídia própria protegida |
+| 03.4 | pendente | Instalação offline pela UI em VMDK descartável autorizado; boot sem ISO até Plasma e conferência do manifesto Full |
+| 03.5 | pendente | Revalidar Core original publicada, hash imutável, UEFI, instalação offline e boot sem ISO |
+| 03.6 | pendente | Revalidar Recovery original publicada, restaurar @root e ESP preservando @home; fsck.fat -n com ESP desmontada antes/depois; boot e evidência de eventual marcador |
+| C03 | pendente | Homologar nova Core de 828 registros separadamente: UEFI, adulteração sem escrita, instalação offline, boot sem ISO, login, 9 apps/BL-001, DHCP/DNS/HTTPS após reboot e áudio |
+| D01–D04 | pendente / D01 bloqueado | Homologação física após Full em VM, autorização explícita e gates de segurança |
+
+**Gate Full funcional:** A05 e C01–C02 operacionais, Fase B validada (inclusive confiança oficial 02.3), decisão C02.1 registrada e requisitos obrigatórios do payload final validados, 03.1–03.6 aprovadas em VM. C03 deve ser concluído antes de promover a nova Core ou declará-la homologada. A regressão completa dos locks A06 é necessária para declarar a infraestrutura de build integralmente validada. Não confundir essas condições com homologação física nem com v1.0.
+
+**Procedência e isolamento:** registrar revisão Git e alterações relevantes do working tree, snapshot Gentoo, perfis/USE, overlay, binpkgs, manifesto de pacotes, hashes dos payloads e ISOs, logs e resultados de testes. Conferir integridade contra a origem, sem regenerar checksums para aceitar divergências. Manter Core original, nova Core, Full C02, candidatas posteriores, Recovery e ISO QA em destinos distintos; não promover, substituir nem reconstruir artefatos publicados sem autorização. Nenhuma credencial ou material privado/efêmero de QA entra na release.
+
+**Limite da atualização:** dados históricos preservados conforme a documentação e logs fornecidos. Licenças, flags, suporte real a codecs, serviços, controles e integração Flatpak não foram revalidados no checkout/Builder; as pendências acima impedem tratá-los como comprovados. Nenhum novo build da Full foi executado em 06/12.
+
+### Correção Polkit em revisões futuras
+
+O Stage 4 futuro incorpora os patches versionados por recompilação seletiva no staging. A Full candidata de 05/12 não foi reconstruída; a integração no código não comprova a geração ou homologação da Full definitiva. Não transportar overlay, confiança, autologin ou credenciais de QA para produção. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.

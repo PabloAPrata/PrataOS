@@ -1,6 +1,6 @@
 use super::*;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use zbus::Proxy;
 use zbus::zvariant::{OwnedValue, Value};
 
@@ -39,6 +39,8 @@ struct TestAuthority {
     caller: String,
     replace_disk: Arc<AtomicBool>,
     dismiss: Arc<AtomicBool>,
+    approve_write: Arc<AtomicBool>,
+    write_checks: Arc<AtomicUsize>,
 }
 
 #[zbus::interface(name = "org.freedesktop.PolicyKit1.Authority")]
@@ -54,7 +56,14 @@ impl TestAuthority {
         assert_eq!(subject.0, "system-bus-name");
         let name = subject.1.get("name").expect("D-Bus subject name");
         assert!(matches!(&**name, Value::Str(value) if value.as_str() == self.caller));
-        assert_eq!(action, "org.prataos.installer.simulate");
+        let write = match action {
+            "org.prataos.installer.simulate" => false,
+            "org.prataos.installer.write" => {
+                self.write_checks.fetch_add(1, Ordering::Relaxed);
+                true
+            }
+            _ => panic!("unexpected Polkit action {action}"),
+        };
         assert!(details.is_empty());
         assert!(cancellation_id.is_empty());
         assert!(flags <= 1);
@@ -63,6 +72,13 @@ impl TestAuthority {
                 false,
                 false,
                 HashMap::from([("polkit.dismissed".into(), "true".into())]),
+            ),);
+        }
+        if write {
+            return ((
+                flags == 1 && self.approve_write.load(Ordering::Relaxed),
+                flags == 0,
+                HashMap::new(),
             ),);
         }
         if flags == 1 && self.replace_disk.load(Ordering::Relaxed) {
@@ -90,6 +106,8 @@ async fn plan_and_simulation_use_polkit_and_recheck_the_disk() {
     let other = Connection::session().await.unwrap();
     let replace_disk = Arc::new(AtomicBool::new(false));
     let dismiss = Arc::new(AtomicBool::new(false));
+    let approve_write = Arc::new(AtomicBool::new(false));
+    let write_checks = Arc::new(AtomicUsize::new(0));
     let _authority = Builder::session()
         .unwrap()
         .name("org.freedesktop.PolicyKit1")
@@ -100,6 +118,8 @@ async fn plan_and_simulation_use_polkit_and_recheck_the_disk() {
                 caller: primary.unique_name().unwrap().to_string(),
                 replace_disk: Arc::clone(&replace_disk),
                 dismiss: Arc::clone(&dismiss),
+                approve_write: Arc::clone(&approve_write),
+                write_checks: Arc::clone(&write_checks),
             },
         )
         .unwrap()
@@ -195,4 +215,32 @@ async fn plan_and_simulation_use_polkit_and_recheck_the_disk() {
         .await
         .unwrap_err();
     assert!(error.to_string().contains("Plan unavailable"));
+
+    // StartTest, including its successful preflight, only requested simulation.
+    assert_eq!(write_checks.load(Ordering::Relaxed), 0);
+    let sender = primary.unique_name().unwrap().as_str();
+    let request_write = |interact| {
+        authorization::authorize(&primary, sender, authorization::Action::Write, interact)
+    };
+    assert!(matches!(
+        request_write(false).await,
+        Err(fdo::Error::AccessDenied(message)) if message == "Polkit authentication required"
+    ));
+    assert!(matches!(
+        request_write(true).await,
+        Err(fdo::Error::AccessDenied(message)) if message == "Polkit denied writing to the destination disk"
+    ));
+
+    dismiss.store(true, Ordering::Relaxed);
+    assert!(matches!(
+        request_write(true).await,
+        Ok(authorization::Authorization::Dismissed)
+    ));
+    dismiss.store(false, Ordering::Relaxed);
+    approve_write.store(true, Ordering::Relaxed);
+    assert!(matches!(
+        request_write(true).await,
+        Ok(authorization::Authorization::Approved)
+    ));
+    assert_eq!(write_checks.load(Ordering::Relaxed), 4);
 }

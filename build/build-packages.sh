@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
 # Fase 03: construcao de grupos autorizados, ate o desktop KDE Plasma.
 set -euo pipefail
+project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$project/build/polkit-fix.sh"
 root=/var/lib/gentoo-performance/rootfs/zen3
 mode=${1:?Use --pretend ou --build}
 group=${2:?Informe o grupo de pacotes}
 case "$mode" in --pretend|--build) ;; *) echo 'Modo invalido' >&2; exit 1;; esac
 case "$group" in
+  polkit-fix)
+    # Explicit maintenance of a disposable build root, never the original Core/Full.
+    root=/var/lib/gentoo-performance/rootfs/polkit-qa
+    packages=("=sys-auth/polkit-qt-0.201.1" "=kde-plasma/polkit-kde-agent-6.7.6")
+    ;;
   toolchain) packages=(sys-devel/binutils sys-devel/gcc sys-libs/glibc llvm-core/llvm dev-lang/rust) ;;
   base) packages=(sys-apps/systemd sys-apps/coreutils app-shells/bash) ;;
   graphics) packages=(media-libs/mesa x11-libs/libdrm dev-libs/wayland media-libs/vulkan-loader x11-base/xwayland) ;;
@@ -38,6 +45,36 @@ if [[ $mode == --build ]] && grep -Eq -- '(-march=znver3|target-cpu=znver3)' "$r
   done
 fi
 for d in proc sys dev; do mountpoint -q "$root/$d" && { echo "Montagem preexistente: $d" >&2; exit 1; }; done
+# The experimental Polkit group needs neither the host /dev tree nor DNS changes.
+if [[ $group == polkit-fix ]]; then
+  [[ $(realpath -e -- "$root") == "$root" ]]
+  unshare --mount --propagation private bash -s -- "$root" "$project" "$mode" <<'POLKIT_BUILD'
+set -euo pipefail
+root=$1 project=$2 mode=$3
+source "$project/build/polkit-fix.sh"
+prata_polkit_check_versions "$root"
+mount -t proc proc "$root/proc"
+mount -t sysfs -o ro sysfs "$root/sys"
+mount -t tmpfs tmpfs "$root/dev"
+for dev in null zero random urandom; do
+    touch "$root/dev/$dev"
+    mount --bind "/dev/$dev" "$root/dev/$dev"
+done
+ln -s /proc/self/fd "$root/dev/fd"
+ln -s /proc/self/fd/0 "$root/dev/stdin"
+ln -s /proc/self/fd/1 "$root/dev/stdout"
+ln -s /proc/self/fd/2 "$root/dev/stderr"
+mkdir -p "$root/dev/shm"
+mount -t tmpfs tmpfs "$root/dev/shm"
+if [[ $mode == --pretend ]]; then
+    chroot "$root" emerge --pretend --verbose --oneshot --usepkg=n --getbinpkg=n --nodeps \
+        =sys-auth/polkit-qt-0.201.1 =kde-plasma/polkit-kde-agent-6.7.6
+else
+    prata_polkit_build "$project" "$root"
+fi
+POLKIT_BUILD
+  exit 0
+fi
 [[ ! -e "$root/etc/resolv.conf.bootstrap-original" && ! -L "$root/etc/resolv.conf.bootstrap-original" ]]
 cleanup() {
   rm -f "$root/etc/resolv.conf"

@@ -1,0 +1,58 @@
+--- a/policykitlistener.cpp
++++ b/policykitlistener.cpp
+@@ -105,6 +105,7 @@
+     m_session.clear();
+ 
+     m_inProgress = true;
++    m_gainedAuthorization = false;
+ 
+     const QString parentHandle = m_windowHandles.value(actionId);
+     const QString activationToken = m_activationTokens.value(actionId);
+@@ -179,6 +180,10 @@
+ 
+ void PolicyKitListener::finishObtainPrivilege()
+ {
++    if (!m_inProgress) {
++        return;
++    }
++
+     qDebug() << "Finishing obtaining privileges";
+ 
+     // Number of tries increase only when some user is selected
+@@ -196,6 +201,8 @@
+             return;
+         }
+     }
++
++    m_inProgress = false;
+ 
+     if (!m_session.isNull()) {
+         m_session.data()->result()->setCompleted();
+@@ -209,8 +216,6 @@
+         m_dialog.data()->deleteLater();
+     }
+ 
+-    m_inProgress = false;
+-
+     qDebug() << "Finish obtain authorization:" << m_gainedAuthorization;
+ }
+ 
+@@ -272,10 +277,18 @@
+ 
+ void PolicyKitListener::dialogCanceled()
+ {
++    if (!m_inProgress) {
++        return;
++    }
++
+     qDebug() << "Dialog cancelled";
+ 
+     m_wasCancelled = true;
++    m_gainedAuthorization = false;
++    m_result->setCancelled();
+     if (!m_session.isNull()) {
++        // cancel() can emit completed synchronously. Finish exactly once below.
++        disconnect(m_session.data(), nullptr, this, nullptr);
+         m_session.data()->cancel();
+     }
+ 

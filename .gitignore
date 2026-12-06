@@ -1,2 +1,83 @@
-# Imagens, máquinas virtuais, caches e outros artefatos gerados
+# Artefatos de build e distribuição
 /artifacts/
+/dist/
+/out/
+/releases/
+
+# Imagens e discos virtuais
+*.iso
+*.img
+*.vmdk
+*.vdi
+*.vhd
+*.vhdx
+*.vmem
+*.vmss
+*.vmsn
+*.nvram
+*.lck
+
+# Pacotes binários e imagens Stage 4
+*.gpkg.tar
+*.tbz2
+*-stage4.tar.zst
+
+# Compilação Rust, C++ e Qt
+target/
+CMakeFiles/
+CMakeCache.txt
+cmake-build-*/
+build-debug/
+build-release/
+compile_commands.json
+*.o
+*.obj
+*.so
+*.a
+*.dll
+*.exe
+*.pdb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs e arquivos temporários
+*.log
+*.tmp
+*.swp
+*.bak
+*.pid
+.cache/
+.tmp/
+tmp/
+
+# Credenciais e chaves privadas
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.secret
+.ssh/
+.gnupg/
+secring.gpg
+private-keys-v1.d/
+
+# Configurações locais de IDE
+.idea/
+.vscode/
+.vs/
+CMakeUserPresets.json
+
+# Windows, Linux e macOS
+Thumbs.db
+Desktop.ini
+.DS_Store
+*~

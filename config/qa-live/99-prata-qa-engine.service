@@ -1,0 +1,16 @@
+# Unidade do Engine de QA — inicia sob root, em modo --system.
+# O operador inicia/para via /usr/local/sbin/prata-qa-engine.
+[Unit]
+Description=Prata QA Engine (D-Bus org.prataos.Installer1)
+Documentation=https://github.com/PabloAPrata/PrataOS
+
+Requires=dbus.service polkit.service
+After=dbus.service polkit.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/prata-installer/engine --system
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

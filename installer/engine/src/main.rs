@@ -4,6 +4,9 @@ compile_error!("Prata Engine requires Linux.");
 mod authorization;
 #[cfg(test)]
 mod dbus_tests;
+// Exercise the reader without starting the executor until the privileged launcher is wired.
+#[cfg(test)]
+mod executor_events;
 mod inventory;
 mod plan;
 mod preflight;
@@ -150,8 +153,13 @@ impl Installer {
         let caller = authorization::caller(&header)?;
         let plan =
             self.with_plans(|plans| plans.claim(&caller, plan_id, confirmation, Instant::now()))?;
-        if let authorization::Authorization::Dismissed =
-            authorization::authorize(connection, &caller, allow_interaction).await?
+        if let authorization::Authorization::Dismissed = authorization::authorize(
+            connection,
+            &caller,
+            authorization::Action::Simulate,
+            allow_interaction,
+        )
+        .await?
         {
             return Ok(("cancelled",));
         }

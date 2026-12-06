@@ -233,6 +233,121 @@ PRATA_EXECUTOR_V1<TAB>tipo<TAB>fase<TAB>código<LF>
 
 A regressão no WSL em namespace privado comparou a sequência exata de stdout com o formato esperado. Cobriu mídia inadequada, plano inválido, divergência de hash ou de disco, concorrência, falha na implantação, `SIGTERM`, sucesso e falha de desmontagem. O registro está em `artifacts/prata-engine-v0.2/core-executor-events.txt`. O ensaio completo com o novo protocolo em uma instalação real pela interface permanece pendente.
 
+## Décimo sétimo incremento · leitura dos eventos em Rust
+
+O [leitor de eventos](../installer/engine/src/executor_events.rs) interpreta linhas limitadas de stdout e informa cada fase à medida que chega. Exige os registros da versão 1 na ordem prevista e rejeita dados após o evento terminal. Com o processo encerrado, `done` e código de saída zero juntos confirmam sucesso. Um `error` válido com saída não zero informa a fase e o código da falha. EOF sem evento terminal ou divergência entre o evento e a saída deixa o resultado indeterminado.
+
+Os cinco testes do leitor usam saídas simuladas, incluindo leitura fragmentada, falha e interrupção, saída não zero após `done`, versão desconhecida, eventos repetidos ou fora de ordem, linha truncada ou grande demais e conteúdo após a conclusão. No WSL, os 16 testes unitários do Engine, a integração D-Bus com Polkit simulado e a regressão Bash em namespace privado passaram. O módulo está habilitado nos testes até a ligação ao executor na tarefa 02.5.
+
+## Décimo oitavo incremento · ação Polkit de gravação
+
+A [política do instalador](../installer/interfaces/polkit/org.prataos.installer.policy) define `org.prataos.installer.write` para particionar e instalar no disco selecionado. Sua configuração padrão exige autenticação administrativa em sessão local ativa, recusa os demais contextos e usa `auth_admin` sem retenção. `StartTest` solicita `org.prataos.installer.simulate` e executa somente o pré-voo. [Manual do Polkit](https://polkit.pages.freedesktop.org/polkit/polkit.8.html)
+
+No barramento de teste, após uma simulação aprovada, a autoridade registrou zero consultas à ação de gravação. Uma consulta separada à ação de gravação exigiu autenticação e distinguiu recusa, cancelamento e aprovação. A verificação do contrato D-Bus conferiu também os dois IDs e os padrões da política, sem vínculo de autorização entre as ações. O Engine passa a solicitar a ação de gravação no fluxo de instalação quando o launcher for ligado na tarefa 02.5.
+
+## Estado atual · 06/12/2026
+
+Os 18 incrementos acima permanecem como histórico de implementação e evidência. Os IDs e critérios de aceite das tarefas v0.2, v0.3 e v1.0 abaixo permanecem normativos. O `ROADMAP.md` concentra prioridades, dependências e estados atuais; esta seção registra a evolução técnica da tarefa 02.4.
+
+**Estado atual (06/12/2026):** 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.
+
+### 02.4 · Subdivisão operacional
+
+As microtarefas não constituem novos incrementos normativos e não alteram o aceite original de 02.4.
+
+| ID | Microtarefa | Estado em 06/12/2026 |
+| --- | --- | --- |
+| 02.4-A | Inventariar harness, artefatos e evidências anteriores | validado |
+| 02.4-B | Analisar scripts e distinguir os três resultados Polkit | validado |
+| 02.4-C | Verificar disponibilidade do live gráfico nas mídias existentes | validado (ausência constatada) |
+| 02.4-D | Planejar mídia gráfica de QA independente | validado |
+| 02.4-E | Validar assinatura e referência de QA existentes | validado |
+| 02.4-F | Verificar os quatro artefatos do payload Core original | validado |
+| 02.4-G | Conferir insumos, ferramentas e recursos da Builder | validado |
+| 02.4-H | Implementar e revisar o build; validar sintaxe e contrato D-Bus | validado no escopo estático e WSL2 |
+| 02.4-I | Construir a ISO gráfica de QA | validado no escopo de construção |
+| 02.4-J | Homologar o live gráfico em VM independente | validado |
+| 02.4-K | Exercitar aprovação real da simulação | validado |
+| 02.4-L | Exercitar recusa real da simulação | validado |
+| 02.4-M | Exercitar cancelamento pelo operador | validado |
+| 02.4-N | Consolidar evidências e encerrar 02.4 | N.1–N.5 validadas; N.6 em revisão; N.7 pendente |
+
+### 02.4-A–H · Preparação e validações
+
+As mídias Core e Full existentes não fornecem, no live atual, a sessão Plasma gráfica exigida pelo ensaio. A sessão gráfica instalada da Testing e a apresentação emulada de mídia dos incrementos anteriores não substituem o boot real do live de QA. Foi adotada uma mídia independente, construída a partir do Stage 4 Core original, sem reconstruir pacotes nem promover uma nova release de produção.
+
+A Builder e a Testing têm acesso SSH pelo WSL2 com chaves distintas. O SCP e os serviços Open VMware Tools foram validados na Testing. A conta `prataqa` da Testing tem permissões administrativas limitadas a consultas autorizadas de status e journal do Polkit, com autenticação; não dispõe de sudo irrestrito. A conta de sessão gráfica `plasmaqa` da mídia QA é distinta da conta de acesso da Testing. Windows-MCP e a captura multimodal foram exercitados na interface do VMware, mas não comprovam por si só a interação visual dentro do convidado. O acesso root à Builder foi recuperado, a chave SSH dedicada foi adicionada sem substituir a chave anterior e a VM reiniciou normalmente.
+
+Em 06/12, a Builder respondeu como `gentoo-builder`, com kernel `6.18.65-gentoo-dist-bin`, 231 GiB livres segundo `df -h`, 21 GiB de RAM e 20 GiB disponíveis. As oito ferramentas verificadas estavam presentes: `catalyst`, `grub-mkrescue`, `xorriso`, `mksquashfs`, `dracut`, `zstd`, `dmsetup` e `gpgv`. Isso supera o mínimo de 35 GiB previsto pelo script para o build; não comprova dependências de runtime no convidado.
+
+A referência QA foi verificada com `gpgv`, usando a chave pública EDDSA `89C3621771AA3149D66DCD5EA8A849EFFCFEF511` (identidade `Prata Core QA only`). O digest do manifesto canônico é `fe84288e11757d799119ebd7b0d40405f6ac9377b4f5f34df5f55e4b418cce86`. A referência corresponde exclusivamente ao payload original da Core publicada (Stage 4 com 833 registros), não à revisão de 828 registros nem à Full candidata de 853 registros. Nenhuma chave ou assinatura nova foi gerada nesta etapa.
+
+O script `build/build-qa-live.sh` passou por revisão, `bash -n` e ShellCheck no nível warning. O Engine existente, descompactado de `artifacts/prata-engine-v0.2/graphical-system-engine.gz`, passou em `tests/engine/check-inventory-dbus.sh` no WSL2. O inventário devolveu quatro dispositivos e `live=False` (esperado no WSL2); o teste recusou o caminho arbitrário em `Prepare` e `StartTest` no barramento de sessão, conferiu o XML e a separação das ações Polkit `simulate` e `write`, sem retenção ou autorização implícita. Isso não equivale a executar novamente toda a suíte Rust/Qt/Bash nem comprova o diálogo no Gentoo Live.
+
+### 02.4-I · ISO Live gráfica de QA construída
+
+O build dedicado usa `build/build-qa-live.sh`, `config/qa-live/`, K0 (`6.18.65-gentoo-dist-bin`) e o Stage 4 original já compilado. A configuração planejada inclui Plasma/KWin/Wayland, SDDM com autologin de `plasmaqa` sem privilégios administrativos, agente KDE Polkit, barramento de sistema e serviço `prata-qa-engine.service` para o Engine. O payload original permanece separado em `/prata`. A sessão de QA usa credencial administrativa temporária definida apenas no convidado live, sem senha incorporada à imagem. O console serial privilegiado é exclusivo da mídia descartável de laboratório. A presença e o funcionamento dos componentes principais foram posteriormente comprovados nos ensaios J–M; ver atualização N.5 abaixo.
+
+**Insumos conferidos antes do build e novamente pelo script:**
+
+| Insumo | SHA-256 |
+| --- | --- |
+| `media/releases/gentoo-prata-core-stage4.tar.zst` | `cb9f92b57ac195bd577540fda28be65bda9008ae3fe9bfb105161ad166054790` |
+| `kernel/releases/k0.tar.zst` | `3d0f42a81259c4160b785f59cb181b5f6cf5363a996f139397923bea4fc3327b` |
+| `kernel/releases/k1.tar.zst` | `00288fd63f187789d2fe856d0fe2dc72bad91e8344e338b51caf3fd1ff1ee817` |
+| `nvidia-k2/nvidia-k2-595.112.07.tar` | `361aea2d9b964fd34771fdaeec7af377fec8b688a87780e3943a85949673efb1` |
+| `graphical-system-engine.gz` | `1cbf3fa5775c0d1cc2f40321119b4d2efcc932db7a58b9be79051b0b5f2a6e36` |
+| `core-trust-QA.tar.gz` | `2278aab7d4bc4cff71bc7cf2e7de6fcc7d4c6197fe59d508469d4af18613399e` |
+
+**Resultado registrado pelo operador em 06/12/2026:**
+
+- Assinatura QA válida; quatro arquivos do payload copiado conferidos.
+- Links de serviço de `serial-getty@ttyS0.service` e `prata-qa-engine.service` criados.
+- `boot/vmlinuz`, `boot/initramfs.img`, `config` e `manifest` conferidos; módulo Dracut `dmsquash-live` registrado.
+- SquashFS concluído (463183/463183); `grub-mkrescue`/`xorriso` concluídos sem erro reportado; ISO com 3 786 320 setores e entrada El Torito UEFI.
+- Artefato: `gentoo-performance-qa-live-amd64.iso`.
+- SHA-256 final: `f1f65dee7a1280024dbf3b28b7f0dce5e126f7aa4b48874a0ccb976c1ced610e`.
+- Caminho esperado de publicação na Builder: `/var/lib/gentoo-performance/qa-live/releases/gentoo-performance-qa-live-amd64.iso`.
+- Log de build na cópia isolada da Builder: `/var/lib/gentoo-performance/qa-source.ajDsHMJf/build-qa-live.log` (caminho da execução informado pelo operador; recuperar e arquivar a evidência em `artifacts/prata-engine-v0.2/`).
+
+O build usou diretório de trabalho e saída separados das mídias de produção. Não há registro de recompilação de pacotes nesta execução. A evidência disponível é a saída de terminal fornecida pelo operador; o hash publicado ainda deve ser conferido por uma segunda leitura e após transferência para o host. Não houve inspeção adicional das mídias de produção, do checkout ou da imagem final nesta atualização documental. Não incorporar chaves, credenciais, autologin privilegiado ou configurações exclusivas de QA à release.
+
+### 02.4-J · Procedimento de homologação do live (executado)
+
+Após autorização do operador, verificar a ISO no caminho publicado e depois da cópia para o host, contra o SHA-256 acima. Registrar tamanho, hash, versão do kernel, configuração e log de build. Usar uma VM VMware independente da Builder e da Testing instalada, com UEFI, sem acesso a discos físicos ou VMDKs de produção. Isolar a rede; garantir que o relógio do convidado esteja coerente antes de verificar a assinatura.
+
+Antes dos três ensaios de autenticação, comprovar:
+
+- Boot pela ISO QA em K0, montagem somente leitura em `/run/initramfs/live` e proteção da mídia no inventário real, sem namespace que simule a origem live.
+- SDDM e sessão `plasmaqa` local, ativa e Wayland em `seat0`, sem privilégios administrativos; agente KDE Polkit registrado no barramento de sistema.
+- Engine privilegiado e serviço D-Bus acessíveis, `GetInventory` e `Prepare` compatíveis com o contrato existente; ação solicitada por `StartTest` limitada a `org.prataos.installer.simulate`.
+- Arquivos de confiança e executor protegidos por root, referência QA válida, ferramentas e dependências disponíveis (inclusive Python com `dbus-python`, `gpgv`, `scsi_debug` e dependências do preflight).
+- Destino exclusivo de QA: dispositivo `scsi_debug` em memória de capacidade suficiente, identificado sem ambiguidade pelo ID persistente, tamanho e `diskseq`; ausência de partições/assinaturas e nenhum destino físico exposto. Se a mídia ou o destino não forem verificáveis, interromper o ensaio.
+
+A senha administrativa para os diálogos, se necessária, deve ser criada interativamente pelo operador apenas no ambiente temporário do live; nunca incluída em comandos, arquivos de evidência, logs ou imagens de release. O cliente deve partir da sessão gráfica de QA, não de SSH ou de um processo root que contorne a interação. Não alterar a política Polkit para facilitar o teste. Se qualquer requisito falhar, registrar a falha e corrigir apenas a mídia/harness de QA antes de avançar.
+
+### 02.4-K–N · Ensaios e evidências de aceite
+
+Reaproveitar `tests/engine/check-core-system-dbus.py` e os harnesses anteriores, após verificar sua adequação ao boot live real e ao modo interativo dos três resultados. Se o cliente ainda não aceitar a recusa interativa, adaptar e testar somente o harness de QA antes do ensaio; não presumir suporte com base no build da ISO. Não reutilizar a emulação da mídia instalada como evidência de boot live. Cada cenário exige um novo plano e contadores independentes antes/depois. Nenhum cenário autoriza chamar `--execute-plan-v1` ou iniciar particionamento.
+
+| ID | Interação real do operador | Resultado esperado |
+| --- | --- | --- |
+| 02.4-K | Autenticar no diálogo administrativo | `simulated`, pré-voo assinado e revalidação final aprovados; plano consumido; zero gravações |
+| 02.4-L | Recusar efetivamente a autorização pelo agente | Recusa de autorização (`AccessDenied` conforme o contrato existente), sem pré-voo bem-sucedido nem gravação; plano consumido |
+| 02.4-M | Cancelar pelo próprio diálogo | `cancelled`, sem executar o preflight após cancelamento nem gravar; plano consumido |
+
+Não confundir ausência de interação, senha incorreta com nova tentativa ainda possível, encerramento do Engine ou perda de serviço com uma recusa ou um cancelamento explícito. Registrar o resultado real fornecido pelo Polkit e pelo Engine. Em caso de comportamento diferente, investigar e manter o cenário pendente.
+
+Para cada cenário, preservar os registros do cliente, Engine e Polkit, a identidade da sessão, a identidade e sequência do dispositivo, os contadores de escrita antes/depois (`/sys/class/block/<dispositivo>/stat`, campos 5 e 7: operações e setores escritos), inspeção não destrutiva de partições/assinaturas e o resultado de consumo do plano. Registrar também contadores de descarte quando disponíveis. Não gravar credenciais. Evidência visual pode complementar, mas não substituir, o retorno D-Bus e os contadores. Limpar o dispositivo e a configuração temporária de QA ao final, respeitando as autorizações do operador.
+
+02.4-N somente fecha a tarefa após J, K, L e M validados, com os três resultados distintos e zero escritas no destino em cada cenário. Consolidar logs e hashes em `artifacts/prata-engine-v0.2/` e atualizar o `ROADMAP.md`. Se um ensaio falhar, não marcar 02.4 como concluída nem avançar automaticamente para 02.5. A confiança oficial de 02.3 continua independente e necessária para a instalação autorizada de 02.8 e para a release.
+
+### 02.4-N.1–N.6 · Resultado da consolidação
+
+ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. O diagnóstico da primeira mídia revelou que o cancelamento KDE não propagava o marcador esperado pelo Engine. A correção versionada em Polkit-Qt e no agente KDE passou na recompilação isolada e na regressão da QA v2. O cliente QA usa fallback logind para processos em app.slice, sem dispensar validações da sessão. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.
+
+O aceite original por cenário permanece preservado no arquivo da regressão inicial com overlay, enquanto o ensaio final da ISO v2 comprova os três resultados e contadores agregados. Journal final indisponível após incidente VMware; não declarar evidências adicionais não coletadas. N.7 fará a conferência formal.
+
 ## Lista de tarefas atualizada
 
 ### v0.1 · PoC visual
@@ -247,13 +362,13 @@ A regressão no WSL em namespace privado comparou a sequência exata de stdout c
 - [x] Preparar a entrada interna do executor com validação de plano, pipe de credenciais e lock compartilhado.
 - [x] Validar a execução direta em VMDK vazio, incluindo recusa sem gravação, instalação, boot sem ISO e credenciais de QA.
 - [x] Emitir e testar fases, erros e conclusão no executor Core.
+- [x] **02.1** · Ler os eventos do executor no Rust e validar o aceite com saídas simuladas.
+- [x] **02.2** · Definir a ação Polkit de gravação e verificar seu isolamento em barramento de teste.
 
-**Próxima tarefa executável · 02.1.** O leitor de eventos e a política podem ser testados com fixtures enquanto se prepara a sessão live gráfica e se aprova a chave oficial. Os números identificam tarefas pendentes e a coluna de aceite descreve a evidência esperada para fechar cada uma.
+**Tarefa em execução · 02.4-N.6.** 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. Os IDs e critérios normativos abaixo permanecem inalterados.
 
 | ID | Tarefa | Aceite |
 | --- | --- | --- |
-| 02.1 | Ler os eventos do executor no Rust | Testes com saída simulada aceitam as fases na ordem do contrato. O Engine reconhece sucesso somente com `done` e código de saída zero. Versão desconhecida, sequência inválida, EOF sem evento terminal e saída não zero nunca resultam em sucesso. |
-| 02.2 | Adicionar ação Polkit específica para gravação | A ação exige autenticação administrativa de uma sessão local ativa e permite negar ou cancelar. Testes com Polkit simulado provam que `StartTest` continua somente leitura e que uma autorização de simulação não libera gravação. |
 | 02.3 | Gerar o pacote de confiança oficial da Core | A partir do fingerprint aprovado pelo responsável pela release, o empacotador existente produz somente chaveiro público, referência e assinatura oficial. A saída valida a referência da mídia e recusa chave divergente ou referência alterada. |
 | 02.4 | Exercitar Polkit no live gráfico de QA | Em sessão Plasma/KWin/Wayland local e ativa de uma VM, o diálogo real permite autenticar, negar e cancelar uma simulação. Os resultados correspondem às três ações e os contadores de escrita do destino ficam inalterados. |
 | 02.5 | Ligar o Engine ao executor autorizado | Com a ação de 02.2, o Engine autentica a mídia e revalida identidade, capacidade, sequência e elegibilidade do disco dedicado vazio antes do lançamento. O launcher de teste comprova execução única e que plano expirado, pertencente a outro cliente, já consumido ou destino trocado impedem o lançamento. Credenciais de QA chegam por pipe e não aparecem em argumentos, eventos ou logs. |

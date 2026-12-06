@@ -4,13 +4,17 @@ umask 022
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 base=/var/lib/gentoo-performance
-work=$base/media
-release=$work/releases
+work=${PRATA_MEDIA_WORK:-$base/media}
+release=${PRATA_MEDIA_RELEASE:-$work/releases}
 kernels=$base/kernel/releases
 seed=$base/sources/stage3-amd64-systemd-20261129T170102Z.tar.xz
 nvidia=$base/nvidia-k2/nvidia-k2-595.112.07.tar
 k0_release=6.18.65-gentoo-dist-bin
+profile=${PRATA_PROFILE:-core}
+[[ $profile == core || $profile == full ]]
 [[ $EUID == 0 && $(hostname) == gentoo-builder ]]
+exec 9>/var/lib/gentoo-performance/media.lock
+flock -n 9 || { echo 'Outro build de mídia em andamento.' >&2; exit 1; }
 for cmd in catalyst grub-mkrescue xorriso mksquashfs dracut zstd dmsetup; do command -v "$cmd" >/dev/null; done
 catalyst_create=$(find /usr/share/catalyst -type f -path '*/support/create-iso.sh' -print -quit)
 [[ -s $catalyst_create ]]
@@ -84,12 +88,12 @@ dracut --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-host
     "$stage/live-initramfs.img" "$k0_release"
 lsinitrd -m "$stage/live-initramfs.img" | grep -Fx dmsquash-live
 
-for edition in core recovery; do
+for edition in $profile recovery; do
     tree=$stage/$edition
-    if [[ $edition == core ]]; then
-        label=PRATA_CORE
-        title='Gentoo Prata Core - Instalador offline'
-        output=gentoo-performance-core-amd64.iso
+    if [[ $edition == $profile ]]; then
+        label=PRATA_${profile^^}
+        title="Gentoo Prata ${profile^} - Instalador offline"
+        output=gentoo-performance-${profile}-amd64.iso
     else
         label=PRATA_RECOVERY
         title='Gentoo Prata Recovery - Ambiente K0'
@@ -110,10 +114,10 @@ menuentry '$title' {
     initrd /boot/initramfs-k0-live.img
 }
 EOF
-    if [[ $edition == core ]]; then
+    if [[ $edition == $profile ]]; then
         install -d "$tree/prata"
-        cp -a --reflink=auto "$release/gentoo-prata-core-stage4.tar.zst" "$kernels/"{k0,k1}.tar.zst "$nvidia" "$tree/prata/"
-        (cd "$tree/prata"; sha256sum gentoo-prata-core-stage4.tar.zst k0.tar.zst k1.tar.zst "$(basename "$nvidia")" > SHA256SUMS)
+        cp -a --reflink=auto "$release/gentoo-prata-${profile}-stage4.tar.zst" "$kernels/"{k0,k1}.tar.zst "$nvidia" "$tree/prata/"
+        (cd "$tree/prata"; sha256sum gentoo-prata-${profile}-stage4.tar.zst k0.tar.zst k1.tar.zst "$(basename "$nvidia")" > SHA256SUMS)
     fi
     # Catalyst generates the final ISO and EFI El Torito entry.
     env clst_shdir="$(dirname "$(dirname "$catalyst_create")")" clst_hostarch=amd64 \
@@ -123,4 +127,4 @@ EOF
     grep -E 'El Torito boot img.*UEFI' "$stage/output/$edition.eltorito"
 done
 mv -f "$stage/output/"* "$release/"
-(cd "$release"; sha256sum gentoo-prata-core-stage4.tar.zst gentoo-performance-{core,recovery}-amd64.iso > SHA256SUMS)
+(cd "$release"; sha256sum gentoo-prata-${profile}-stage4.tar.zst gentoo-performance-{${profile},recovery}-amd64.iso > SHA256SUMS)
