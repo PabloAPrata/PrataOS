@@ -1,6 +1,6 @@
 # ROADMAP.md — PrataOS
 
-**Consolidação inicial: 05/12/2026. Última atualização: 06/12/2026 (02.4-N.5 homologada; N.6 em revisão).** Este roadmap substitui o planejamento de reconstrução do zero, não os contratos e critérios detalhados existentes em `docs/`.
+**Consolidação inicial: 05/12/2026. Última atualização: 07/12/2026 (02.8 concluída em VMware).** Este roadmap substitui o planejamento de reconstrução do zero, não os contratos e critérios detalhados existentes em `docs/`.
 
 ## 1. Objetivo e operação
 
@@ -10,13 +10,13 @@ Estados: `validado` = critérios do checkpoint satisfeitos no ambiente e escopo 
 
 O operador pode dizer apenas: **“Execute o próximo checkpoint pronto do ROADMAP.md.”** O agente consulta primeiro o checkpoint ativo indicado abaixo, verifica as dependências e o estado real do checkout e seleciona a próxima tarefa autorizada da frente prioritária. Se houver tarefa em execução, não a reinicia nem inicia outra por conta própria. Se houver bloqueio, registra-o e solicita decisão antes de mudar de frente; não executa automaticamente passos privilegiados. A frente Installer conserva os IDs e critérios detalhados de `docs/prata-installer-v0.2.md`. Um responsável por frente; o mesmo arquivo não deve ser editado simultaneamente por agentes distintos. Não iniciar builds concorrentes na Builder, mesmo com locks distintos; não criar commits, modificar releases publicadas, elevar privilégios ou gravar em discos físicos sem autorização explícita. Preservar `AGENTS.md` e os contratos normativos. O agente deve reportar o resultado real e registrar limitações; não confundir build, integridade e homologação funcional.
 
-### 1.1. Ponto de retomada (06/12/2026)
+### 1.1. Ponto de retomada (07/12/2026)
 
-- **Frente prioritária:** Fase B — Installer v0.2; 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada.
-- **Próximo checkpoint:** 02.4-N.6 (aplicar e revisar documentação); depois 02.4-N.7 (conferir evidências e fechar formalmente). Só então iniciar 02.5.
-- **Bloqueio independente:** 02.3 — confiança oficial; chave efêmera de QA não desbloqueia este ID.
-- **Frente secundária:** C02.1 — complementação funcional da Full, parcial; aguarda validação Portage e autorização para build separado. Não iniciar automaticamente enquanto a Fase B for prioritária.
-- Homologação gráfica da ISO QA v2 aprovada no escopo da simulação. Instalação pela UI, Full definitiva e instalação física continuam pendentes.
+- **Frente prioritária:** Installer v0.2. 02.3–02.8 concluídas no escopo descrito em `docs/homologacao-core-02.8.md`; 02.4 formalmente encerrada por decisão do operador, sem apagar as limitações históricas de evidência. Não reabrir etapas concluídas por padrão.
+- **Próximo checkpoint funcional:** 02.9 (recusas sem gravação), seguido de 02.10 (interrupção e recuperação); depois integração Full 03.1–03.6. A instalação Core E6 em VMware terminou com sete fases, boot K1 sem ISO, login e oito subvolumes montados; preservar a VM de referência.
+- **Frente documental/UX solicitada pelo operador:** consolidar evidências e levantar requisitos da identidade visual e tela SDDM para v1.0. Nenhum tema aprovado ou implementação visual autorizada nesta atualização. Consultar backlog e §6; não substituir os gates funcionais.
+- **Frente secundária:** C02.1 permanece parcial; congelar o escopo Full antes de integrar sua mídia. C03 tem evidência parcial da candidata via ISO integrada E6; a mídia original, apps, rede, áudio e recusas ainda exigem os ensaios previstos.
+- Pendências de release: empacotamento reproduzível (incluindo dosfstools), política Live sem senha adicional com isolamento e testes negativos, persistência do teclado, UX/Setup, Full e hardware físico. Não promover a mídia de QA a release.
 
 ## 2. Baseline a preservar
 
@@ -31,12 +31,13 @@ O operador pode dizer apenas: **“Execute o próximo checkpoint pronto do ROADM
 | K2 e NVIDIA Open 595.112.07 | parcial | empacotamento, vermagic, firmware e libs 32/64 verificadas; boot e GPU física pendentes |
 | Btrfs / ESP / recuperação | validado | checkpoint, rollback e recuperação em VMDK descartável, preservando @home |
 | Core publicada original / Stage 4 (04/12) | operacional | 833 registros, 10 apps; imutável em `artifacts/iso/`; instalação offline e boot K1 históricos; regressão 03.5 pendente. 818 era a contagem do manifesto anterior, não desta mídia. |
-| Core candidata (05/12) | operacional | 828 registros, 9 apps, sem Kate; integridade e verificações estáticas A04/A05 aprovadas; homologação funcional C03 pendente; `artifacts/iso/new.20261205/`. |
+| Core candidata (05/12) | operacional | 828 registros, 9 apps, sem Kate; payload instalado pela ISO integrada E6, boot K1 e login aprovados; C03 parcial; `artifacts/iso/new.20261205/`. |
+| Core integrada QA E6 (07/12) | validado | Instalação offline e boot K1 em VMware; não é release. SHA-256 e limites em `docs/homologacao-core-02.8.md`. |
 | Full candidata de engenharia (05/12) | operacional | 853 registros; build e integridade aprovados em C02; sem homologação funcional e sem integração definitiva do Installer; `artifacts/iso/new.20261205-full/`. |
 | ISO Live gráfica QA v2 (06/12) | validado | ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. |
 | ISO Recovery | validado | boot independente e contrato de recuperação em VM; regressão com a release Full pendente |
 | Installer v0.1 | validado | PoC visual aprovada, 56 goldens; sem instalação real pela PoC |
-| Installer v0.2 | parcial | Engine, Polkit, preflight, executor direto e vários testes; integração final pela UI pendente |
+| Installer v0.2 | parcial | Rota real Core validada até 02.8; 02.9 e 02.10 pendentes. |
 | Prata Setup / Zen 3 / K3 | pendente | não demonstrados como entregas finais |
 
 Fontes: `docs/fase-02-sistema-raiz.md`, `fase-03.md`, `fase-04-kernels.md`, `fase-05-nvidia-k2.md`, `fase-06-plasma-steam-testing.md`, `contrato-armazenamento-recuperacao.md`, `fase-13-stage4-iso-core.md`, `fase-13-qa-vmware-setup.md`, `prata-installer-v0.1.md`, `prata-installer-v0.2.md` (caminhos dentro de `docs/`).
@@ -65,7 +66,7 @@ Fontes: `docs/fase-02-sistema-raiz.md`, `fase-03.md`, `fase-04-kernels.md`, `fas
 - **Rastreabilidade das alterações não commitadas:** build/build-stage4.sh (PRATA_PROFILE/PRATA_SOURCE_ROOT/PRATA_MEDIA_WORK), build/build-media.sh (PRATA_PROFILE/PRATA_MEDIA_WORK/PRATA_MEDIA_RELEASE + flock), build/build-packages.sh (flock, A06), docs/fase-13-full-manifest.md (novo), ROADMAP.md (C01/C02). Alterações de A06 (Makefile, build/preflight.sh) não usadas no build Full. Outros arquivos modificados (docs/*, manifests/*, tests/*, installer/*) são CRLF→LF pré-existentes, não usados no build Full. installer/engine/src/executor_events.rs (não commitado) é trabalho de outro agente — não tocado.
 - **Pendências de homologação:** UEFI boot da Full, instalação offline, boot sem ISO, login, apps/BL-001, DHCP/DNS/HTTPS, áudio, jogos/FPS, CUDA — Fase C (03.3/03.4 para Full, 03.5 para Core original, C03 para nova Core) e Fase D (física). Homologação completa e integração definitiva da ISO Full aguardam a conclusão do instalador próprio (Fase B).
 
-**Atualização de prioridade (06/12/2026):** o próximo checkpoint é 02.4-N.6, seguido de N.7 (ver §1.1). C02.1 permanece parcial, preparado e não compilado; as configurações de complementação e a validação Portage estão descritas na Fase C. A Builder está acessível; não há motivo para considerar C02.1 bloqueada por indisponibilidade da VM, mas sua execução requer autorização e ausência de build concorrente.
+**Atualização de prioridade (07/12/2026):** ver §1.1. A 02.8 foi concluída; 02.9 é o próximo checkpoint funcional. C02.1 permanece parcial e depende de decisão de escopo e autorização.
 
 ## 4. Fase B — Instalador próprio v0.2 (frente prioritária)
 
@@ -79,13 +80,13 @@ A infraestrutura de QA está operacional dentro do escopo demonstrado: SSH root 
 |---|---|---|
 | 02.1 | validado | Leitura e validação dos eventos do executor em Rust. |
 | 02.2 | validado | Ação Polkit de gravação independente da simulação. |
-| 02.3 | bloqueado | Responsável pela release aprova fingerprint e material assinado oficial; empacotar somente chave pública e referência assinada. Rejeitar chave divergente e payload adulterado. |
-| 02.4 | em execução | J–M e N.1–N.5 validadas; N.6 em revisão; N.7 pendente. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites. |
-| 02.5 | pendente | Ligar Engine ao executor com ação de gravação; plano único, remetente, expiração, confirmação, identidade e diskseq revalidados; credenciais por pipe, sem logs. |
-| 02.6 | pendente | Expor fases e único resultado final D-Bus; isolamento entre clientes; EOF/perda de serviço = indeterminado. |
-| 02.7 | pendente | UI de revisão/progresso, erros e recusa; sem duplicação; teclado 640 × 360, preservar referências visuais. |
-| 02.8 | pendente | Após conclusão de 02.3–02.7: instalação offline pela UI em VMDK vazio, com confiança oficial, boot K1 sem ISO e credenciais temporárias de QA. |
-| 02.9 | pendente | Recusas pela UI, confirmação incorreta, disco inelegível ou trocado, assinatura inválida, autenticação negada/cancelada; zero gravação. |
+| 02.3 | validado | Chave oficial aprovada pelo operador; referência assinada da Core candidata, verificação positiva e recusa de referência alterada em WSL2, assinatura e payload validados no Gentoo Live E6. Fingerprint e manifesto em `docs/homologacao-core-02.8.md`. |
+| 02.4 | operacional | Encerrada por decisão do operador; três resultados reais e contadores zerados documentados em `docs/qa-polkit-02.4.md`. Preservar limites (journal e contadores individuais da v2 ausentes); não reabrir automaticamente. |
+| 02.5 | validado | Engine ligado ao executor autorizado, uso único, revalidação, credenciais protegidas; integração real comprovada em 02.8. Revisão sem TTL, plano interno com prazo para reivindicação inicial; após reivindicação, autenticação sem expiração por esse TTL. |
+| 02.6 | validado | Fases e resultado D-Bus, isolamento e estados de falha/indeterminado testados; sete fases recebidas em 02.8. |
+| 02.7 | validado | Qt/QML integrado, revisão e progresso homologados em QA; 5 suítes Qt aprovadas após E5C. Novas referências visuais e acessibilidade da release continuam em 1.0.4–1.0.5. |
+| 02.8 | validado | 07/12/2026: ISO E6, payload Core oficial, instalação offline via UI em VMDK dedicado, sete fases, boot K1 sem ISO, login Plasma Wayland, 8 subvolumes e zero unidades systemd falhas. Ver `docs/homologacao-core-02.8.md`. |
+| 02.9 | pendente | Recusas pela UI: confirmação ausente/incorreta (incluindo confirmação interna), disco inelegível ou trocado, assinatura inválida, autenticação negada/cancelada; executor não grava, contadores inalterados. |
 | 02.10 | pendente | Interrupção durante deploy, lock/cleanup, sem falso sucesso; recusar destino parcialmente instalado e registrar recuperação. |
 
 ### 4.1. Microtarefas da 02.4
@@ -107,7 +108,7 @@ As subdivisões abaixo são operacionais e não substituem os IDs normativos do 
 | 02.4-K | Aprovar autenticação no diálogo real; simulação bem-sucedida e contadores do destino inalterados | validado |
 | 02.4-L | Recusar autenticação no diálogo real; resultado de recusa e contadores inalterados | validado |
 | 02.4-M | Cancelar no diálogo real; resultado de cancelamento e contadores inalterados | validado |
-| 02.4-N | Consolidar evidências e encerramento | em execução |
+| 02.4-N | Consolidar evidências e encerramento | encerrado formalmente por decisão do operador; ressalvas de evidência preservadas |
 
 | Subcheckpoint | Estado |
 |---|---|
@@ -116,8 +117,8 @@ As subdivisões abaixo são operacionais e não substituem os IDs normativos do 
 | N.3 — Cliente Python | validado |
 | N.4 — Binpkgs e manifestos | validado |
 | N.5 — Regressão e persistência | validado no escopo QA |
-| N.6 — Documentação | em revisão pelo operador |
-| N.7 — Encerramento | pendente |
+| N.6 — Documentação | atualizada; consolidação de 07/12 preparada |
+| N.7 — Encerramento | operacionalmente encerrado com ressalvas |
 
 ### 4.2. ISO Live gráfica de QA — histórico da primeira revisão
 
@@ -160,7 +161,7 @@ A integração definitiva do instalador à ISO Full permanece condicionada à co
 | 03.4 | pendente | Instalação offline pela UI em disco descartável autorizado, boot sem ISO até Plasma e conferência do manifesto Full. |
 | 03.5 | pendente | Revalidar Core publicada original imutável (hash original, UEFI, instalação offline, boot). Não substituir pela revisão de 828 pacotes; C03 é complementar e independente. |
 | 03.6 | pendente | Recovery publicada imutável; restaurar @root e ESP preservando @home. `fsck.fat -n` com ESP desmontada antes/depois, boot e registro de eventual marcador. |
-| C03 | pendente | Checkpoint operacional adicional (não substitui 03.5): homologar a nova Core A04/A05 de 828 registros em VM descartável; UEFI, adulteração recusada sem escrita, instalação offline, boot sem ISO, login, 9 apps/BL-001, DHCP/DNS/HTTPS após reboot e áudio. Conferir hashes da revisão, não promover nem sobrescrever a Core original automaticamente. |
+| C03 | parcial | Instalação e boot K1/login do payload de 828 registros aprovados via mídia integrada E6 (02.8). Não equivale a boot da ISO candidata CLI original nem à homologação integral: adulteração, apps/BL-001, DHCP/DNS/HTTPS e áudio continuam pendentes; 03.5 independente. |
 
 IDs 03.1–03.6 são os do Installer v0.3, com dependências sequenciais onde aplicável. **Gate Full funcional:** A05 e C01–C02 operacionais com suas evidências preservadas; B validada (inclusive 02.3); decisão de escopo C02.1 documentada e requisitos obrigatórios do payload final validados; 03.1–03.6 validadas em VM conforme critérios normativos; C03 encerra pendências da nova Core antes de promovê-la ou declarar a nova revisão homologada. Regressão completa do lock A06 deve ser executada antes de declarar a infraestrutura de build integralmente validada. Nenhum requisito de release obrigatório pode ser dispensado silenciosamente. Não declarar homologação física nem v1.0. Uma Full candidata de engenharia com CLI pode ser gerada antes da integração gráfica, se autorizada, mas deve ser rotulada como tal.
 
@@ -178,6 +179,8 @@ IDs 03.1–03.6 são os do Installer v0.3, com dependências sequenciais onde ap
 | 1.0.4 | pendente | Installer e Setup no snapshot fixado, render por software/acelerado, acessibilidade e navegação Tab/Shift+Tab a 640 × 360; foco e erros distinguíveis. |
 | 1.0.5 | pendente | Comparador oficial contra 56 goldens; mudança visual somente com evidência e aprovação específica. |
 | 1.0.6 | pendente | Matriz e relatório de release com versões, instalação, falhas, recuperação, primeiro login, regressão visual e limitações; pendências impedem declarar v1.0 concluída. |
+
+**Pendências v1.0 registradas em 07/12:** política de autorização do Live sem senha adicional (proposta, requer análise de ameaça e testes de abuso), composição permanente de dosfstools e checks pré-build, persistência do layout, identidade visual/SDDM (requisitos a definir com o operador). Ver `docs/backlog-instalacao.md`. O Setup não foi validado pelo login da conta criada no Installer.
 
 Setup pode avançar em paralelo com homologação física, sem tocar no mesmo checkout/arquivos concorrentes. Gate v1.0: critérios do Installer v1.0 e Full aprovados, limitações explicitadas. Para declarar release homologada no hardware alvo, D01–D04 também precisam passar. Dual boot, LUKS2 e restauração em SSD substituto continuam fora do fluxo inicial.
 
@@ -394,8 +397,82 @@ O log registrou a assinatura QA válida, verificação do payload copiado, cria�
 **Próximo à época deste registro:** 02.4-J (posteriormente executado). Não executar 02.5, não aceitar confiança QA como oficial e não autorizar escrita real apenas com a evidência deste build.
 
 
-### 02.4-J–N.6 — atualização de 06/12/2026
+### 02.4-J–N.7 — registro histórico de 06/12/2026
 
-ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.
+ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores agregados de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. 02.4-N.1–N.5 validadas; N.6 atualizada documentalmente, aguardando revisão final do operador; N.7 encerrada operacionalmente com ressalvas por autorização explícita. 02.5 em execução, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.
 
-O arquivo de evidências da regressão inicial com overlay temporário contém registros independentes por cenário, e a nova mídia tem capturas dos três retornos e contadores agregados antes/depois. Journal da segunda execução não coletado. N.7 deve conferir a preservação das evidências no checkout e os limites do aceite original; não promover Core/Full nem declarar testes adicionais realizados.
+O pacote histórico da regressão inicial com overlay temporário não está disponível no checkout e não foi recuperado. O journal/trace e os contadores individuais da segunda execução v2 não foram preservados. As capturas v2 e os contadores agregados foram conferidos. O operador autorizou o encerramento com base nas evidências combinadas disponíveis, sem declarar coletadas as evidências ausentes. Não promover Core/Full nem declarar testes adicionais realizados.
+
+## Decisão de encerramento — 06/12/2026 (histórico)
+
+- **02.4-N:** ENCERRADA FORMALMENTE, com validação confirmada pelo responsável do projeto.
+- **02.5-G:** LIBERADA PARA IMPLEMENTAÇÃO.
+- **02.3:** permanece bloqueada, conforme dependências originais.
+- **Próximo trabalho:** parser binário PRCR v1, validação de selos e testes unitários.
+
+A implementação 02.5-G deve utilizar exclusivamente credenciais fictícias e executor substituto durante sua homologação. Nenhuma gravação real está autorizada por este registro.
+
+## 02.5-G — encerramento do escopo QA e transição para 02.6
+
+**Estado atual:** 02.4-N permanece encerrada. 02.5-G encerrada no escopo de
+transporte e executor substituto em barramento privado. Próxima frente de
+implementação: 02.6. O aceite integral da rota de produção de 02.5 e a
+homologação real não são declarados por este registro.
+
+- Regressão anterior: 54 testes unitários e 3 D-Bus aprovados, sem falhas.
+- Regressão de fechamento: 54 unitários e 4 D-Bus aprovados (58 no total);
+  `cargo check --locked` e `git diff --check` aprovados. Avisos de código
+  ainda não conectado à produção são esperados nesta configuração.
+- Contrato QA: `PrepareInstall(stss) -> (ssstutass)` e
+  `StartInstall(ssbh) -> s`. Hostname e usuário integram o plano; as duas
+  senhas permanecem em PRCR v1. Retorno de StartInstall é aceitação, não sucesso.
+- Introspecção real do serviço de teste confere com o XML QA; modo session
+  recusa ambos os métodos Write sem alcançar Polkit nem executor.
+- XML de produção, política D-Bus/Polkit, scripts Bash e UI permanecem intactos.
+  A rota real não é acessível: não foi realizada instalação ou formatação.
+- Isolamento de descritores, concorrência, revalidação, stderr limitado e
+  resultados terminais foram exercitados com fixtures. Isso não substitui
+  contadores de escrita de um disco real, o teste Gentoo isolado ou a auditoria
+  de confiança oficial 02.3. O teste Gentoo continua ignorado neste WSL2.
+- Evidências locais: `artifacts/qa/02.5-G/regressao-20261206T183528241522Z.log` e `artifacts/qa/02.5-G/sha256-20261206T183528241522Z.txt`.
+
+02.6 deve expor fases e um único resultado terminal, por operação e remetente,
+sem confundir aceitação com sucesso. Definir consulta de estado para cobrir
+corrida entre resposta e eventos, isolamento entre clientes e perda de serviço.
+Não introduzir cancelamento destrutivo nesta etapa; a homologação de interrupção
+permanece na 02.10. A integração produtiva precisa ser concluída antes de 02.8;
+03.1–03.6 e D01–D04 permanecem gates da Full física. Os critérios normativos
+originais continuam válidos; este registro atualiza apenas o estado operacional.
+
+## 02.6 — encerramento QA e transição para 02.7
+
+**Estado:** 02.6 validada e encerrada no escopo normativo de barramento privado
+com executor substituto. Próxima tarefa: 02.7, ligação da revisão e do progresso
+à interface Qt. 02.4-N e 02.5-G QA permanecem encerradas.
+
+- Regressão 02.6-C reportada pelo operador: 59 testes unitários e 4 testes
+  D-Bus aprovados (63 no total), zero falhas. Os quatro testes D-Bus foram
+  executados separadamente; o teste Gentoo isolado continua reservado.
+- `StartInstall` devolve aceitação, não sucesso. `GetOperation(s) -> (sass)`
+  fornece estado, fases ordenadas e código de erro, restritos ao remetente.
+- `OperationPhase(ss)` e `OperationFinished(sss)` são sinais dirigidos;
+  estado consultável é a fonte de verdade. Sete fases, terminal único,
+  histórico limitado a 64 operações e rejeição de acesso por outro cliente.
+- Regressão inclui perda de notificações, desconexão do cliente após aceitação,
+  recusa de acesso por nova conexão, perda do serviço, `cleanup_failed` e
+  `outcome_unconfirmed`. Não há repetição automática nem falso sucesso.
+- Em 02.7, a interface deve representar a perda de serviço/ausência de resposta
+  como estado indeterminado, preservar a composição aprovada e testar
+  confirmação, bloqueio de duplicação, progresso, sucesso, recusa,
+  cancelamento de autenticação, falha e teclado em 640 × 360.
+- Contratos QA e produção permanecem separados. Não houve execução real,
+  formatação ou homologação física. Os avisos de código ainda não ligado à
+  produção não são considerados resolvidos. A ligação produtiva de 02.5–02.7
+  e a confiança oficial de 02.3 permanecem requisitos de 02.8.
+- Evidências de fechamento: `artifacts/qa/02.6/fechamento-20261206T190238174948Z.log` e `artifacts/qa/02.6/sha256-20261206T190238174948Z.txt`. O registro distingue o
+  resultado de testes reportado pelo operador da checagem executada agora;
+  os hashes identificam o checkout no fechamento, não autenticam o log anterior.
+
+## 02.3–02.8 — fechamento de 07/12/2026
+
+Ver [relatório de homologação Core](docs/homologacao-core-02.8.md) para evidências, revisões da ISO, incidentes e resultados de testes. 02.8 encerrada; 02.9 e 02.10 permanecem pendentes. Os registros anteriores são históricos, não checkpoints ativos. Nenhum teste novo foi executado nesta consolidação documental.

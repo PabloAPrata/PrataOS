@@ -7,10 +7,27 @@ Loader {
     required property var host
     readonly property Theme tokens: host.tokens
     readonly property Simulation sim: host.simulation
-    sourceComponent: host.inventory && host.page === 6 ? engineReview
+    sourceComponent: host.realInstall && host.page === 6 ? productionReview
+        : host.qa && host.page === 6 ? qaReview
+        : host.qa && host.page === 7 ? qaProgress
+        : host.qa && host.page === 8 ? qaResult
+        : host.inventory && host.page === 6 ? engineReview
         : [welcome, localePage, notices, compatibility, destination, options, review, progressPage, result][host.page]
 
     function t(pt: string, en: string): string { return host.t(pt, en) }
+    function submitQa(): bool { return host.qa && host.page === 6 && item ? item.submit() : false }
+    function phaseLabel(phase: string): string {
+        switch (phase) {
+        case "validate": return t("Validar plano", "Validate plan")
+        case "verify_media": return t("Verificar mídia", "Verify media")
+        case "storage": return t("Preparar armazenamento", "Prepare storage")
+        case "deploy": return t("Implantar sistema", "Deploy system")
+        case "configure": return t("Configurar sistema", "Configure system")
+        case "boot": return t("Preparar boot", "Prepare boot")
+        case "finalize": return t("Finalizar", "Finalize")
+        default: return ""
+        }
+    }
     function diskArtwork(disk: var): string {
         switch (disk?.kind) {
         case "usb": return "icons/usb-illustration.svg"
@@ -72,7 +89,11 @@ Loader {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: pages.host.inventory
+                text: pages.host.qa
+                    ? (pages.host.realInstall
+                        ? pages.t("Instalação real offline da Core. O destino selecionado será formatado após confirmação e autorização.", "Real offline Core installation. The selected target will be formatted after confirmation and authorization.")
+                        : pages.t("QA isolado: use apenas dados fictícios. Nenhum disco será alterado.", "Isolated QA: use fictional data only. No drives will be changed."))
+                    : pages.host.inventory
                     ? pages.t("Consulta de hardware em modo somente leitura.", "Read-only hardware inspection.")
                     : pages.t("Esta prévia usa discos simulados.", "This preview uses simulated disks.")
                 color: pages.tokens.muted
@@ -113,9 +134,9 @@ Loader {
             ComboBox {
                 Layout.fillWidth: true
                 Accessible.name: pages.t("Layout do teclado", "Keyboard layout")
-                model: ["Português (ABNT2)", pages.t("Inglês (EUA)", "English (US)")]
+                model: pages.host.realInstall ? ["Português (ABNT2)", pages.t("Inglês (EUA)", "English (US)"), pages.t("Inglês (EUA Internacional)", "English (US International)")] : ["Português (ABNT2)", pages.t("Inglês (EUA)", "English (US)")]
                 currentIndex: pages.host.keyboard
-                onActivated: index => pages.host.keyboard = index
+                onActivated: index => pages.host.selectKeyboard(index)
             }
             FormField {
                 tokens: pages.tokens
@@ -125,7 +146,10 @@ Loader {
             }
             Label {
                 Layout.fillWidth: true
-                text: pages.t("O layout escolhido é simulado. O campo usa o teclado da sessão atual.",
+                text: pages.host.realInstall
+                    ? (pages.host.keyboardApplied ? pages.t("Layout aplicado à sessão Live. Teste a digitação acima.", "Layout applied to the Live session. Test typing above.")
+                        : pages.t("Não foi possível aplicar o layout. Selecione novamente antes de continuar.", "Could not apply the layout. Select again before continuing."))
+                    : pages.t("O layout escolhido é simulado. O campo usa o teclado da sessão atual.",
                               "The selected layout is simulated. The field uses the current session keyboard.")
                 color: pages.tokens.muted
                 wrapMode: Text.WordWrap
@@ -446,6 +470,39 @@ Loader {
                 font.pixelSize: 13
                 color: computerName.validationMessage ? pages.tokens.error : pages.tokens.muted
             }
+            Label { visible: pages.host.realInstall; text: pages.t("Nome completo", "Full name") }
+            FormField {
+                visible: pages.host.realInstall
+                Layout.fillWidth: true
+                tokens: pages.tokens
+                objectName: "fullName"
+                Accessible.name: pages.t("Nome completo", "Full name")
+                maximumLength: 60
+                text: pages.host.fullName
+                onTextEdited: pages.host.fullName = text
+                validationMessage: text.length > 0 && !pages.host.fullNameValid
+                    ? pages.t("Use um nome sem vírgulas, dois-pontos ou espaços nas extremidades.", "Use a name without commas, colons or leading/trailing spaces.") : ""
+            }
+            Label {
+                visible: pages.host.realInstall
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: pages.tokens.muted
+                text: pages.t("Este nome será usado na tela de login.", "This name will be used on the login screen.")
+            }
+            Label { visible: pages.host.qa; text: pages.t("Nome da conta", "Account name") }
+            FormField {
+                visible: pages.host.qa
+                Layout.fillWidth: true
+                tokens: pages.tokens
+                objectName: "installUser"
+                Accessible.name: pages.t("Nome da conta", "Account name")
+                maximumLength: 31
+                text: pages.host.installUser
+                onTextEdited: pages.host.installUser = text
+                validationMessage: text.length > 0 && !pages.host.qaUserValid
+                    ? pages.t("Use um nome de conta válido, diferente de root.", "Use a valid account name other than root.") : ""
+            }
             Label {
                 Layout.fillWidth: true
                 Layout.topMargin: 10
@@ -454,9 +511,331 @@ Loader {
             }
             Label {
                 Layout.fillWidth: true
-                text: pages.t("GPT · Partição EFI de 2 GiB · Btrfs no espaço restante", "GPT · 2 GiB EFI partition · Btrfs in the remaining space")
+                text: pages.host.realInstall
+                    ? pages.t("GPT · Partição EFI de 2,15 GB · Btrfs no espaço restante", "GPT · 2.15 GB EFI partition · Btrfs in the remaining space")
+                    : pages.t("GPT · Partição EFI de 2 GiB · Btrfs no espaço restante", "GPT · 2 GiB EFI partition · Btrfs in the remaining space")
                 wrapMode: Text.WordWrap
                 color: pages.tokens.muted
+            }
+        }
+    }
+    Component {
+        id: productionReview
+        ColumnLayout {
+            id: realForm
+            spacing: 9
+            readonly property var reviewed: pages.host.productionReview
+            readonly property bool valid: consent.checked && userSecret.text.length > 0
+                && rootSecret.text.length > 0 && userSecret.text !== rootSecret.text
+            property bool pending: false
+            property bool localRejected: false
+            onValidChanged: pages.host.qaCredentialsValid = valid
+            Component.onCompleted: pages.host.qaCredentialsValid = valid
+            Component.onDestruction: {
+                pages.host.qaCredentialsValid = false
+                if (pending) {
+                    pending = false
+                    pages.host.productionPreparing = false
+                    pages.host.installClient?.discardReview()
+                }
+            }
+            function clearSecrets() { userSecret.clear(); rootSecret.clear() }
+            function rejectPreparation() {
+                pending = false
+                pages.host.productionPreparing = false
+                clearSecrets()
+                consent.checked = false
+                localRejected = true
+                pages.host.installClient.discardReview()
+            }
+            function submit(): bool {
+                if (pending || !valid || !pages.host.productionTargetValid || pages.host.qaStarted) return false
+                localRejected = false
+                pending = true
+                pages.host.productionPreparing = true
+                // Create the fresh single-use plan only after explicit confirmation.
+                const accepted = pages.host.installClient.prepare(reviewed.deviceId,
+                    reviewed.sizeBytes, reviewed.hostname, reviewed.user, reviewed.fullName, reviewed.keyboard)
+                if (!accepted) rejectPreparation()
+                else Qt.callLater(realForm.processPlan)
+                // Advance only after StartInstall has actually been sent.
+                return false
+            }
+            function processPlan() {
+                if (!pending || pages.host.page !== 6) return
+                const status = pages.host.qaStatus
+                if (status === "preparing") return
+                const plan = pages.host.installClient.review
+                if (status !== "ready" || !valid || !pages.host.productionTargetValid
+                        || plan.deviceId !== reviewed.deviceId || plan.sizeBytes !== reviewed.sizeBytes
+                        || plan.model !== reviewed.model || plan.hostname !== reviewed.hostname
+                        || plan.user !== reviewed.user || plan.fullName !== reviewed.fullName
+                        || plan.keyboard !== reviewed.keyboard || !plan.confirmation) {
+                    rejectPreparation()
+                    return
+                }
+                // InstallClient independently validates the canonical phrase and the
+                // full layout, pins the D-Bus owner and seals the credentials.
+                pending = false
+                const sent = pages.host.installClient.startFromUi(plan.confirmation, userSecret.text, rootSecret.text)
+                clearSecrets()
+                pages.host.productionPreparing = false
+                if (!sent) { rejectPreparation(); return }
+                pages.host.qaStarted = true
+                pages.host.navigate(7)
+                pages.host.finishQaIfTerminal()
+            }
+            Connections {
+                target: pages.host.installClient
+                function onChanged() { if (realForm.pending) Qt.callLater(realForm.processPlan) }
+            }
+            PageHeading {
+                Layout.fillWidth: true
+                tokens: pages.tokens
+                title: pages.t("Apagar disco e instalar PrataOS?", "Erase disk and install PrataOS?")
+                subtitle: pages.t("Confira o destino e defina senhas diferentes para a conta e root.", "Review the target and set different account and root passwords.")
+            }
+            Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                text: (realForm.reviewed.model || "") + " · "
+                    + (Number(realForm.reviewed.sizeBytes || 0) / 1e9).toLocaleString(Qt.locale(), "f", 2) + " GB\n"
+                    + (realForm.reviewed.deviceId || "") + "\n"
+                    + (realForm.reviewed.hostname || "") + " · " + (realForm.reviewed.fullName || "")
+                    + " (" + (realForm.reviewed.user || "") + ")" + "\n"
+                    + pages.t("Teclado: ", "Keyboard: ") + ({"br": "Português (ABNT2)",
+                        "us": pages.t("Inglês (EUA)", "English (US)"),
+                        "us-intl": pages.t("Inglês (EUA Internacional)", "English (US International)")}[realForm.reviewed.keyboard] || "")
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: pages.t("GPT · EFI de 2,15 GB · Btrfs no restante do disco", "GPT · 2.15 GB EFI · Btrfs on the remaining disk")
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: pages.tokens.warning
+                text: pages.t("Todos os dados neste disco serão apagados permanentemente.", "All data on this disk will be permanently erased.")
+            }
+            CheckBox {
+                id: consent
+                objectName: "productionConsent"
+                Layout.fillWidth: true
+                enabled: !realForm.pending
+                text: pages.t("Confirmo que os dados serão apagados.", "I confirm that the data will be erased.")
+                Accessible.name: text
+                // Keep native keyboard and screen-reader behavior; wrap the label.
+                contentItem: Text {
+                    text: consent.text
+                    color: pages.tokens.ink
+                    font: consent.font
+                    wrapMode: Text.WordWrap
+                    leftPadding: consent.indicator.width + consent.spacing
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+            Label { text: pages.t("Senha do usuário", "User password") }
+            FormField {
+                id: userSecret
+                Layout.fillWidth: true
+                enabled: !realForm.pending
+                tokens: pages.tokens
+                objectName: "qaUserPassword"
+                Accessible.name: pages.t("Senha do usuário", "User password")
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                maximumLength: 1024
+            }
+            Label { text: pages.t("Senha de root", "Root password") }
+            FormField {
+                id: rootSecret
+                Layout.fillWidth: true
+                enabled: !realForm.pending
+                tokens: pages.tokens
+                objectName: "qaRootPassword"
+                Accessible.name: pages.t("Senha de root", "Root password")
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                maximumLength: 1024
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: realForm.localRejected || !pages.host.productionTargetValid
+                color: pages.tokens.error
+                wrapMode: Text.WordWrap
+                text: !pages.host.productionTargetValid
+                    ? pages.t("O destino mudou ou não está disponível. Volte e revise a seleção.", "The target changed or is unavailable. Go back and review your selection.")
+                    : pages.t("Não foi possível preparar ou iniciar o plano. Revise os dados antes de confirmar novamente.", "Could not prepare or start the plan. Review the details before confirming again.")
+            }
+        }
+    }
+    Component {
+        id: qaReview
+        ColumnLayout {
+            id: qaForm
+            spacing: 9
+            readonly property var plan: pages.host.installClient?.review ?? ({})
+            readonly property bool ready: pages.host.qaStatus === "ready"
+            readonly property bool valid: ready && userSecret.text.length > 0 && rootSecret.text.length > 0
+                                           && userSecret.text !== rootSecret.text
+            property bool localRejected: false
+            onValidChanged: pages.host.qaCredentialsValid = valid
+            Component.onCompleted: pages.host.qaCredentialsValid = valid
+            Component.onDestruction: pages.host.qaCredentialsValid = false
+            function clearSecrets() { userSecret.clear(); rootSecret.clear() }
+            function submit(): bool {
+                if (!valid || !pages.host.qaConfirmationMatches) return false
+                const accepted = pages.host.installClient.startFromUi(pages.host.confirmation, userSecret.text, rootSecret.text)
+                clearSecrets()
+                localRejected = !accepted
+                return accepted
+            }
+            Connections {
+                target: pages.host.installClient
+                function onChanged() { if (!qaForm.ready) qaForm.clearSecrets() }
+            }
+            PageHeading {
+                Layout.fillWidth: true
+                tokens: pages.tokens
+                title: pages.host.realInstall ? pages.t("Revisão da instalação", "Installation review") : pages.t("Revisão de instalação QA", "QA installation review")
+                subtitle: qaForm.ready ? (pages.host.realInstall
+                    ? pages.t("Confira o destino, digite a frase exata e defina senhas diferentes para a conta e root.", "Check the target, enter the exact phrase and set different account and root passwords.")
+                    : pages.t("Confira o destino e digite a frase exata. Use senhas fictícias.", "Check the target and enter the exact phrase. Use fictional passwords."))
+                    : pages.host.qaStatus === "preparing" ? pages.t("Preparando plano…", "Preparing plan…")
+                    : pages.host.qaStatus === "expired" ? pages.t("Plano expirado. Volte às opções.", "Plan expired. Go back to options.")
+                    : pages.t("Plano indisponível. Volte às opções.", "Plan unavailable. Go back to options.")
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: qaForm.ready
+                objectName: "qaPlanDetails"
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                text: (qaForm.plan.model || "") + "\n" + (qaForm.plan.deviceId || "") + " · "
+                    + (qaForm.plan.sizeBytes ?? "") + " B\nEFI: " + (qaForm.plan.espBytes ?? "") + " B\n"
+                    + (qaForm.plan.layout?.join(" · ") ?? "") + "\n" + (qaForm.plan.hostname || "") + " · " + (qaForm.plan.user || "")
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: qaForm.ready
+                color: pages.tokens.warning
+                wrapMode: Text.WordWrap
+                text: pages.host.realInstall
+                    ? pages.t("ATENÇÃO: todos os dados do disco selecionado serão apagados. Não desligue o computador durante a instalação.", "WARNING: all data on the selected disk will be erased. Do not power off during installation.")
+                    : pages.t("Na instalação real, este destino será formatado. Este ensaio não grava discos.", "A real installation would format this target. This test does not write disks.")
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: qaForm.ready
+                textFormat: Text.PlainText
+                objectName: "qaPhrase"
+                wrapMode: Text.WrapAnywhere
+                text: qaForm.plan.confirmation || ""
+            }
+            FormField {
+                Layout.fillWidth: true
+                visible: qaForm.ready
+                tokens: pages.tokens
+                objectName: "qaConfirmation"
+                Accessible.name: pages.t("Frase de confirmação", "Confirmation phrase")
+                placeholderText: Accessible.name
+                text: pages.host.confirmation
+                onTextEdited: pages.host.confirmation = text
+            }
+            Label { visible: qaForm.ready; text: (pages.host.realInstall ? pages.t("Senha do usuário", "User password") : pages.t("Senha fictícia do usuário", "Fictional user password")) }
+            FormField {
+                id: userSecret
+                Layout.fillWidth: true
+                visible: qaForm.ready
+                tokens: pages.tokens
+                objectName: "qaUserPassword"
+                Accessible.name: (pages.host.realInstall ? pages.t("Senha do usuário", "User password") : pages.t("Senha fictícia do usuário", "Fictional user password"))
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                maximumLength: 1024
+            }
+            Label { visible: qaForm.ready; text: (pages.host.realInstall ? pages.t("Senha de root", "Root password") : pages.t("Senha fictícia de root", "Fictional root password")) }
+            FormField {
+                id: rootSecret
+                Layout.fillWidth: true
+                visible: qaForm.ready
+                tokens: pages.tokens
+                objectName: "qaRootPassword"
+                Accessible.name: (pages.host.realInstall ? pages.t("Senha de root", "Root password") : pages.t("Senha fictícia de root", "Fictional root password"))
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                maximumLength: 1024
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: qaForm.ready && qaForm.localRejected
+                color: pages.tokens.error
+                wrapMode: Text.WordWrap
+                text: pages.t("Credenciais ou confirmação recusadas localmente. Revise os campos.", "Credentials or confirmation rejected locally. Review the fields.")
+            }
+        }
+    }
+    Component {
+        id: qaProgress
+        ColumnLayout {
+            spacing: 10
+            PageHeading {
+                Layout.fillWidth: true
+                tokens: pages.tokens
+                title: pages.host.realInstall ? pages.t("Instalando o PrataOS", "Installing PrataOS") : pages.t("Execução de QA", "QA execution")
+                subtitle: pages.host.qaStatus === "starting" ? pages.t("Aguardando resposta do serviço…", "Waiting for service reply…")
+                    : (pages.host.realInstall
+                       ? pages.t("Acompanhando as fases do instalador. Não desligue o computador.", "Tracking installer phases. Do not power off.")
+                       : pages.t("Acompanhando as fases informadas pelo serviço de QA.", "Tracking phases reported by the QA service."))
+            }
+            Label {
+                Layout.fillWidth: true
+                objectName: "qaPhaseCount"
+                text: pages.t("Fases recebidas: %1 de 7", "Phases received: %1 of 7").arg((pages.host.installClient?.phases ?? []).length)
+                wrapMode: Text.WordWrap
+            }
+            Repeater {
+                model: pages.host.installClient?.phases ?? []
+                delegate: Label {
+                    required property string modelData
+                    Layout.fillWidth: true
+                    text: pages.phaseLabel(modelData)
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
+    }
+    Component {
+        id: qaResult
+        ColumnLayout {
+            spacing: 10
+            PageHeading {
+                Layout.fillWidth: true
+                tokens: pages.tokens
+                title: {
+                    switch (pages.host.qaStatus) {
+                    case "succeeded": return pages.host.realInstall ? pages.t("Instalação concluída", "Installation complete") : pages.t("QA concluído", "QA complete")
+                    case "rejected": return pages.t("Solicitação recusada", "Request rejected")
+                    case "failed": return pages.host.realInstall ? pages.t("Falha na instalação", "Installation failed") : pages.t("Execução QA falhou", "QA execution failed")
+                    default: return pages.t("Resultado indeterminado", "Indeterminate result")
+                    }
+                }
+                subtitle: pages.host.qaStatus === "succeeded"
+                    ? (pages.host.realInstall
+                       ? pages.t("O serviço confirmou as sete fases da instalação. Feche o instalador. O boot do sistema instalado ainda deve ser verificado.", "The service confirmed all seven installation phases. Close the installer. Boot of the installed system still needs verification.")
+                       : pages.t("O serviço confirmou as sete fases. Nenhuma instalação real foi executada.", "The service confirmed all seven phases. No real installation was performed."))
+                    : (pages.host.realInstall
+                       ? pages.t("Não reinicie nem repita a operação. O destino pode estar parcialmente modificado. Verifique o estado antes de prosseguir.", "Do not reboot or retry the operation. The target may be partially modified. Verify its state before proceeding.")
+                       : pages.t("Não reinicie nem repita a operação automaticamente. Encerre este ensaio.", "Do not reboot or automatically retry the operation. Close this test."))
+            }
+            Label {
+                Layout.fillWidth: true
+                objectName: "qaResultCode"
+                wrapMode: Text.WordWrap
+                visible: !pages.host.realInstall || (pages.host.qaStatus !== "succeeded")
+                text: pages.host.installClient?.errorCode || pages.host.qaStatus
             }
         }
     }

@@ -42,6 +42,45 @@ Item {
         }
     }
 
+    QtObject {
+        id: qaClient
+        property string status: "idle"
+        property var review: ({})
+        property var phases: []
+        property string errorCode: ""
+        property int starts: 0
+        signal changed()
+        function applyKeyboard(index) { return index >= 0 && index <= 2 }
+        function prepare(device, size, hostname, user, fullName, keyboard) {
+            review = {deviceId: device, sizeBytes: size, espBytes: 2147483648,
+                model: "QA virtual fixture", hostname: hostname, user: user, fullName: fullName, keyboard: keyboard,
+                confirmation: "FORMATAR " + device + " " + size, layout: ["gpt", "fat32", "btrfs"]}
+            status = "ready"
+            changed()
+            return true
+        }
+        function discardReview() {
+            if (status === "starting" || status === "running") return
+            status = "idle"
+            review = ({})
+            changed()
+        }
+        function startFromUi(phrase, userSecret, rootSecret) {
+            if (status !== "ready" || phrase !== review.confirmation || userSecret !== "qa-user" || rootSecret !== "qa-root") return false
+            starts++
+            review = ({})
+            status = "starting"
+            changed()
+            return true
+        }
+        function publish(next, history, code) {
+            phases = history
+            errorCode = code
+            status = next
+            changed()
+        }
+    }
+
     TestCase {
         name: "PrataWizard"
         when: windowShown
@@ -53,6 +92,20 @@ Item {
             wizard.simulation.tickInterval = 40
             wizard.simulation.outcome = ""
             wizard.simulation.tick = 0
+            wizard.installClient = null
+            wizard.productionInstall = false
+            wizard.qaStarted = false
+            wizard.productionPreparing = false
+            wizard.productionReview = ({})
+            wizard.qaCredentialsValid = false
+            wizard.installUser = ""
+            wizard.fullName = ""
+            wizard.keyboardApplied = false
+            qaClient.status = "idle"
+            qaClient.review = ({})
+            qaClient.phases = []
+            qaClient.errorCode = ""
+            qaClient.starts = 0
             wizard.setup = false
             wizard.inventory = null
             wizard.english = false
@@ -208,6 +261,115 @@ Item {
             compare(wizard.disks.length, 0)
             wizard.advance()
             verify(!wizard.simulation.timer.running)
+        }
+
+        function test_qaFlow_data() {
+            return [{tag: "success", terminal: "succeeded", code: "-"},
+                    {tag: "failed", terminal: "failed", code: "deploy_failed"},
+                    {tag: "rejected", terminal: "rejected", code: ""},
+                    {tag: "indeterminate", terminal: "indeterminate", code: "outcome_unconfirmed"},
+                    {tag: "production-success", terminal: "succeeded", code: "-", production: true},
+                    {tag: "production-rejected", terminal: "rejected", code: "", production: true},
+                    {tag: "production-indeterminate", terminal: "indeterminate", code: "outcome_unconfirmed", production: true}]
+        }
+        function test_qaFlow(data) {
+            engineInventory.publish("ready", {uefi: true, liveMediaVerified: true, disks: [
+                {name: "QA virtual fixture", size: "68.72 GB", capacityBytes: 68719476736, kind: "nvme", key: "fixture", state: "ready"}
+            ]})
+            wizard.inventory = engineInventory
+            wizard.installClient = qaClient
+            wizard.productionInstall = data.production === true
+            compare(wizard.realInstall, data.production === true)
+            if (data.production) {
+                wizard.setPage(1)
+                wizard.selectKeyboard(2)
+                verify(wizard.keyboardApplied)
+                compare(wizard.keyboardId, "us-intl")
+            }
+            suite.width = 640
+            suite.height = 360
+            wizard.setPage(4)
+            wizard.diskIndex = 0
+            next()
+            compare(wizard.page, 5)
+            fill("hostname", "prata-qa")
+            fill("installUser", "root")
+            verify(!wizard.primaryButton.enabled)
+            fill("installUser", "prataqa")
+            if (data.production) {
+                verify(!wizard.primaryButton.enabled)
+                fill("fullName", "Prata QA")
+                compare(wizard.fullName, "Prata QA")
+            }
+            next()
+            compare(wizard.page, 6)
+            if (data.production) {
+                compare(qaClient.status, "idle") // No plan while reviewing.
+                verify(!findChild(wizard, "qaConfirmation"))
+                const consent = findChild(wizard, "productionConsent")
+                verify(consent !== null)
+                fill("qaUserPassword", "qa-user")
+                fill("qaRootPassword", "qa-root")
+                verify(!wizard.primaryButton.enabled)
+                // Even an expired old plan does not discard form data.
+                qaClient.publish("expired", [], "")
+                compare(findChild(wizard, "qaUserPassword").text, "qa-user")
+                consent.forceActiveFocus()
+                keyClick(Qt.Key_Space)
+                verify(consent.checked)
+                verify(wizard.primaryButton.enabled)
+                // Failed local submission clears credentials and consent.
+                fill("qaRootPassword", "wrong")
+                next()
+                tryCompare(consent, "checked", false)
+                compare(wizard.page, 6)
+                compare(qaClient.starts, 0)
+                compare(findChild(wizard, "qaUserPassword").text, "")
+                compare(findChild(wizard, "qaRootPassword").text, "")
+                fill("qaUserPassword", "qa-user")
+                fill("qaRootPassword", "qa-root")
+                consent.forceActiveFocus()
+                keyClick(Qt.Key_Space)
+                verify(wizard.primaryButton.enabled)
+                next()
+                tryCompare(wizard, "page", 7)
+            } else {
+                compare(qaClient.status, "ready")
+                fill("qaConfirmation", "wrong")
+                fill("qaUserPassword", "qa-user")
+                fill("qaRootPassword", "qa-root")
+                verify(!wizard.primaryButton.enabled)
+                fill("qaConfirmation", qaClient.review.confirmation)
+                verify(wizard.primaryButton.enabled)
+                fill("qaRootPassword", "wrong")
+                next()
+                compare(wizard.page, 6)
+                compare(qaClient.starts, 0)
+                compare(findChild(wizard, "qaUserPassword").text, "")
+                compare(findChild(wizard, "qaRootPassword").text, "")
+                fill("qaUserPassword", "qa-user")
+                fill("qaRootPassword", "qa-root")
+                next()
+            }
+            compare(qaClient.starts, 1)
+            compare(wizard.page, 7)
+            verify(!wizard.backButton.enabled)
+            verify(!wizard.primaryButton.enabled)
+            wizard.advance()
+            compare(qaClient.starts, 1)
+            verify(!wizard.simulation.timer.running)
+            const phases = ["validate", "verify_media", "storage", "deploy", "configure", "boot", "finalize"]
+            if (data.terminal !== "rejected") {
+                qaClient.publish("running", phases.slice(0, 2), "-")
+                verify(findChild(wizard, "qaPhaseCount").text.includes("2"))
+            }
+            qaClient.publish(data.terminal, data.terminal === "succeeded" ? phases :
+                             data.terminal === "rejected" ? [] : phases.slice(0, 4), data.code)
+            tryCompare(wizard, "page", 8)
+            compare(findChild(wizard, "qaResultCode").text, data.code || data.terminal)
+            wizard.setPage(4)
+            compare(wizard.page, 8)
+            compare(qaClient.starts, 1)
         }
 
         function test_diskCardsAdapt() {

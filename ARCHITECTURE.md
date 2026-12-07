@@ -114,11 +114,13 @@ Cadeia existente: `build/build-stage4.sh` prepara rootfs higienizado; `build/bui
 | Artefato | Identidade e escopo de validação |
 |---|---|
 | Core/Recovery originais | `artifacts/iso/`; Core de 833 registros, com Kate; preservadas imutáveis. Regressões 03.5/03.6 pendentes. |
-| Nova Core | `artifacts/iso/new.20261205/`; 828 registros, sem Kate. Integridade e verificações estáticas aprovadas; homologação C03 pendente. |
+| Nova Core | `artifacts/iso/new.20261205/`; 828 registros, sem Kate. Integridade e verificações estáticas aprovadas; homologação C03 parcial: payload instalado e boot K1 via E6; demais ensaios pendentes. |
 | Full candidata | `artifacts/iso/new.20261205-full/`; 853 registros. Build/integridade aprovados; C02.1 e v0.3 pendentes. |
-| Live gráfica QA | Mídia independente de 02.4, construída da Core original, K0, material de confiança exclusivo de QA; QA v2 homologada nos três cenários, N.7 pendente; sem promoção de produção. |
+| Live gráfica QA | Mídia independente de 02.4, construída da Core original, K0, material de confiança exclusivo de QA; QA v2 homologada nos três cenários, encerramento formal da 02.4 (ressalvas documentais preservadas); sem promoção de produção. |
 
-A ISO QA foi gerada em 06/12 (`gentoo-performance-qa-live-amd64.iso`, SHA-256 `f1f65dee7a1280024dbf3b28b7f0dce5e126f7aa4b48874a0ccb976c1ced610e`) usando `build/build-qa-live.sh` e `config/qa-live/`. O log comprova hashes dos insumos/payload, assinatura QA, geração de SquashFS e El Torito UEFI; não comprova boot, sessão gráfica ou autenticação real. Verificar publicação e cópia antes de uso. A mídia usa a Core original assinada para QA, não a nova Core ou a Full. Nenhuma conta, credencial, chave de confiança exclusiva de QA ou console administrativo de QA deve entrar na produção. Não confundir a assinatura QA com a confiança oficial bloqueada em 02.3.
+A ISO QA foi gerada em 06/12 (`gentoo-performance-qa-live-amd64.iso`, SHA-256 `f1f65dee7a1280024dbf3b28b7f0dce5e126f7aa4b48874a0ccb976c1ced610e`) usando `build/build-qa-live.sh` e `config/qa-live/`. O log comprova hashes dos insumos/payload, assinatura QA, geração de SquashFS e El Torito UEFI; não comprova boot, sessão gráfica ou autenticação real. Verificar publicação e cópia antes de uso. A mídia usa a Core original assinada para QA, não a nova Core ou a Full. Nenhuma conta, credencial, chave de confiança exclusiva de QA ou console administrativo de QA deve entrar na produção. Não confundir a assinatura QA com a confiança oficial posteriormente validada em 02.3 (ver relatório 02.8).
+
+**Core integrada E6 (07/12):** mídia de homologação separada, com payload oficial da candidata de 05/12, K0 Live e instalação K1. Não substitui Core/Recovery publicadas ou Full. Ver `docs/homologacao-core-02.8.md`.
 
 ### 5.1 Installer e Engine (contrato preservado)
 
@@ -133,13 +135,15 @@ flowchart LR
     E -->|fases e resultado| U
 ```
 
-UI não roda como root nem executa shell arbitrário. Engine controla autorização, planos e execução. Preservar XML D-Bus, `GetInventory`, `Prepare`, `StartTest`, ação Polkit específica de gravação, contrato `--preflight` e `--execute-plan-v1`, sem ampliar operações arbitrárias. A implementação real do caminho de gravação via Engine/UI ainda deve cumprir v0.2.
+UI não roda como root nem executa shell arbitrário. Engine controla autorização, planos e execução. Preservar XML D-Bus, `GetInventory`, `Prepare`, `StartTest`, ação Polkit específica de gravação, contrato `--preflight` e `--execute-plan-v1`, sem ampliar operações arbitrárias. O caminho real de gravação via Engine/UI foi demonstrado em 02.8; recusas e interrupção ainda devem cumprir v0.2.
 
-Inventário rejeita destino sem identidade persistente, mídia live não atribuível, fora de UEFI, disco ocupado/assinaturas ou espaço insuficiente. Conferir modelo, WWN/serial, bytes e `diskseq`; proteger mídia e dependências; plano vinculado ao remetente, expiração, uso único e confirmação exata; revalidar após autorização e sob lock compartilhado antes de gravar. Senhas transitam pelo canal privado previsto, nunca argv/logs/eventos. Diagnósticos em stderr; protocolo de stdout `PRATA_EXECUTOR_V1` com fases ordenadas `validate`, `verify_media`, `storage`, `deploy`, `configure`, `boot`, `finalize`. `done` mais exit 0 é sucesso; EOF, divergência e perda de serviço são indeterminados, nunca sucesso automático. Não repetir operações de escrita após falha sem revalidação e ação humana.
+Inventário rejeita destino sem identidade persistente, mídia live não atribuível, fora de UEFI, disco ocupado/assinaturas ou espaço insuficiente. Conferir modelo, WWN/serial, bytes e `diskseq`; proteger mídia e dependências; plano vinculado ao remetente, prazo de reivindicação inicial, uso único e confirmação interna exata; revisão gráfica sem prazo e plano criado no clique de confirmação; plano reivindicado não expira pelo TTL durante Polkit; revalidar após autorização e sob lock compartilhado antes de gravar. Senhas transitam pelo canal privado previsto, nunca argv/logs/eventos. Diagnósticos em stderr; protocolo de stdout `PRATA_EXECUTOR_V1` com fases ordenadas `validate`, `verify_media`, `storage`, `deploy`, `configure`, `boot`, `finalize`. `done` mais exit 0 é sucesso; EOF, divergência e perda de serviço são indeterminados, nunca sucesso automático. Não repetir operações de escrita após falha sem revalidação e ação humana.
 
 Preservar PoC v0.1, 56 golden screenshots e acessibilidade. v0.2 entrega instalação em disco vazio; v0.3 Full; v1.0 Prata Setup antes do primeiro login SDDM, conta local idempotente, sem credenciais temporárias de QA. Fonte detalhada: `docs/prata-installer-v0.1.md` e `docs/prata-installer-v0.2.md`.
 
-**Estado de integração (06/12/2026):** 02.1 e 02.2 concluídas. 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. 02.6–02.10 e v0.3/v1.0 continuam sujeitos aos critérios normativos. Preservar os 18 incrementos históricos. O gate de integração Full continua no ROADMAP.
+**Estado de integração (07/12/2026):** 02.8 concluída no VMware com ISO E6, sete fases, boot K1 e login. 02.9/02.10 pendentes; gate Full preservado. Ver `docs/homologacao-core-02.8.md`.
+
+**Contrato E6:** `PrepareInstall(stssss)` recebe ID, capacidade, hostname, login, nome completo e teclado; `StartInstall(ssbh)` usa confirmação interna e credenciais em memfd selado, com pipe privado ao executor. O usuário confirma a destruição visualmente. `--system` não habilita gravação real; `--system-install` foi ativado temporariamente na VM autorizada. Nome completo separado do login; layout Live via Plasma, persistência a verificar no sistema instalado. Não relaxar Polkit globalmente; uma política Live sem senha adicional ainda é proposta e deve limitar a autoridade da sessão e resistir a clientes indevidos, inclusive processos sob o mesmo UID.
 
 ### 5.2 Armazenamento e recuperação
 

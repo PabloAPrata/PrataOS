@@ -6,7 +6,7 @@ para a futura tela de instalação (GUI) ou para adoção de um instalador conso
 Inclui a validação do primeiro boot do sistema instalado e a resolução do problema
 de conectividade NAT no host Windows.
 
-**Última atualização: 06/12/2026.** As seções 1–10 preservam a rodada histórica de instalação CLI de 04/12; as seções 11–13 descrevem a infraestrutura atual e os próximos ensaios. A nova Core de 828 registros foi construída e passou nas verificações estáticas (A04/A05), mas sua homologação funcional C03 continua pendente. O Live gráfico de QA foi construído em 02.4-I; próximo checkpoint: 02.4-J.
+**Última atualização: 07/12/2026.** Preservam-se as rodadas históricas CLI e QA de 04–06/12. A Core candidata foi instalada por meio da ISO integrada E6 em VM isolada; C03 permanece parcial. Ver [relatório 02.8](homologacao-core-02.8.md) e ROADMAP para os checkpoints atuais.
 
 ## 1. Preparação
 
@@ -461,4 +461,8 @@ Registrar identidade do dispositivo, operações e setores escritos antes/depois
 
 ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. A mídia v2 está em `artifacts/iso/qa-live-polkit-v2/`, SHA-256 `6a2a5254a7e01d5ca0156abd5c2bb770c7e1b4c8219a17d01e255ad7209d2ae3`. VM Prata QA Live: UEFI, 8 vCPU, 12 GiB aproximadamente, rede desconectada; `/dev/sda` VMDK de 32 GiB, `/dev/sdb` `scsi_debug` de 9 GiB, `/dev/sr0` ISO no ensaio final. `plasmaqa` executou os três cenários em sessão Wayland local ativa. O primeiro boot da v2 foi interrompido por travamento do VMware antes da coleta final; a VM voltou após encerrar o processo VMX residual e reiniciar VMAuthdService no Windows com as demais VMs paradas/suspensas. Causa original não determinada. Após novo boot, os três resultados e os contadores antes/depois foram capturados. Não houve coleta do journal final; a regressão anterior com overlay possui logs. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.
 
-02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada.
+Registro histórico de 06/12, anterior ao encerramento formal: 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada.
+
+## Atualização — Core integrada E6 (07/12/2026)
+
+VM `PrataOS-Core-028`, UEFI, 4 vCPUs, 8 GiB, VMDK SCSI dedicado 80 GiB, sem rede. `disk.EnableUUID = "TRUE"` permitiu ID persistente. Instalação autorizada no VMDK novo, `--system-install` temporário, sete fases e boot K1 sem ISO. Preservar VM e discos históricos; novos ensaios 02.9/02.10 em discos descartáveis separados. As instruções históricas de QA acima não autorizam novas escritas. Ver relatório 02.8 para hashes e limites.

@@ -90,6 +90,10 @@ mount -o subvolid=5 "$btrfs_partition" "$top"
 for name in root home games ai render cache snapshots swap; do
     btrfs subvolume create "$top/@$name"
 done
+# The executor uses umask 077. Set system mountpoint modes explicitly.
+chmod 0755 "$top/@root" "$top/@home" "$top/@games" "$top/@ai" \
+    "$top/@render" "$top/@cache"
+chmod 0700 "$top/@snapshots" "$top/@swap"
 chattr +C "$top/@swap"
 sync
 lsblk -o PATH,PARTUUID,UUID,FSTYPE "$disk"

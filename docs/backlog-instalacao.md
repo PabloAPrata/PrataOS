@@ -22,6 +22,12 @@ Cobre duas categorias:
 | ID | Título | Categoria | Prioridade | Status | Perfil | Fase |
 | --- | --- | --- | --- | --- | --- | --- |
 | BL-001 | Ícone inválido no painel e notificação de pasta de aplicativos desconhecida após primeiro login | bug | P2 | corrigido | virtual | primeiro login pós-instalação |
+| BL-002 | Autorização adicional no Live | UI/UX | P1 | em análise | virtual | confirmação |
+| BL-003 | dosfstools na composição permanente | bug | P0 | em análise | virtual | build Live |
+| BL-004 | Permissões Btrfs e regressão da configuração | bug | P0 | em análise | virtual | configure |
+| BL-005 | Tela de login e identidade visual | UI/UX | P2 | aberto | virtual/physical | login/desktop |
+| BL-006 | Persistência do teclado instalado e bloqueio Live | bug | P1 | em análise | virtual | live/login |
+| BL-007 | Mensagens de falha do executor | UI/UX | P2 | aberto | virtual | execução |
 
 ## Entradas
 
@@ -63,3 +69,23 @@ Cobre duas categorias:
   na Testing VM. O perfil físico (K2) também segue pendente.
 
 <!-- Copiar o bloco acima para BL-002, BL-003, ... e atualizar a tabela de resumo -->
+
+### BL-002 — Autorização adicional no Live
+- **Status:** em análise; P1; virtual/K0; confirmação de instalação. O diálogo Polkit pede a senha root da sessão Live, distinta da conta de destino. Operador solicitou eliminar essa etapa na release. Proposta: autoridade restrita a instalação local explicitamente confirmada, sem elevar UI, sem desabilitar Polkit globalmente, sem senha de QA distribuída. Definir ameaça de processos do mesmo UID e testar recusas antes de aprovar.
+
+### BL-003 — dosfstools na composição permanente
+- **Status:** em análise; P0; virtual/K0; build Live. E5 falhou com `storage_failed` e `mkfs.fat` ausente. E6 integra o binário verificado e a checagem de ferramentas; instalação passou. Falta incluir pacote e checagens no pipeline oficial/reproduzível e registrar procedência. Sem commit de correção informado.
+
+### BL-004 — Permissões Btrfs e regressão da configuração
+- **Status:** em análise; P0; virtual/K0→K1. E5 apresentou `configuration_failed` e @home 0700 root:root; E6 corrigiu modos de diretórios/subvolumes e a instalação/login passaram. Manter regressão no pipeline e referenciar commit quando existir; não reabrir 02.8 por padrão.
+
+### BL-005 — Tela de login e identidade visual
+- **Status:** aberto; P2; virtual/physical; K1/K2. Greeter SDDM existente mostra nome completo truncado. Operador deseja refinar login e identidade visual. Requisitos e protótipos ainda a aprovar; não pressupor tema, paleta ou alterações em GRUB/Plymouth/Plasma. Preservar acessibilidade e login funcional; regressão visual em 1.0.4/1.0.5.
+
+### BL-006 — Persistência do teclado e bloqueio Live
+- **Status:** em análise; P1; virtual/K0/K1. E5/E6 demonstraram seleção EUA Internacional e digitação de “Coração”; atalhos e conversão GB observados. Configuração de suspensão/bloqueio integrada, mas ensaio de inatividade e persistência de teclado no login/sessão instalada não registrados. Validar antes da release.
+
+### BL-007 — Mensagens de falha do executor
+- **Status:** aberto; P2; virtual/K0. `storage_failed` e `configuration_failed` não identificavam a suboperação na UI; stderr é suprimido por segurança. Propor diagnósticos sanitizados por etapa, sem credenciais, e distinguir recusa sem escrita de estado parcialmente modificado. Testar mensagens e recuperação.
+
+Evidências e histórico de BL-002–007: [homologação Core 02.8](homologacao-core-02.8.md). Os estados não usam `corrigido` sem referência de commit/PR, conforme regra do backlog; isso não invalida os ensaios E6.

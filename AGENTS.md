@@ -58,14 +58,15 @@ Estados do ROADMAP: `validado` (aceite satisfeito no ambiente e escopo registrad
 
 ## 6. Estado de referência e proteção dos artefatos
 
-Referência datada de 06/12/2026, não um segundo roadmap. Consultar `ROADMAP.md` para o estado mais recente. A fase A está operacionalmente encerrada, com pendências explicitamente transferidas; não reiniciar A01–A06. Frente prioritária: Installer v0.2. 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. 02.3 continua bloqueada pela confiança oficial. C02.1 é frente secundária, parcial; não iniciar automaticamente. K3 e os seis pilares não bloqueiam a primeira Full funcional.
+Referência datada de 07/12/2026, não um segundo roadmap. Consultar `ROADMAP.md` para o estado mais recente. Fase A operacionalmente encerrada; não reiniciar A01–A06. 02.3–02.8 concluídas no escopo registrado; 02.4 formalmente encerrada por decisão do operador. Preservar VM E6. Próximo checkpoint funcional 02.9, depois 02.10 e Full; C02.1 parcial. K3 e os seis pilares não bloqueiam a primeira Full funcional. O operador solicitou consolidação documental e levantamento de identidade visual; não iniciar alterações visuais sem requisitos e aprovação.
 
 | Artefato | Identidade / limite da evidência |
 |---|---|
 | Core/Recovery publicadas | `artifacts/iso/`; Core original de 04/12 com 833 registros e Kate; imutáveis; regressão 03.5/03.6 pendente. |
-| Nova Core | `artifacts/iso/new.20261205/`; 828 registros, nove apps, sem Kate; integridade e auditoria estática aprovadas; C03 pendente. |
+| Nova Core | `artifacts/iso/new.20261205/`; 828 registros, nove apps, sem Kate; integridade e auditoria estática aprovadas; C03 parcial (payload instalado via E6). |
 | Full candidata | `artifacts/iso/new.20261205-full/`; 853 registros; build e integridade aprovados; C02.1 e integração v0.3/homologação pendentes. |
-| Live gráfica QA | Mídia separada, baseada na Core original assinada para QA; QA v2 homologada em simulação, com patches integrados; N.7 pendente. |
+| Live gráfica QA | Mídia separada, baseada na Core original assinada para QA; QA v2 homologada em simulação; 02.4 formalmente encerrada por decisão do operador, limites preservados. |
+| Core integrada QA E6 | Instalação offline, sete fases, boot K1 e login em VMware; preservar VM e ISO. Ver `docs/homologacao-core-02.8.md`. |
 
 Lista canônica Core: Konsole, Dolphin, Ark, Spectacle, Gwenview, plasma-nm, plasma-pa, KScreen e KInfoCenter. Preservar Steam Flatpak, Firefox, ArtCraft e composição Full aprovada; IA local não é pacote padrão autorizado. Não confundir presença de Plasma no payload com desktop no ambiente Live; Full candidata CLI não equivale à Full definitiva gráfica.
 
@@ -133,6 +134,6 @@ Ordem de preferência: Bash local → SSH no guest autorizado → SCP para arqui
 
 Em português, de forma objetiva: **Status**, **Alterações**, **Testes** (comandos, resultados, ambiente e testes não executados), **Evidências** (caminhos, hashes ou logs), **Chamadas** (quando aplicável), **Pendências** e **Próximo checkpoint**. Para tarefas pequenas, use resposta proporcional ao escopo. Diferencie evidência observada de hipótese; nunca declare aprovação sem cumprir o aceite. Se houver bloqueio, preserve evidências e informe a menor intervenção necessária. Não inicie o próximo checkpoint ao terminar o atual.
 
-### Registro de continuidade — 02.4-N.6
+### Registro de continuidade — 07/12/2026
 
-02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites. Não repetir automaticamente a regressão já demonstrada. Não tratar material QA como oficial, não remover os patches de cancelamento e não executar gravação real na 02.5 sem os gates normativos. Antes de fechar N.7, conferir os artefatos locais e registrar o journal final ausente.
+02.8 concluída com instalação real offline, boot K1 e login. Não reabrir 02.4, 02.5-G, 02.6, 02.7 ou 02.8 por padrão. Próximo checkpoint funcional: 02.9. Manter limites de evidência da 02.4 e não tratar a chave QA como oficial. Não promover E6 a release, não usar a VM de referência para testes destrutivos; utilizar outro VMDK descartável autorizado. Não remover proteções para eliminar o diálogo administrativo: a política Live final deve ser especificada e testada, sem credenciais de QA. Ver `docs/homologacao-core-02.8.md` e `ROADMAP.md`.

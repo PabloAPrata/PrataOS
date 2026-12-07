@@ -245,11 +245,11 @@ A [política do instalador](../installer/interfaces/polkit/org.prataos.installer
 
 No barramento de teste, após uma simulação aprovada, a autoridade registrou zero consultas à ação de gravação. Uma consulta separada à ação de gravação exigiu autenticação e distinguiu recusa, cancelamento e aprovação. A verificação do contrato D-Bus conferiu também os dois IDs e os padrões da política, sem vínculo de autorização entre as ações. O Engine passa a solicitar a ação de gravação no fluxo de instalação quando o launcher for ligado na tarefa 02.5.
 
-## Estado atual · 06/12/2026
+## Histórico da 02.4 · 06/12/2026
 
 Os 18 incrementos acima permanecem como histórico de implementação e evidência. Os IDs e critérios de aceite das tarefas v0.2, v0.3 e v1.0 abaixo permanecem normativos. O `ROADMAP.md` concentra prioridades, dependências e estados atuais; esta seção registra a evolução técnica da tarefa 02.4.
 
-**Estado atual (06/12/2026):** 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.
+**Estado histórico (06/12/2026):** 02.4-N encerrada operacionalmente por decisão explícita do operador, com ressalvas documentais. N.1–N.5 validadas; N.6 atualizada documentalmente, aguardando revisão final; N.7 encerrada administrativamente. O pacote histórico da regressão inicial não está disponível no checkout. Journal/trace e contadores individuais da segunda execução v2 não foram preservados. A decisão aceita as evidências combinadas disponíveis, sem declarar coletadas as evidências ausentes. 02.5 em execução, inicialmente restrita ao launcher de teste e sem escrita real; 02.3 permanece bloqueada. Ver `docs/qa-polkit-02.4.md`.
 
 ### 02.4 · Subdivisão operacional
 
@@ -270,7 +270,7 @@ As microtarefas não constituem novos incrementos normativos e não alteram o ac
 | 02.4-K | Exercitar aprovação real da simulação | validado |
 | 02.4-L | Exercitar recusa real da simulação | validado |
 | 02.4-M | Exercitar cancelamento pelo operador | validado |
-| 02.4-N | Consolidar evidências e encerrar 02.4 | N.1–N.5 validadas; N.6 em revisão; N.7 pendente |
+| 02.4-N | Consolidar evidências e encerrar 02.4 | Encerrada operacionalmente por decisão explícita do operador, com ressalvas documentais |
 
 ### 02.4-A–H · Preparação e validações
 
@@ -342,11 +342,11 @@ Para cada cenário, preservar os registros do cliente, Engine e Polkit, a identi
 
 02.4-N somente fecha a tarefa após J, K, L e M validados, com os três resultados distintos e zero escritas no destino em cada cenário. Consolidar logs e hashes em `artifacts/prata-engine-v0.2/` e atualizar o `ROADMAP.md`. Se um ensaio falhar, não marcar 02.4 como concluída nem avançar automaticamente para 02.5. A confiança oficial de 02.3 continua independente e necessária para a instalação autorizada de 02.8 e para a release.
 
-### 02.4-N.1–N.6 · Resultado da consolidação
+### 02.4-N.1–N.7 · Resultado da consolidação
 
 ISO QA v2 construída, transferida e homologada nos três cenários reais, sem substituição manual de binários; contadores de escrita e descarte zerados nos dois discos no ensaio completo. Core/Full futuras ainda não reconstruídas com a correção. O diagnóstico da primeira mídia revelou que o cancelamento KDE não propagava o marcador esperado pelo Engine. A correção versionada em Polkit-Qt e no agente KDE passou na recompilação isolada e na regressão da QA v2. O cliente QA usa fallback logind para processos em app.slice, sem dispensar validações da sessão. Ver `docs/qa-polkit-02.4.md` para evidências, hashes e limites.
 
-O aceite original por cenário permanece preservado no arquivo da regressão inicial com overlay, enquanto o ensaio final da ISO v2 comprova os três resultados e contadores agregados. Journal final indisponível após incidente VMware; não declarar evidências adicionais não coletadas. N.7 fará a conferência formal.
+O pacote histórico da regressão inicial com overlay não está disponível no checkout e não foi recuperado. Journal/trace e contadores individuais da segunda execução v2 não foram preservados. O operador autorizou explicitamente o encerramento com base nas evidências combinadas disponíveis. Trata-se de encerramento operacional com ressalvas, não de declaração de que as evidências ausentes foram coletadas ou verificadas.
 
 ## Lista de tarefas atualizada
 
@@ -365,7 +365,7 @@ O aceite original por cenário permanece preservado no arquivo da regressão ini
 - [x] **02.1** · Ler os eventos do executor no Rust e validar o aceite com saídas simuladas.
 - [x] **02.2** · Definir a ação Polkit de gravação e verificar seu isolamento em barramento de teste.
 
-**Tarefa em execução · 02.4-N.6.** 02.4-N.1–N.5 validadas; N.6 preparada para aplicação e revisão pelo operador; N.7 (encerramento formal) pendente. 02.5 é o próximo checkpoint funcional após N.7, com launcher de teste e sem escrita real; 02.3 permanece bloqueada. Os IDs e critérios normativos abaixo permanecem inalterados.
+**Estado atual · 07/12/2026:** 02.3–02.8 concluídas no escopo do [relatório de homologação](homologacao-core-02.8.md); 02.4 formalmente encerrada por decisão do operador, com limites históricos preservados. Próximo checkpoint funcional: 02.9, depois 02.10. Os critérios normativos permanecem aplicáveis. Na revisão E5/E6, a confirmação visual gera o plano definitivo, sem prazo de preenchimento; a confirmação exata continua interna. O prazo de reivindicação inicial é preservado, mas não expira o plano já reivindicado durante Polkit. Full e hardware físico permanecem pendentes.
 
 | ID | Tarefa | Aceite |
 | --- | --- | --- |
@@ -375,7 +375,7 @@ O aceite original por cenário permanece preservado no arquivo da regressão ini
 | 02.6 | Expor fases e resultado no D-Bus | Em barramento descartável com executor simulado, o cliente que iniciou a instalação acompanha as fases e recebe um único resultado final. Outro cliente não pode comandar a operação. Perda do serviço ou resultado indeterminado aparece explicitamente. |
 | 02.7 | Ligar a revisão e o progresso à interface | O Qt Quick Test cobre confirmação, bloqueio de envio duplicado, progresso, sucesso, recusa, cancelamento de autenticação e falha com o serviço de teste. Em 640 × 360, revisão e progresso são utilizáveis por teclado. A composição aprovada é preservada. |
 | 02.8 | Validar instalação offline pela interface | Com o pacote oficial de 02.3 e a ligação de 02.5 a 02.7, iniciar em UEFI sem rede e instalar em VMDK novo. Registrar GPT, ESP e Btrfs esperados, conclusão na interface, boot K1 sem ISO e acesso com as credenciais temporárias de QA. |
-| 02.9 | Validar recusas pela interface | Em VM descartável, testar confirmação errada, disco inelegível ou trocado, assinatura inválida e recusa ou cancelamento de autenticação. O executor permanece inativo e os contadores de escrita do destino ficam inalterados. |
+| 02.9 | Validar recusas pela interface | Em VM descartável, testar confirmação visual ausente e confirmação interna errada, disco inelegível ou trocado, assinatura inválida e recusa ou cancelamento de autenticação. O executor permanece inativo e os contadores de escrita do destino ficam inalterados. |
 | 02.10 | Validar interrupção após o início da gravação | Interromper durante a implantação em VMDK descartável. A interface não anuncia sucesso, as montagens são limpas e o lock é liberado. Uma nova tentativa recusa o disco já particionado e o procedimento de recuperação registra o estado resultante. |
 
 ### v0.3 · ISO Full
@@ -399,3 +399,80 @@ O aceite original por cenário permanece preservado no arquivo da regressão ini
 | 1.0.4 | Revalidar acessibilidade e renderização | No snapshot Gentoo fixado, testar Installer e Setup em Plasma/KWin/Wayland com renderização por software e acelerada. Em 640 × 360, todos os campos da conta ficam visíveis ao navegar por Tab e Shift+Tab, e foco, validação, erros e ações desabilitadas permanecem distinguíveis. |
 | 1.0.5 | Revalidar a referência visual | O comparador oficial passa contra as 56 golden screenshots preservadas. Se uma correção funcional ou de acessibilidade exigir diferença visual, registrar a evidência e obter aprovação específica antes de atualizar a referência. |
 | 1.0.6 | Fechar a matriz e registrar a release | O relatório reúne versões, evidências dos testes de instalação, falhas, recuperação e primeiro login, limitações restantes e resultados da regressão visual. Critérios pendentes ficam identificados no relatório e impedem declarar a v1.0 concluída. |
+
+## Decisão final — encerramento da 02.4-N (histórico)
+
+**Data:** 06/12/2026
+
+A 02.4-N está FORMALMENTE ENCERRADA. O responsável pelo projeto confirma a validação integral dos critérios de aceite.
+
+A próxima frente de desenvolvimento é a 02.5-G — transporte seguro de credenciais Qt → Engine → executor.
+
+A implementação deve começar com testes isolados, credenciais fictícias e executor substituto. A instalação real permanece desabilitada.
+
+## 02.5-G — encerramento do escopo QA e transição para 02.6
+
+**Estado atual:** 02.4-N permanece encerrada. 02.5-G encerrada no escopo de
+transporte e executor substituto em barramento privado. Próxima frente de
+implementação: 02.6. O aceite integral da rota de produção de 02.5 e a
+homologação real não são declarados por este registro.
+
+- Regressão anterior: 54 testes unitários e 3 D-Bus aprovados, sem falhas.
+- Regressão de fechamento: 54 unitários e 4 D-Bus aprovados (58 no total);
+  `cargo check --locked` e `git diff --check` aprovados. Avisos de código
+  ainda não conectado à produção são esperados nesta configuração.
+- Contrato QA: `PrepareInstall(stss) -> (ssstutass)` e
+  `StartInstall(ssbh) -> s`. Hostname e usuário integram o plano; as duas
+  senhas permanecem em PRCR v1. Retorno de StartInstall é aceitação, não sucesso.
+- Introspecção real do serviço de teste confere com o XML QA; modo session
+  recusa ambos os métodos Write sem alcançar Polkit nem executor.
+- XML de produção, política D-Bus/Polkit, scripts Bash e UI permanecem intactos.
+  A rota real não é acessível: não foi realizada instalação ou formatação.
+- Isolamento de descritores, concorrência, revalidação, stderr limitado e
+  resultados terminais foram exercitados com fixtures. Isso não substitui
+  contadores de escrita de um disco real, o teste Gentoo isolado ou a auditoria
+  de confiança oficial 02.3. O teste Gentoo continua ignorado neste WSL2.
+- Evidências locais: `artifacts/qa/02.5-G/regressao-20261206T183528241522Z.log` e `artifacts/qa/02.5-G/sha256-20261206T183528241522Z.txt`.
+
+02.6 deve expor fases e um único resultado terminal, por operação e remetente,
+sem confundir aceitação com sucesso. Definir consulta de estado para cobrir
+corrida entre resposta e eventos, isolamento entre clientes e perda de serviço.
+Não introduzir cancelamento destrutivo nesta etapa; a homologação de interrupção
+permanece na 02.10. A integração produtiva precisa ser concluída antes de 02.8;
+03.1–03.6 e D01–D04 permanecem gates da Full física. Os critérios normativos
+originais continuam válidos; este registro atualiza apenas o estado operacional.
+
+## 02.6 — encerramento QA e transição para 02.7
+
+**Estado:** 02.6 validada e encerrada no escopo normativo de barramento privado
+com executor substituto. Próxima tarefa: 02.7, ligação da revisão e do progresso
+à interface Qt. 02.4-N e 02.5-G QA permanecem encerradas.
+
+- Regressão 02.6-C reportada pelo operador: 59 testes unitários e 4 testes
+  D-Bus aprovados (63 no total), zero falhas. Os quatro testes D-Bus foram
+  executados separadamente; o teste Gentoo isolado continua reservado.
+- `StartInstall` devolve aceitação, não sucesso. `GetOperation(s) -> (sass)`
+  fornece estado, fases ordenadas e código de erro, restritos ao remetente.
+- `OperationPhase(ss)` e `OperationFinished(sss)` são sinais dirigidos;
+  estado consultável é a fonte de verdade. Sete fases, terminal único,
+  histórico limitado a 64 operações e rejeição de acesso por outro cliente.
+- Regressão inclui perda de notificações, desconexão do cliente após aceitação,
+  recusa de acesso por nova conexão, perda do serviço, `cleanup_failed` e
+  `outcome_unconfirmed`. Não há repetição automática nem falso sucesso.
+- Em 02.7, a interface deve representar a perda de serviço/ausência de resposta
+  como estado indeterminado, preservar a composição aprovada e testar
+  confirmação, bloqueio de duplicação, progresso, sucesso, recusa,
+  cancelamento de autenticação, falha e teclado em 640 × 360.
+- Contratos QA e produção permanecem separados. Não houve execução real,
+  formatação ou homologação física. Os avisos de código ainda não ligado à
+  produção não são considerados resolvidos. A ligação produtiva de 02.5–02.7
+  e a confiança oficial de 02.3 permanecem requisitos de 02.8.
+- Evidências de fechamento: `artifacts/qa/02.6/fechamento-20261206T190238174948Z.log` e `artifacts/qa/02.6/sha256-20261206T190238174948Z.txt`. O registro distingue o
+  resultado de testes reportado pelo operador da checagem executada agora;
+  os hashes identificam o checkout no fechamento, não autenticam o log anterior.
+
+## 02.7–02.8 — integração produtiva e fechamento (07/12/2026)
+
+A rota produtiva foi integrada e a Core instalada pela interface E6, com sete fases, boot K1 e login Wayland. `PrepareInstall(stssss) -> (ssstutass)` inclui nome completo e teclado além do ID, capacidade, hostname e login; `StartInstall(ssbh) -> s` permanece inalterado. A revisão não expira enquanto o usuário preenche os dados; o plano interno continua de uso único, vinculado ao remetente e revalidado antes de gravar. Ver [homologação 02.8](homologacao-core-02.8.md) para versões, hashes, incidentes e limites.
+
+O login da 02.8 valida a conta criada pelo Installer, não o Prata Setup. Os critérios 1.0.1–1.0.6 permanecem pendentes. A política Live sem senha adicional e a identidade visual/SDDM serão especificadas separadamente; não incorporar a configuração administrativa de QA à release.

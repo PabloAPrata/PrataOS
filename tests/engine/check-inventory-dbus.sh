@@ -37,6 +37,18 @@ if [[ $rejected != *"Simulation authorization requires the system bus"* && $reje
     printf '%s\n' "$rejected" >&2
     exit 1
 fi
+# Real production binary on a private session bus: no write request can be admitted.
+for method in PrepareInstall GetOperation; do
+    case "$method" in
+        PrepareInstall) args=(stss fixture 68719476736 prata-qa prataqa) ;;
+        GetOperation) args=(s nonexistent) ;;
+    esac
+    if rejected=$("${bus[@]}" call "$name" "$object" "$name" "$method" "${args[@]}" 2>&1); then
+        echo "$method accepted a session bus request" >&2
+        exit 1
+    fi
+    [[ $rejected == *"Installation requires the system bus"* || $rejected == *"Access denied"* ]]
+done
 python3 - "$2" "$actual" "$result" "$3" <<'PY'
 import json
 import sys
@@ -55,7 +67,12 @@ def methods(interface):
     }
 
 assert methods(actual) == methods(expected), methods(actual)
-assert not actual.findall("property") and not actual.findall("signal")
+def signals(interface):
+    return {signal.attrib["name"]: [arg.attrib["type"] for arg in signal.findall("arg")]
+            for signal in interface.findall("signal")}
+
+assert not actual.findall("property")
+assert signals(actual) == signals(expected), signals(actual)
 wire = json.loads(sys.argv[3])
 assert wire["type"] == expected.find("./method/arg").attrib["type"], wire["type"]
 [(uefi, live, architecture, cpu, memory, disks)] = wire["data"]

@@ -1,4 +1,6 @@
-qt_add_executable(prata-installer main.cpp inventoryclient.cpp inventoryclient.h)
+qt_add_executable(prata-installer main.cpp inventoryclient.cpp inventoryclient.h
+    operationmonitor.cpp operationmonitor.h
+    installclient.cpp installclient.h credentialmemfd.cpp credentialmemfd.h)
 qt_add_qml_module(prata-installer
     URI Prata.Installer
     NO_IMPORT_SCAN

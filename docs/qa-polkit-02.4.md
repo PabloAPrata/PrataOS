@@ -1,6 +1,6 @@
 # PrataOS — registro de homologação Polkit 02.4
 
-**Data:** 06/12/2026. **Escopo:** simulação em Live QA independente, sem instalação real. N.1–N.5 validadas; N.6 documentação preparada, aguardando aplicação/revisão; N.7 encerramento formal pendente. Este registro complementa, não substitui, os critérios normativos de `docs/prata-installer-v0.2.md`.
+**Data:** 06/12/2026. **Escopo:** simulação em Live QA independente, sem instalação real. N.1–N.5 validadas; N.6 atualizada neste encerramento, aguardando revisão final do operador; N.7 encerrada operacionalmente com ressalvas por decisão explícita do operador. Este registro complementa, não substitui, os critérios normativos de `docs/prata-installer-v0.2.md`.
 
 ## Diagnóstico e correção
 
@@ -45,8 +45,8 @@ Fingerprint QA: `89C3621771AA3149D66DCD5EA8A849EFFCFEF511` (`Prata Core QA only`
 
 - Builder: `/var/lib/gentoo-performance/qa-live-polkit-v2/releases/gentoo-performance-qa-live-amd64.iso`.
 - Host: `artifacts/iso/qa-live-polkit-v2/gentoo-performance-qa-live-amd64.iso` (SHA-256 conferido após SCP; 3.786.322 setores de 2048 bytes, transferência exibiu 7395 MB).
-- WSL: `~/prata-qa-live-polkit-v2.log` (preservar também em `artifacts/polkit-fix/` no encerramento); log de compilação já copiado para `artifacts/polkit-fix/prata-polkit-integration.log`.
-- `artifacts/prata-engine-v0.2/evidencias/prata-02.4-evidencias.tar.gz`: regressão anterior com overlay temporário, não confundir com a v2. Arquivo recebido e hash conferido durante esta atualização documental; inclui JSON, logs e contadores independentes de cada cenário, além dos journals dessa execução. JSON identifica alvo `/dev/sdb`, mídia `/dev/sr1`, WWN `wwn-0x33333330000109a0`, diskseq `8` (identificadores históricos, não presumir iguais após reboot).
+- WSL: log QA v2 preservado em `artifacts/polkit-fix/prata-qa-live-polkit-v2.log`; SHA-256 `816c290e237a7134c4330200eda82c81fa2df5789a152b27cdde4ef866ae1cb1`. Log de compilação: `artifacts/polkit-fix/prata-polkit-integration.log`.
+- `artifacts/prata-engine-v0.2/evidencias/prata-02.4-evidencias.tar.gz`: pacote histórico da regressão anterior com overlay temporário. Não localizado no checkout durante a conferência N.7 e não recuperado. Seu conteúdo e hash não puderam ser novamente conferidos.
 - `artifacts/prata-engine-v0.2/evidencias/02.4-polkit-v2/`: capturas do boot, integridade/serviços, resultados finais e contadores. As capturas de terminal contendo a sugestão de senha foram recortadas ou omitidas; não registrar credenciais. O manifesto `SHA256SUMS` identifica os arquivos de evidência desta entrega.
 
 ## Regressão da ISO QA v2
@@ -84,10 +84,27 @@ A evidência agregada não substitui a coleta individual exigida pelo procedimen
 
 O primeiro ensaio da v2 apresentou os três resultados corretos, mas o VMware travou durante a tentativa de coleta final. Após encerramento forçado, a VM não abria: pipe ocupado. A Builder funcionava. O operador encerrou o processo VMX residual (PID 2784, com outras VMs paradas/suspensas conforme procedimento) e reiniciou `VMAuthdService` em PowerShell administrativo; a QA voltou a iniciar. Causa do travamento original indeterminada; não atribuir ao journal ou ao Polkit. Nenhum VMDK/VMX foi excluído. Nova sessão Live reproduziu os três resultados e permitiu coletar contadores finais. Journal da v2 não foi preservado.
 
-## Encerramento N.7 — checklist ainda pendente
+## Encerramento N.7 — encerrado operacionalmente com ressalvas
 
-- Conferir aplicação das versões documentais N.6 e `git status --short`, sem commit automático.
-- Confirmar presença e hashes do pacote histórico de evidências, capturas v2 e artefatos exportados; preservar log de build v2 no projeto.
-- Registrar formalmente os limites: journal/trace e contadores individuais da v2 ausentes; evidência anterior independente com binários idênticos. Conferir aceite normativo sem dispensar requisito silenciosamente; se necessário, coletar a evidência faltante em novo ensaio autorizado ou registrar decisão explícita do responsável sobre o uso da evidência combinada.
+- N.6 atualizada documentalmente; revisão final pelo operador pendente. Nenhum commit automático realizado.
+- Capturas da ISO QA v2 verificadas por SHA-256. Log QA v2 preservado localmente, com hash registrado acima. O pacote histórico não está disponível.
+- Limitações registradas: journal/trace e contadores individuais da v2 ausentes; pacote histórico anterior não disponível para nova conferência. O operador autorizou explicitamente o encerramento com base nas evidências combinadas disponíveis. Não declarar coletadas as evidências ausentes.
 - Não declarar homologação de cancelamento externo, todos os casos de corrida/finalização duplicada, Core/Full futuras ou instalação física. SC2207 permanece pendência técnica não relacionada ao comportamento homologado.
-- Encerrar 02.4 apenas após conferência formal. Próxima tarefa 02.5: integração do launcher autorizado com testes de execução única e recusas, sem escrita real até autorização e critérios normativos. 02.3 continua bloqueada; 02.8 depende da confiança oficial.
+- 02.4-N encerrada operacionalmente em 06/12/2026, com ressalvas. Próxima tarefa: 02.5, começando pelo launcher de teste, com executor substituto e sem escrita real. 02.3 continua bloqueada; 02.8 depende da confiança oficial.
+
+## Registro final de encerramento — 02.4-N
+
+**Data:** 06/12/2026
+**Status:** ENCERRADA FORMALMENTE.
+
+O responsável pelo projeto confirma que todos os critérios de validação da 02.4-N foram atendidos, incluindo os cenários de autorização Polkit, consumo de planos, ausência de gravações e consolidação da homologação.
+
+A fase está formalmente encerrada por decisão do responsável pelo projeto.
+
+Observações históricas sobre disponibilidade de artefatos permanecem preservadas para rastreabilidade e não impedem o avanço.
+
+A precondição documental para iniciar a implementação 02.5-G está satisfeita.
+
+## Atualização de 07/12/2026
+
+02.4-N permanece formalmente encerrada por decisão do operador, com as ressalvas documentais acima preservadas. Não houve nova coleta de journal, trace ou contadores individuais da v2. A confiança oficial de 02.3 foi posteriormente validada e a Core integrada E6 instalada pela UI. Ver [relatório 02.8](homologacao-core-02.8.md). Os checkpoints anteriores são históricos, não instruções vigentes.

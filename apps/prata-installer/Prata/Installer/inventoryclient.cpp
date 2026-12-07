@@ -16,7 +16,7 @@ QString dataSize(qulonglong bytes)
 {
     if (bytes > static_cast<qulonglong>(std::numeric_limits<qint64>::max()))
         return QLocale().toString(bytes) + QStringLiteral(" B");
-    return QLocale().formattedDataSize(static_cast<qint64>(bytes));
+    return QLocale().formattedDataSize(static_cast<qint64>(bytes), 2, QLocale::DataSizeSIFormat);
 }
 
 QVariantMap decodeInventory(const QDBusArgument &argument)
@@ -75,8 +75,8 @@ QVariantMap decodeInventory(const QDBusArgument &argument)
 }
 }
 
-InventoryClient::InventoryClient(const QDBusConnection &bus, QObject *parent)
-    : QObject(parent), m_bus(bus), m_service(service, bus, QDBusServiceWatcher::WatchForOwnerChange)
+InventoryClient::InventoryClient(const QDBusConnection &bus, QObject *parent, bool autoStart)
+    : QObject(parent), m_bus(bus), m_autoStart(autoStart), m_service(service, bus, QDBusServiceWatcher::WatchForOwnerChange)
 {
     m_reviewTimer.setSingleShot(true);
     m_reviewTimer.setTimerType(Qt::PreciseTimer);
@@ -115,6 +115,7 @@ void InventoryClient::refresh()
 
     auto request = QDBusMessage::createMethodCall(service, QStringLiteral("/org/prataos/Installer1"),
                                                  service, QStringLiteral("GetInventory"));
+    request.setAutoStartService(m_autoStart);
     m_pending = new QDBusPendingCallWatcher(m_bus.asyncCall(request, 15000), this);
     connect(m_pending, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
         if (watcher != m_pending)

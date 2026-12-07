@@ -9,10 +9,10 @@ use std::process::{Command, Stdio};
 const REFERENCE: &str = "/usr/share/prata-installer/trust/core-manifest.ref";
 const SIGNATURE: &str = "/usr/share/prata-installer/trust/core-manifest.ref.sig";
 const KEYRING: &str = "/usr/share/prata-installer/trust/releases.gpg";
-const INSTALLER: &str = "/usr/lib/prata-installer/install-core.sh";
+pub(super) const INSTALLER: &str = "/usr/lib/prata-installer/install-core.sh";
 const PROFILE: &str = "virtual";
 
-fn require_system_file(path: &Path) -> io::Result<PathBuf> {
+pub(super) fn require_system_file(path: &Path) -> io::Result<PathBuf> {
     let resolved = path.canonicalize()?;
     for (leaf, allow_aliases) in [(path, true), (resolved.as_path(), false)] {
         for entry in leaf.ancestors() {
@@ -120,14 +120,15 @@ fn run_installer(installer: &Path, digest: &str, target: &Target) -> ReadResult<
     Ok(())
 }
 
-pub fn verify(target: &Target) -> ReadResult<()> {
+pub fn verify(target: &Target) -> ReadResult<String> {
     let reference = require_system_file(Path::new(REFERENCE))?;
     let signature = require_system_file(Path::new(SIGNATURE))?;
     let keyring = require_system_file(Path::new(KEYRING))?;
     let installer = require_system_file(Path::new(INSTALLER))?;
     let digest = verify_reference(&reference, &signature, &keyring)?;
     // The first integrated release targets only the virtual Core profile.
-    run_installer(&installer, &digest, target)
+    run_installer(&installer, &digest, target)?;
+    Ok(digest)
 }
 
 #[cfg(test)]

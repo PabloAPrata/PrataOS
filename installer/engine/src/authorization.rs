@@ -3,11 +3,11 @@ use zbus::message::Header;
 use zbus::zvariant::Value;
 use zbus::{Connection, Proxy, fdo};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Action {
     Simulate,
-    // Only the isolated test requests this action until the write route is wired.
-    #[cfg(test)]
+    // Reserved for the future write route; currently constructed only by tests.
+    #[cfg_attr(not(test), allow(dead_code))]
     Write,
 }
 
@@ -15,7 +15,6 @@ impl Action {
     fn id(self) -> &'static str {
         match self {
             Self::Simulate => "org.prataos.installer.simulate",
-            #[cfg(test)]
             Self::Write => "org.prataos.installer.write",
         }
     }
@@ -23,7 +22,6 @@ impl Action {
     fn denial_message(self) -> &'static str {
         match self {
             Self::Simulate => "Polkit denied the simulation",
-            #[cfg(test)]
             Self::Write => "Polkit denied writing to the destination disk",
         }
     }

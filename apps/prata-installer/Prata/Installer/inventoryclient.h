@@ -17,7 +17,7 @@ class InventoryClient final : public QObject
     Q_PROPERTY(QVariantMap review READ review NOTIFY reviewChanged)
 
 public:
-    explicit InventoryClient(const QDBusConnection &bus, QObject *parent = nullptr);
+    explicit InventoryClient(const QDBusConnection &bus, QObject *parent = nullptr, bool autoStart = true);
 
     QString status() const { return m_status; }
     QVariantMap snapshot() const { return m_snapshot; }
@@ -37,6 +37,7 @@ private:
     void publishReview(QString status, QVariantMap review = {});
 
     QDBusConnection m_bus;
+    bool m_autoStart;
     QDBusServiceWatcher m_service;
     QDBusPendingCallWatcher *m_pending = nullptr;
     QString m_status = QStringLiteral("loading");

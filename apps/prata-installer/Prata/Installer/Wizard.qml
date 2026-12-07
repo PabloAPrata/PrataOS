@@ -6,6 +6,38 @@ Control {
     id: wizard
     property bool setup: false
     property QtObject inventory: null
+    property QtObject installClient: null
+    // qa is the shared authenticated installation flow (including production).
+    property bool productionInstall: false
+    readonly property bool qa: !setup && installClient !== null
+    readonly property bool realInstall: qa && productionInstall
+    readonly property string qaStatus: qa ? installClient.status : "idle"
+    property string installUser: ""
+    property string fullName: ""
+    readonly property bool fullNameValid: fullName.length > 0 && fullName.length <= 60
+        && fullName.trim() === fullName && !/[:,\x00-\x1f\x7f-\x9f]/.test(fullName)
+    readonly property string keyboardId: ["br", "us", "us-intl"][keyboard] || "us"
+    property bool keyboardApplied: false
+    function selectKeyboard(index: int) {
+        keyboard = index
+        if (realInstall) keyboardApplied = installClient.applyKeyboard(index)
+    }
+    property bool qaCredentialsValid: false
+    property bool qaStarted: false
+    property bool productionPreparing: false
+    property var productionReview: ({})
+    readonly property bool productionTargetValid: realInstall && qaTargetValid
+        && productionReview.deviceId === disk.key && productionReview.sizeBytes === disk.capacityBytes
+        && productionReview.model === disk.name && productionReview.hostname === hostname
+        && productionReview.user === installUser && productionReview.fullName === fullName
+        && productionReview.keyboard === keyboardId
+    readonly property bool qaUserValid: /^[a-z_][a-z0-9_-]{0,30}$/.test(installUser) && installUser !== "root"
+    readonly property bool qaTargetValid: qa && inventory?.status === "ready" && disk?.state === "ready"
+                                          && Number.isSafeInteger(disk.capacityBytes) && disk.capacityBytes > 0
+    readonly property bool qaConfirmationMatches: qaTargetValid && qaStatus === "ready"
+        && installClient.review.deviceId === disk.key && installClient.review.sizeBytes === disk.capacityBytes
+        && installClient.review.hostname === hostname && installClient.review.user === installUser
+        && confirmation !== "" && confirmation === installClient.review.confirmation
     property int page: 0
     property int themeMode: 0
     property bool lessMotion: false
@@ -43,7 +75,13 @@ Control {
                                                       && confirmation === inventory.review.confirmation
     signal finished()
 
-    onDiskIndexChanged: inventory?.clearReview()
+    onDiskIndexChanged: {
+        inventory?.clearReview()
+        if (qa && !qaStarted) {
+            confirmation = ""
+            installClient.discardReview()
+        }
+    }
 
     onLessMotionChanged: {
         if (lessMotion) {
@@ -57,18 +95,22 @@ Control {
     }
 
     function reset() {
+        if (qa && (qaStarted || productionPreparing)) return
         setPage(0)
         diskIndex = -1
         confirmation = ""
     }
 
     function setPage(next: int) {
+        if (qa && (qaStarted || productionPreparing) && next < 7) return
+        if (qa && page === 6 && next < 6) installClient.discardReview()
         if (inventory && page === 6 && next !== 6)
             inventory.clearReview()
         if (next !== 6)
             confirmation = ""
         details = false
         page = next
+        if (realInstall && next === 1) selectKeyboard(keyboard)
         scroll.contentItem.contentY = 0
         if (!primaryAction.enabled || !primaryAction.activeFocus)
             pageFocus.forceActiveFocus(Qt.OtherFocusReason)
@@ -83,6 +125,31 @@ Control {
     function advance() {
         if (!primaryAction.enabled)
             return
+        if (qa) {
+            if (page === 5) {
+                if (realInstall) {
+                    // Freeze exactly what the operator reviews. No expiring plan or
+                    // privileged call is needed while the operator enters credentials.
+                    installClient.discardReview()
+                    productionReview = {deviceId: disk.key, sizeBytes: disk.capacityBytes,
+                        model: disk.name, hostname: hostname, user: installUser, fullName: fullName, keyboard: keyboardId}
+                } else {
+                    installClient.prepare(disk.key, disk.capacityBytes, hostname, installUser, installUser, keyboardId)
+                }
+                navigate(6)
+            } else if (page === 6) {
+                if (pageLoader.item.submitQa()) {
+                    qaStarted = true
+                    navigate(7)
+                    finishQaIfTerminal()
+                }
+            } else if (page === 8) {
+                finished()
+            } else {
+                navigate(page + 1)
+            }
+            return
+        }
         if (inventory && page === 4) {
             inventory.prepare(disk.key)
             navigate(6)
@@ -99,6 +166,19 @@ Control {
             simulator.start()
         } else {
             navigate(page + 1)
+        }
+    }
+
+    function finishQaIfTerminal() {
+        if (qa && qaStarted && page === 7 &&
+            ["succeeded", "failed", "rejected", "indeterminate"].includes(qaStatus)) navigate(8)
+    }
+
+    Connections {
+        target: wizard.installClient
+        function onChanged() {
+            if (wizard.qaStatus !== "ready") wizard.confirmation = ""
+            wizard.finishQaIfTerminal()
         }
     }
 
@@ -150,8 +230,8 @@ Control {
 
     Simulation {
         id: simulator
-        onFinished: wizard.navigate(8)
-        onScenarioChanged: wizard.reset()
+        onFinished: { if (!wizard.qa) wizard.navigate(8) }
+        onScenarioChanged: { if (!wizard.qa) wizard.reset() }
     }
 
     font.family: "Noto Sans"
@@ -184,7 +264,7 @@ Control {
                 spacing: 10
                 Label {
                     Layout.preferredWidth: wizard.compact ? 70 : 102
-                    text: wizard.t("Simulação", "Simulation")
+                    text: wizard.realInstall ? wizard.t("Instalação", "Installation") : wizard.qa ? "QA" : wizard.t("Simulação", "Simulation")
                     font.pixelSize: 12
                     color: colors.muted
                     elide: Text.ElideRight
@@ -337,13 +417,14 @@ Control {
                     objectName: "back"
                     tokens: colors
                     text: !wizard.setup && wizard.page === 7 ? wizard.t("Cancelar", "Cancel") : wizard.t("Voltar", "Back")
-                    enabled: wizard.page > 0 && wizard.inventory?.reviewStatus !== "testing"
+                    enabled: wizard.qa ? wizard.page > 0 && wizard.page < 7 && !wizard.qaStarted && !wizard.productionPreparing
+                             : wizard.page > 0 && wizard.inventory?.reviewStatus !== "testing"
                              && (wizard.setup || wizard.page < 7 || (wizard.page === 7 && simulator.canCancel))
-                    visible: wizard.setup || wizard.page !== 8
+                    visible: wizard.qa ? wizard.page < 7 : wizard.setup || wizard.page !== 8
                     onClicked: {
                         if (!wizard.setup && wizard.page === 7)
                             simulator.cancel()
-                        else if (wizard.inventory && wizard.page === 6)
+                        else if (!wizard.qa && wizard.inventory && wizard.page === 6)
                             wizard.navigate(4)
                         else
                             wizard.navigate(wizard.page - 1)
@@ -354,9 +435,13 @@ Control {
                     objectName: "primary"
                     tokens: colors
                     primary: true
-                    visible: wizard.setup || (wizard.page !== 7 && !(wizard.inventory && wizard.page === 6
+                    visible: wizard.qa ? wizard.page !== 7 : wizard.setup || (wizard.page !== 7 && !(wizard.inventory && wizard.page === 6
                                                                       && wizard.inventory.reviewStatus !== "ready"))
                     text: {
+                        if (wizard.qa && wizard.page === 6) return wizard.realInstall
+                            ? (wizard.productionPreparing ? wizard.t("Validando destino…", "Validating target…")
+                                : wizard.t("Apagar e instalar", "Erase and install")) : wizard.t("Executar QA", "Run QA")
+                        if (wizard.qa && wizard.page === 8) return wizard.t("Fechar", "Close")
                         if (wizard.page === wizard.lastPage) {
                             if (wizard.setup)
                                 return wizard.t("Ir para o login", "Go to login")
@@ -376,6 +461,20 @@ Control {
                     enabled: {
                         if (wizard.setup)
                             return wizard.page !== 4 || wizard.credentialsValid
+                        if (wizard.qa) {
+                            switch (wizard.page) {
+                            case 3: return wizard.inventory?.status === "ready"
+                            case 4: return wizard.qaTargetValid
+                            case 1: return !wizard.realInstall || wizard.keyboardApplied
+                            case 5: return wizard.qaTargetValid && wizard.hostnameValid && wizard.qaUserValid && (!wizard.realInstall || wizard.fullNameValid) && wizard.qaStatus !== "preparing"
+                            case 6: return !wizard.qaStarted && wizard.qaCredentialsValid
+                                && (wizard.realInstall ? wizard.productionTargetValid && !wizard.productionPreparing
+                                                      : wizard.qaConfirmationMatches)
+                            case 7: return false
+                            case 8: return wizard.qaStarted
+                            default: return true
+                            }
+                        }
                         if (wizard.inventory && wizard.page >= 5)
                             return wizard.page === 6 && wizard.engineConfirmationMatches
                         switch (wizard.page) {

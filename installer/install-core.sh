@@ -44,7 +44,8 @@ finish_install() {
 
 case ${1:-} in
     --preflight) preflight_only=true; shift ;;
-    --execute-plan-v1)
+    --execute-plan-v1|--execute-plan-v2)
+        plan_protocol=$1
         set +x
         from_plan=true
         shift
@@ -66,13 +67,15 @@ tools=$(dirname -- "$(readlink -e -- "${BASH_SOURCE[0]}")")
 source "$tools/core-payload.sh"
 
 if $from_plan; then
-    [[ $# == 6 ]]
+    if [[ $plan_protocol == --execute-plan-v2 ]]; then [[ $# == 8 ]]; else [[ $# == 6 ]]; fi
     disk=$1
     expected_size=$2
     expected_sequence=$3
     expected_manifest=$4
     hostname=$5
     user=$6
+    full_name=${7-$user}
+    keyboard=${8-us}
     profile=virtual
     [[ $disk =~ ^/dev/disk/by-id/[^/[:cntrl:]]+$ && ${disk##*/} != . && ${disk##*/} != .. ]]
     [[ $expected_size =~ ^[1-9][0-9]{0,19}$ && $expected_sequence =~ ^[1-9][0-9]{0,19}$ ]]
@@ -92,12 +95,21 @@ else
     profile=$2
     hostname=$3
     user=$4
+    full_name=$user
+    keyboard=us
     expected_manifest=
 fi
 [[ $profile == virtual || $profile == physical ]]
 if ! $preflight_only; then
     [[ $hostname =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]]
     [[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $user != root ]]
+    [[ -n $full_name && ${#full_name} -le 240 && $full_name != *[,:[:cntrl:]]* && $full_name != [[:space:]]* && $full_name != *[[:space:]] ]]
+    case $keyboard in
+        br) xkb_layout=br; xkb_variant=; xkb_model=abnt2 ;;
+        us) xkb_layout=us; xkb_variant=; xkb_model=pc105 ;;
+        us-intl) xkb_layout=us; xkb_variant=intl; xkb_model=pc105 ;;
+        *) exit 1 ;;
+    esac
 fi
 
 stage4=$PRATA_CORE_STAGE4
@@ -205,6 +217,8 @@ set_phase configure configuration_failed
 install -d "$root"/{boot,home,srv/{games,ai,render},var/cache,.snapshots,swap}
 mount -o umask=0077 "$esp" "$root/boot"
 mount -o subvol=@home "$root_part" "$root/home"
+# A root-owned 0700 /home prevents the new account from accessing its home.
+chmod 0755 "$root/home"
 cat > "$root/etc/fstab" <<EOF
 UUID=$root_uuid / btrfs defaults,subvol=@root 0 0
 UUID=$esp_uuid /boot vfat umask=0077 0 2
@@ -217,7 +231,29 @@ UUID=$root_uuid /.snapshots btrfs defaults,subvol=@snapshots 0 0
 UUID=$root_uuid /swap btrfs defaults,subvol=@swap 0 0
 EOF
 printf '%s\n' "$hostname" > "$root/etc/hostname"
-chroot "$root" useradd --create-home --groups wheel --shell /bin/bash "$user"
+chroot "$root" useradd --create-home --groups wheel --shell /bin/bash --comment "$full_name" -- "$user"
+# Configure the installed user's Plasma layout, not the Live user's settings.
+# Write as the new user inside the target, avoiding root-owned home files.
+chroot --userspec="$user" "$root" /usr/bin/env -i \
+    HOME="/home/$user" XDG_CONFIG_HOME="/home/$user/.config" PATH=/usr/bin:/bin /bin/bash -eu -c '
+    umask 077
+    mkdir -p "$HOME/.config"
+    for pair in "Use=true" "LayoutList=$1" "VariantList=$2" "Model=$3" "SwitchMode=Global"; do
+        kwriteconfig6 --file "$HOME/.config/kxkbrc" --group Layout --key "${pair%%=*}" "${pair#*=}"
+    done
+' bash "$xkb_layout" "$xkb_variant" "$xkb_model"
+# XKB defaults for display manager and other graphical sessions.
+install -d "$root/etc/X11/xorg.conf.d"
+cat > "$root/etc/X11/xorg.conf.d/00-prata-keyboard.conf" <<EOF
+Section "InputClass"
+    Identifier "Prata keyboard"
+    MatchIsKeyboard "on"
+    Option "XkbLayout" "$xkb_layout"
+    Option "XkbVariant" "$xkb_variant"
+    Option "XkbModel" "$xkb_model"
+EndSection
+EOF
+chmod 644 "$root/etc/X11/xorg.conf.d/00-prata-keyboard.conf"
 printf '%s:%s\n' "$user" "$user_password" root "$root_password" | chroot "$root" chpasswd
 unset user_password root_password
 
