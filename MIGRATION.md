@@ -1,5 +1,8 @@
 # MIGRATION.md — Consolidação do PrataOS
 
+> **Transição GNOME + Calamares (G02, 08/12/2026):** nesta branch, `ROADMAP.md` prevalece sobre as decisões antigas de desktop, instalador, tema, contratos específicos do Engine e prioridade da RC1 KDE. O conteúdo histórico abaixo permanece como referência; as regras gerais de segurança, rastreabilidade e preservação dos artefatos continuam válidas. Não executar os builds antigos nem usar os contratos do instalador removido como requisitos de implementação do Calamares.
+
+
 **Consolidação iniciada em 05/12/2026 | Atualização: 06/12/2026**
 
 ## 1. Decisão

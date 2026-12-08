@@ -1,6 +1,0 @@
-# Dependencias graficas e de integracao do COSMIC.
-app-crypt/gcr:0 gtk
-x11-libs/cairo X
-media-libs/freetype harfbuzz
-app-text/xmlto text
-gnome-extra/nm-applet -modemmanager

@@ -12,7 +12,7 @@
 # NVDEC: habilitado pelo flag nvenc (ebuild: nvenc:cuvid,ffnvcodec,nvdec,nvenc →
 #   configure --enable-cuvid --enable-ffnvcodec --enable-nvdec --enable-nvenc).
 # NÃO usar fdk (all-rights-reserved + @nonfree + bindist com gpl).
-# AVIF/HEIF: não suportados pelo ffmpeg; tratados por libavif/libheif e kimageformats.
+# AVIF/HEIF: não suportados pelo ffmpeg; tratados por bibliotecas libavif/libheif.
 media-video/ffmpeg gpl x264 x265 dav1d libaom vpx webp opus vorbis lame nvenc -fdk
 
 # GStreamer (media-libs/gstreamer): flags válidas do ebuild (caps, introspection, nls, ptp, test).
@@ -25,9 +25,6 @@ media-libs/gstreamer nls
 # x264 restaurado (H.264 encode nos plugins; GPL em plugins, redistribuível).
 # jpeg/png/webp/avif/heif/x265 NÃO são flags do gst-plugins-meta — vêm de gst-plugins-good/bad.
 media-plugins/gst-plugins-meta aac flac lame mpeg mp3 ogg opus vorbis vpx x264 vaapi
-
-# KDE: suporte MTP para smartphones Android via kio-extras.
-kde-apps/kio-extras mtp
 
 # NTFS-3G como alternativa ao driver kernel ntfs3 (não substituir o driver nativo).
 sys-fs/ntfs3g ntfsprogs

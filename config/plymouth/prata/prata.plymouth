@@ -1,8 +1,0 @@
-[Plymouth Theme]
-Name=PrataOS
-Description=PrataOS silent boot
-ModuleName=script
-
-[script]
-ImageDir=/usr/share/plymouth/themes/prata
-ScriptFile=/usr/share/plymouth/themes/prata/prata.script

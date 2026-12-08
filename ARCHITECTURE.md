@@ -1,5 +1,8 @@
 # ARCHITECTURE.md — PrataOS
 
+> **Transição GNOME + Calamares (G02, 08/12/2026):** nesta branch, `ROADMAP.md` prevalece sobre as decisões antigas de desktop, instalador, tema, contratos específicos do Engine e prioridade da RC1 KDE. O conteúdo histórico abaixo permanece como referência; as regras gerais de segurança, rastreabilidade e preservação dos artefatos continuam válidas. Não executar os builds antigos nem usar os contratos do instalador removido como requisitos de implementação do Calamares.
+
+
 **Arquitetura consolidada · 05/12/2026 | Atualização: 06/12/2026**
 
 Este documento define a direção técnica e os contratos do PrataOS. A01–A06 foram encerrados operacionalmente em 05/12/2026, com limitações e pendências explicitamente registradas no `ROADMAP.md`. O estado corrente e os critérios de aceite pertencem ao ROADMAP e aos documentos normativos de `docs/`; `AGENTS.md` define a operação dos agentes. Confira código, Git, artefatos e logs pertinentes antes de executar uma tarefa, sem reiniciar o inventário histórico. Propostas futuras não são declarações de implementação.

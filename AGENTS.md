@@ -1,5 +1,8 @@
 # Gentoo Performance Workstation — especificação v1.0 planejada
 
+> **Transição GNOME + Calamares (G02, 08/12/2026):** nesta branch, `ROADMAP.md` prevalece sobre as decisões antigas de desktop, instalador, tema, contratos específicos do Engine e prioridade da RC1 KDE. O conteúdo histórico abaixo permanece como referência; as regras gerais de segurança, rastreabilidade e preservação dos artefatos continuam válidas. Não executar os builds antigos nem usar os contratos do instalador removido como requisitos de implementação do Calamares.
+
+
 ## 1. Objetivo e princípios
 
 Construir e manter uma infraestrutura própria de engenharia de sistemas para compilar, configurar, atualizar, testar, distribuir e reinstalar continuamente um Gentoo personalizado. Usar o Windows atual para desenvolvimento e testes; produzir uma ISO própria com sistema pré-compilado, configurado e parcialmente validado, não instalar Gentoo convencionalmente para personalizá-lo depois. Concluir a maior parte do trabalho antes da migração física.
