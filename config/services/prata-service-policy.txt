@@ -27,10 +27,8 @@ gamemoded.service          on-demand
 
 # ── Não-systemd (wrappers de usuário, nível de sessão) ──────────────────────
 # mangohud                on-demand   — LD_PRELOAD wrapper (nível de usuário)
-# gamescope               on-demand   — wrapper do Steam Flatpak (nível de usuário)
 # gamemode                on-demand   — gamemoderun (nível de usuário)
 mangohud                   on-demand
-gamescope                  on-demand
 gamemode                  on-demand
 
 # ── VM (exclusivo do perfil virtual K1, VMware) ─────────────────────────────

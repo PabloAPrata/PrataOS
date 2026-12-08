@@ -76,12 +76,21 @@ boot_hashes=${target%/}/usr/lib/prata/boot/$release.sha256
 install -D -m644 "$stage/boot.sha256" "$boot_hashes.new"
 mv -f "$boot_hashes.new" "$boot_hashes"
 entry=$entries/prata-$variant.conf
-printf 'title Gentoo Prata K%s %s\nversion %s\nlinux %s/vmlinuz\ninitrd %s/initramfs.img\noptions %s rw\n' \
-    "${variant#k}" "$label" "$release" "$boot_path" "$boot_path" "$root_options" > "$entry.new"
+# Keep K0 recovery verbose; normal K1/K2 boot is quiet from the first start.
+normal_args='quiet splash loglevel=3 systemd.show_status=auto rd.systemd.show_status=auto vt.global_cursor_default=0'
+diagnostic_args='rd.plymouth=0 plymouth.enable=0 systemd.show_status=1 rd.systemd.show_status=1 loglevel=7'
+if [[ $variant == k0 ]]; then normal_args=$diagnostic_args; fi
+printf 'title Gentoo Prata K%s %s\nversion %s\nlinux %s/vmlinuz\ninitrd %s/initramfs.img\noptions %s %s rw\n' \
+    "${variant#k}" "$label" "$release" "$boot_path" "$boot_path" "$root_options" "$normal_args" > "$entry.new"
 mv -f "$entry.new" "$entry"
 if [[ $variant == k0 ]]; then
     console=$entries/prata-k0-console.conf
     sed -e '1s/$/ (console initramfs)/' -e 's/ rw$/ ro rd.break=pre-pivot/' "$entry" > "$console.new"
     mv -f "$console.new" "$console"
+else
+    diagnostic=$entries/prata-$variant-diagnostic.conf
+    printf 'title Gentoo Prata K%s %s (diagnostico)\nversion %s\nlinux %s/vmlinuz\ninitrd %s/initramfs.img\noptions %s %s rw\n' \
+        "${variant#k}" "$label" "$release" "$boot_path" "$boot_path" "$root_options" "$diagnostic_args" > "$diagnostic.new"
+    mv -f "$diagnostic.new" "$diagnostic"
 fi
 sync

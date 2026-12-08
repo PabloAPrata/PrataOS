@@ -3,6 +3,7 @@ set -euo pipefail
 
 # Run inside the Gentoo Builder as root, from a copy of the project.
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$project/build/boot-splash.sh"
 work=/var/lib/gentoo-performance/kernel
 version=6.18.65
 dist_release=$version-gentoo-dist-bin
@@ -14,12 +15,13 @@ repo=/var/db/repos/gentoo
 variant=${1:?Informe k0, k1 ou k2}
 case "$variant" in
     k0) release=$dist_release; drivers='mptspi vmw_pvscsi ahci usb-storage uas xhci_pci' ;;
-    k1) fragment=virtual; drivers='mptspi vmw_pvscsi ahci' ;;
+    k1) fragment=virtual; drivers='mptspi vmw_pvscsi ahci vmwgfx' ;;
     k2) fragment=physical; drivers='usb-storage uas xhci_pci' ;;
     *) echo "Variante inválida: $variant" >&2; exit 2 ;;
 esac
 
 [[ $EUID == 0 && $(hostname) == gentoo-builder ]]
+prata_splash_require_builder "$project"
 locked_commit=$(sed -n 's/^snapshot_commit=\([0-9a-f]\{40\}\).*/\1/p' \
     "$project/manifests/gentoo-repository.lock")
 read -r repo_commit _ < "$repo/metadata/timestamp.commit"
@@ -116,8 +118,9 @@ fi
 # depmod expects lib/modules relative to the base directory.
 depmod -b "$payload/usr" "$release"
 dracut --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-hostonly-cmdline \
-    --reproducible --kmoddir "$module_dir" --add 'bash btrfs' --filesystems 'btrfs ext4 vfat' \
+    --reproducible --kmoddir "$module_dir" --add 'bash btrfs plymouth' --filesystems 'btrfs ext4 vfat' \
     --add-drivers "$drivers" "${microcode[@]}" "$payload/boot/initramfs.img" "$release"
+prata_splash_check_initramfs "$payload/boot/initramfs.img"
 lsinitrd "$payload/boot/initramfs.img" > "$payload/initramfs.list"
 if [[ $variant == k2 ]]; then
     grep -q 'kernel/x86/microcode/AuthenticAMD.bin' "$payload/initramfs.list"

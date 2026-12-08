@@ -4,6 +4,8 @@ umask 022
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$project/build/polkit-fix.sh"
+source "$project/build/boot-splash.sh"
+source "$project/build/plasma-branding.sh"
 base=/var/lib/gentoo-performance
 source_root=${PRATA_SOURCE_ROOT:-$base/rootfs/zen3}
 work=${PRATA_MEDIA_WORK:-$base/media}
@@ -11,6 +13,7 @@ profile=${PRATA_PROFILE:-core}
 [[ $profile == core || $profile == full ]]
 [[ $# == 1 && $1 =~ ^[0-9a-f]{40}$ && $EUID == 0 && $(hostname) == gentoo-builder ]]
 project_commit=$1
+prata_plasma_desktop_check_assets "$project"
 [[ -x $source_root/usr/lib/systemd/systemd && -x $source_root/usr/bin/startplasma-wayland ]]
 locked=$(sed -n 's/^snapshot_commit=\([0-9a-f]\{40\}\).*/\1/p' "$project/manifests/gentoo-repository.lock")
 read -r repo_commit _ < "$source_root/var/db/repos/gentoo/metadata/timestamp.commit"
@@ -60,6 +63,7 @@ done
 # C02.1 — full-complete package.use e políticas declarativas são exclusivas do perfil Full.
 # Perfis Core e Recovery NÃO recebem full-complete (verificação: profile != core).
 if [[ $profile == full ]]; then
+    install -D -m644 "$project/config/portage/package.mask/prata-no-gamescope" "$root/etc/portage/package.mask/prata-no-gamescope"
     install -m644 "$project/config/portage/package.use/full-complete" "$root/etc/portage/package.use/full-complete"
     install -D -m644 "$project/config/services/prata-service-policy.txt" "$root/etc/prata/service-policy.txt"
     install -D -m644 "$project/config/kde/kded_device_automounterrc" "$root/etc/xdg/kded_device_automounterrc"
@@ -82,9 +86,36 @@ mount --make-rslave "$root/dev"
 mount --bind "$source_root/var/cache/distfiles" "$root/var/cache/distfiles"
 rm -f -- "$root/etc/resolv.conf"
 printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$root/etc/resolv.conf"
+# Remover somente Gamescope da COPIA descartavel do Stage4; nunca do source_root.
+if [[ $profile == full ]]; then
+    if compgen -G "$root/var/db/pkg/gui-wm/gamescope-*" >/dev/null; then
+        chroot "$root" emerge --deselect gui-wm/gamescope
+        chroot "$root" emerge --pretend --depclean gui-wm/gamescope
+        chroot "$root" emerge --ask=n --depclean gui-wm/gamescope
+    fi
+    if compgen -G "$root/var/db/pkg/gui-wm/gamescope-*" >/dev/null; then
+        echo 'Gamescope ainda instalado; Full bloqueada.' >&2
+        exit 1
+    fi
+fi
 chroot "$root" env MAKEOPTS=-j8 emerge --getbinpkg=n --quiet-build=y --newuse \
-    =sys-apps/flatpak-1.18.4 =games-util/game-device-udev-rules-20260625 media-libs/libcanberra
+    =sys-apps/flatpak-1.18.4 =games-util/game-device-udev-rules-20260625 media-libs/libcanberra \
+    sys-fs/dosfstools sys-fs/exfatprogs
+# Obrigatorio em Core e Full: formatacao e verificacao de FAT32/exFAT.
+chroot "$root" /bin/bash -e -c '
+    for tool in mkfs.fat fsck.fat mkfs.exfat fsck.exfat; do
+        command -v "$tool" >/dev/null || { echo "Ferramenta ausente: $tool" >&2; exit 1; }
+    done
+'
+# Installed Core and Full must carry the same theme as the initramfs.
+prata_splash_policy "$project" "$root"
+chroot "$root" env MAKEOPTS=-j8 emerge --getbinpkg=n --quiet-build=y --newuse \
+    sys-boot/plymouth media-fonts/dejavu kde-plasma/aurorae
+prata_splash_install_theme "$project" "$root"
+prata_splash_check_root "$project" "$root"
 prata_polkit_build "$project" "$root"
+prata_plasma_branding_install "$project" "$root"
+prata_plasma_desktop_install "$project" "$root"
 chroot "$root" usermod -p '!' root
 
 for path in var/cache/distfiles dev sys proc; do umount -R "$root/$path"; done
@@ -130,7 +161,11 @@ archive=gentoo-prata-${profile}-stage4.tar.zst
 tar --numeric-owner --acls --xattrs --xattrs-include='*' -C "$root" -cf - . |
     zstd -T4 -8 -q -o "$stage/$archive"
 zstd -qt "$stage/$archive"
-python3 "$project/tests/media/check-stage4.py" "$stage/$archive"
+if [[ $profile == full ]]; then
+    python3 "$project/tests/media/check-stage4.py" "$stage/$archive" --without-gamescope
+else
+    python3 "$project/tests/media/check-stage4.py" "$stage/$archive"
+fi
 cp "$manifest_dir/"{stage4.manifest,installed-packages.txt} "$work/releases/"
 mv -f "$stage/$archive" "$work/releases/$archive"
 (cd "$work/releases"; sha256sum "$archive" > stage4.sha256)

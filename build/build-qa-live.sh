@@ -27,6 +27,8 @@ set -euo pipefail
 umask 022
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$project/build/boot-splash.sh"
+source "$project/build/plasma-branding.sh"
 source "$project/build/polkit-fix.sh"
 base=/var/lib/gentoo-performance
 work=${PRATA_QA_LIVE_WORK:-$base/qa-live}
@@ -77,6 +79,7 @@ output=gentoo-performance-qa-live-amd64.iso
     echo 'build-qa-live.sh: execute na Builder, como root (hostname gentoo-builder).' >&2
     exit 1
 }
+prata_splash_require_builder "$project"
 for file in "$stage4" "$k0_tar" "$k1_tar" "$nvidia_tar" "$engine_gz" "$trust_tar" \
     "$polkit_bundle" "$client" "$dbus_conf" "$policy" "$autologin" "$engine_unit" "$engine_helper" \
     "${installer_scripts[@]}"; do
@@ -209,6 +212,9 @@ fi
 
 # Correct only the graphical live root, never the pinned /prata payload.
 prata_polkit_overlay_qa "$root" "$polkit_bundle" "$stage"
+# Brand only the extracted graphical Live root; keep the signed payload intact.
+prata_plasma_branding_install "$project" "$root"
+prata_plasma_desktop_install "$project" "$root"
 
 # --- Configuração do Live QA ------------------------------------------
 # Target gráfico + SDDM (Stage 4 já define isso; idempotente).
@@ -286,14 +292,17 @@ zstd -dc "$k0_tar" | tar -xf - -C "$stage/k0.tmp"
 (cd "$stage/k0.tmp" && sha256sum --strict -c SHA256SUMS)
 cp -a "$stage/k0.tmp/usr/lib/modules" "$root/usr/lib/"
 
+prata_splash_install_live "$project" "$root"
+
 # --- Initramfs (dracut) -------------------------------------------------
 mkdir -p "$stage/dracut.conf.d"
 dracut --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-hostonly-cmdline \
     --reproducible --kmoddir "$stage/k0.tmp/usr/lib/modules/$k0_release" --no-early-microcode \
-    --add 'dmsquash-live bash btrfs' \
+    --add 'dmsquash-live bash btrfs plymouth' \
     --add-drivers 'isofs squashfs loop overlay sr_mod ahci mptspi vmw_pvscsi usb-storage uas xhci_pci' \
     "$stage/live-initramfs.img" "$k0_release"
 lsinitrd -m "$stage/live-initramfs.img" | grep -Fx dmsquash-live
+prata_splash_check_initramfs "$stage/live-initramfs.img"
 
 # --- Squashfs (rootfs read-only + overlay) ------------------------------
 mksquashfs "$root" "$stage/squashfs.img" -noappend -comp zstd -processors 4 -quiet
@@ -305,11 +314,16 @@ cp -a --reflink=auto "$stage/squashfs.img" "$tree/LiveOS/"
 cat > "$tree/boot/grub/grub.cfg" <<EOF
 set default=0
 set timeout=3
+set timeout_style=hidden
 serial --unit=0 --speed=115200
 terminal_input console serial
 terminal_output console serial
 menuentry 'Gentoo Prata QA Live - Ambiente Plasma Wayland' {
-    linux /boot/vmlinuz-k0 root=live:LABEL=$qa_label rd.live.image rd.live.overlay.overlayfs=1 console=tty0 console=ttyS0,115200n8
+    linux /boot/vmlinuz-k0 root=live:LABEL=$qa_label rd.live.image rd.live.overlay.overlayfs=1 $PRATA_SPLASH_ARGS console=tty0
+    initrd /boot/initramfs-k0-live.img
+}
+menuentry 'PrataOS QA - Diagnostico (texto)' {
+    linux /boot/vmlinuz-k0 root=live:LABEL=$qa_label rd.live.image rd.live.overlay.overlayfs=1 $PRATA_DIAGNOSTIC_ARGS
     initrd /boot/initramfs-k0-live.img
 }
 EOF

@@ -281,7 +281,8 @@ else
     bash "$tools/install-kernel.sh" "$bundle/k2-nvidia.tar.zst" --offline-root "$root"
     entry=prata-k2.conf
 fi
-printf 'default %s\ntimeout 3\n' "$entry" > "$root/boot/loader/loader.conf"
+# Hide the normal boot menu; hold Space at startup for recovery/diagnostics.
+printf 'default %s\ntimeout 0\n' "$entry" > "$root/boot/loader/loader.conf"
 set_phase finalize verification_failed
 [[ -s $root/boot/EFI/BOOT/BOOTX64.EFI && -s $root/boot/loader/entries/$entry ]]
 [[ -s $root/boot/loader/entries/prata-k0.conf && -d $root/home/$user ]]

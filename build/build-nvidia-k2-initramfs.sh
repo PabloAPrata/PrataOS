@@ -2,11 +2,13 @@
 set -euo pipefail
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$project/build/boot-splash.sh"
 input=${1:-/var/lib/gentoo-performance/kernel/releases/k2.tar.zst}
 work=/var/lib/gentoo-performance/nvidia-k2
 release=6.18.65-gentoo-prata-k2
 driver=595.112.07
 [[ $EUID == 0 && $(hostname) == gentoo-builder ]]
+prata_splash_require_builder "$project"
 expected=$(awk '$2 == "artifacts/kernels/k2.tar.zst" {print $1}' "$project/manifests/fase-04-kernels-sha256.txt")
 [[ $expected =~ ^[[:xdigit:]]{64}$ ]]
 printf '%s  %s\n' "$expected" "$input" | sha256sum --strict -c -
@@ -45,10 +47,11 @@ profile=$project/config/nvidia-k2/modprobe.conf
 image=$payload/boot/initramfs.img
 dracut --force --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-hostonly-cmdline \
     --reproducible --kmoddir "$modules" --fwdir "$firmware" --early-microcode \
-    --add 'bash btrfs' --filesystems 'btrfs ext4 vfat' --add-drivers 'usb-storage uas xhci_pci' \
+    --add 'bash btrfs plymouth' --filesystems 'btrfs ext4 vfat' --add-drivers 'usb-storage uas xhci_pci' \
     --force-drivers 'nvidia nvidia_modeset nvidia_drm' \
     --include "$firmware/nvidia/$driver" "/usr/lib/firmware/nvidia/$driver" \
     --include "$profile" /etc/modprobe.d/90-prata-nvidia-k2.conf "$image" "$release"
+prata_splash_check_initramfs "$image"
 lsinitrd "$image" > "$payload/initramfs.list"
 grep -F 'kernel/x86/microcode/AuthenticAMD.bin' "$payload/initramfs.list"
 if grep -Eq 'etc/ssh/ssh_host_|etc/crypttab|etc/shadow' "$payload/initramfs.list" ||

@@ -3,6 +3,7 @@ set -euo pipefail
 umask 022
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$project/build/boot-splash.sh"
 base=/var/lib/gentoo-performance
 work=${PRATA_MEDIA_WORK:-$base/media}
 release=${PRATA_MEDIA_RELEASE:-$work/releases}
@@ -13,6 +14,7 @@ k0_release=6.18.65-gentoo-dist-bin
 profile=${PRATA_PROFILE:-core}
 [[ $profile == core || $profile == full ]]
 [[ $EUID == 0 && $(hostname) == gentoo-builder ]]
+prata_splash_require_builder "$project"
 exec 9>/var/lib/gentoo-performance/media.lock
 flock -n 9 || { echo 'Outro build de mídia em andamento.' >&2; exit 1; }
 for cmd in catalyst grub-mkrescue xorriso mksquashfs dracut zstd dmsetup; do command -v "$cmd" >/dev/null; done
@@ -31,8 +33,18 @@ done
 awk -v path="$nvidia" '{print $1 "  " path}' "$project/manifests/fase-05-nvidia-k2-sha256.txt" |
     sha256sum --strict -c -
 (cd "$release"; sha256sum --strict -c stage4.sha256)
+# Require the new Stage4 and initramfs for both installed kernels before ISO publication.
+check_args=()
+if [[ $profile == full ]]; then check_args+=(--without-gamescope); fi
+python3 "$project/tests/media/check-stage4.py" "$release/gentoo-prata-${profile}-stage4.tar.zst" "${check_args[@]}"
+zstd -qdc "$kernels/k1.tar.zst" | tar -xOf - ./boot/initramfs.img > "$stage/k1-initramfs.img"
+prata_splash_check_initramfs "$stage/k1-initramfs.img"
+tar -xOf "$nvidia" nvidia-k2/k2-nvidia.tar.zst | zstd -qdc | tar -xOf - ./boot/initramfs.img > "$stage/k2-initramfs.img"
+prata_splash_check_initramfs "$stage/k2-initramfs.img"
+tar -xOf "$nvidia" nvidia-k2/install-kernel.sh | cmp - "$project/build/install-kernel.sh"
 gpg --batch --homedir "$base/keyring" --verify "$seed.asc" "$seed"
 tar --numeric-owner --xattrs --xattrs-include='*' -xpf "$seed" -C "$live"
+prata_splash_install_live "$project" "$live"
 zstd -qdc "$kernels/k0.tar.zst" | tar -xf - -C "$stage/k0"
 (cd "$stage/k0"; sha256sum --strict -c SHA256SUMS)
 cp -a "$stage/k0/usr/lib/modules" "$live/usr/lib/"
@@ -83,10 +95,11 @@ printf '%s\n' 'Gentoo Prata K0 Live' 'prata-install: deploy offline da Midia Cor
 mksquashfs "$live" "$stage/squashfs.img" -noappend -comp zstd -processors 4 -quiet
 dracut --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-hostonly-cmdline \
     --reproducible --kmoddir "$stage/k0/usr/lib/modules/$k0_release" --no-early-microcode \
-    --add 'dmsquash-live bash btrfs' \
+    --add 'dmsquash-live bash btrfs plymouth' \
     --add-drivers 'isofs squashfs loop overlay sr_mod ahci mptspi vmw_pvscsi usb-storage uas xhci_pci' \
     "$stage/live-initramfs.img" "$k0_release"
 lsinitrd -m "$stage/live-initramfs.img" | grep -Fx dmsquash-live
+prata_splash_check_initramfs "$stage/live-initramfs.img"
 
 for edition in $profile recovery; do
     tree=$stage/$edition
@@ -103,14 +116,26 @@ for edition in $profile recovery; do
     cp -a "$stage/k0/boot/vmlinuz" "$tree/boot/vmlinuz-k0"
     cp -a "$stage/live-initramfs.img" "$tree/boot/initramfs-k0-live.img"
     cp -a --reflink=auto "$stage/squashfs.img" "$tree/LiveOS/"
+    if [[ $edition == recovery ]]; then
+        normal_args=$PRATA_DIAGNOSTIC_ARGS
+        menu_style=menu
+    else
+        normal_args="$PRATA_SPLASH_ARGS console=tty0"
+        menu_style=hidden
+    fi
     cat > "$tree/boot/grub/grub.cfg" <<EOF
 set default=0
 set timeout=3
+set timeout_style=$menu_style
 serial --unit=0 --speed=115200
 terminal_input console serial
 terminal_output console serial
 menuentry '$title' {
-    linux /boot/vmlinuz-k0 root=live:LABEL=$label rd.live.image rd.live.overlay.overlayfs=1 console=tty0 console=ttyS0,115200n8
+    linux /boot/vmlinuz-k0 root=live:LABEL=$label rd.live.image rd.live.overlay.overlayfs=1 $normal_args
+    initrd /boot/initramfs-k0-live.img
+}
+menuentry 'PrataOS - Diagnostico (texto)' {
+    linux /boot/vmlinuz-k0 root=live:LABEL=$label rd.live.image rd.live.overlay.overlayfs=1 $PRATA_DIAGNOSTIC_ARGS
     initrd /boot/initramfs-k0-live.img
 }
 EOF

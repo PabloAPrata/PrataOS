@@ -12,6 +12,8 @@ O operador pode dizer apenas: **“Execute o próximo checkpoint pronto do ROADM
 
 ### 1.1. Ponto de retomada (07/12/2026)
 
+- **Decisão de composição Full (07/12/2026):** excluir Gamescope completamente da distribuição v1.0 (pacote, sessões/wrappers e extensões Flatpak distribuídas). Manter KWin Wayland, Steam/Proton, GameMode e MangoHud. Os registros C01/C02 abaixo continuam históricos; a nova Full deve passar o gate de ausência antes da publicação. Core E6 e demais releases existentes permanecem imutáveis. Validação do novo build e ensaios físicos pendentes; não reabrir 02.8.
+
 - **Frente prioritária:** Installer v0.2. 02.3–02.8 concluídas no escopo descrito em `docs/homologacao-core-02.8.md`; 02.4 formalmente encerrada por decisão do operador, sem apagar as limitações históricas de evidência. Não reabrir etapas concluídas por padrão.
 - **Próximo checkpoint funcional:** 02.9 (recusas sem gravação), seguido de 02.10 (interrupção e recuperação); depois integração Full 03.1–03.6. A instalação Core E6 em VMware terminou com sete fases, boot K1 sem ISO, login e oito subvolumes montados; preservar a VM de referência.
 - **Frente documental/UX solicitada pelo operador:** consolidar evidências e levantar requisitos da identidade visual e tela SDDM para v1.0. Nenhum tema aprovado ou implementação visual autorizada nesta atualização. Consultar backlog e §6; não substituir os gates funcionais.

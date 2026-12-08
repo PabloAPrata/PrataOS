@@ -84,6 +84,8 @@ Core já possui desktop instalado: não tratá-la como ISO apenas de terminal. D
 
 A Full candidata C02 possui 853 registros (828 + 25), incluindo Gamescope, GameMode, MangoHud, SDL2 e mpv, além da base aprovada. Preservar Steam Flatpak/Proton, sem duplicar DXVK/VKD3D-Proton. Blender, Lutris, OBS Studio e IA local não são incluídos por padrão. C02.1 ainda requer validação e decisão de escopo; presença de binários não comprova integração funcional. A Full definitiva amplia o payload aprovado e introduz live gráfico com Installer v0.3; a candidata CLI não satisfaz esse contrato. Não duplicar serviços nem empacotar ferramentas por conveniência. Fonte de composição: `docs/fase-13-full-manifest.md`.
 
+**Decisão de 07/12/2026 (v1.0):** a composição futura da Full exclui Gamescope, inclusive extensões distribuídas e sessões/wrappers. KWin Wayland permanece o compositor; Steam/Proton, GameMode, MangoHud e SDL2 são preservados. O registro C02 acima é histórico. A remoção e a ausência no próximo artefato devem ser verificadas pelo pipeline; não alterar a Core homologada.
+
 ### 4.1 Kernels e GPU
 
 - K0 `6.18.65-gentoo-dist-bin`: recovery independente, armazenamento e ferramentas Btrfs. Manter fallback confiável.

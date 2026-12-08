@@ -4,6 +4,10 @@
 
 Fonte de prioridades e estados: `ROADMAP.md`; contratos e critérios normativos do Installer: `docs/prata-installer-v0.2.md`. As evidências de 05/12 abaixo descrevem a revisão efetivamente construída, não a composição final futura. Esta atualização é documental: não houve nova inspeção do checkout, compilação ou homologação da Full.
 
+## Decisão de composição — 07/12/2026
+
+Por decisão do operador, Gamescope fica excluído da Full v1.0, não apenas desativado por padrão. Não distribuir o pacote nativo, binários, sessões, wrappers ou extensões Gamescope do Steam Flatpak. KWin Wayland, Steam/Proton, GameMode, MangoHud, SDL2 e mpv permanecem. A política não impede instalações voluntárias externas pelo administrador; não oferecer Gamescope pelo PrataOS. A revisão C02 e seus 853 registros são evidência histórica, não o manifesto da futura Full. Não alterar releases existentes nem remover dependências compartilhadas indiscriminadamente. Novo Stage4/ISO e homologação ainda pendentes; se uma extensão Flatpak for encontrada no payload, bloquear a publicação e removê-la especificamente antes de repetir o build.
+
 ## Prioridades (ordem de decisão do operador)
 
 1. Jogos

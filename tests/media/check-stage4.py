@@ -65,14 +65,45 @@ REQUIRED_APPS = (
 )
 
 
-def check_stage4(archive_path):
+# Ferramentas obrigatorias de armazenamento em ambos os perfis.
+REQUIRED_FS_TOOLS = {"mkfs.fat", "fsck.fat", "mkfs.exfat", "fsck.exfat"}
+REQUIRED_FS_PACKAGES = {"sys-fs/dosfstools", "sys-fs/exfatprogs"}
+REQUIRED_PLASMA_BRANDING = {
+    "usr/share/icons/hicolor/scalable/apps/prata-launcher-symbolic.svg",
+    "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/prata-launcher-icon.js",
+}
+REQUIRED_BOOT_PACKAGE = "var/db/pkg/sys-boot/plymouth-"
+
+
+def gamescope_path(path):
+    """Detect package records, binaries, Vulkan layers and Flatpak deployments."""
+    lower = path.lower()
+    return (
+        lower.startswith("var/db/pkg/gui-wm/gamescope-")
+        or (lower.startswith(("usr/bin/", "usr/sbin/", "usr/local/bin/", "usr/lib/", "usr/lib64/",
+                              "usr/share/vulkan/", "etc/vulkan/", "usr/share/applications/",
+                              "usr/share/wayland-sessions/", "usr/share/gamescope/"))
+            and "gamescope" in lower)
+        or (lower.startswith(("var/lib/flatpak/runtime/", "var/lib/flatpak/app/"))
+            and "gamescope" in lower.split("/", 5)[4])
+    )
+
+
+def check_stage4(archive_path, without_gamescope=False):
     required = {
         "etc/machine-id",
         "etc/fstab",
         "etc/shadow",
+        "etc/plymouth/plymouthd.conf",
+        "usr/share/plymouth/themes/prata/prata.plymouth",
+        "usr/share/plymouth/themes/prata/prata.script",
+        "usr/share/plymouth/themes/prata/logo.png",
+        "usr/share/plymouth/themes/prata/track.png",
+        "usr/share/plymouth/themes/prata/fill.png",
         "usr/lib64/libcanberra-0.30/libcanberra-pulse.so",
         "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/prata-remove-unavailable-discover.js",
     }
+    required.update(REQUIRED_PLASMA_BRANDING)
     forbidden = (
         "etc/ssh/ssh_host_",
         "etc/portage/gnupg/",
@@ -80,6 +111,9 @@ def check_stage4(archive_path):
         "root/",
         "home/",
     )
+    seen_plymouth = False
+    seen_fs_tools = set()
+    seen_fs_packages = set()
     seen_executables = set()
     seen_pkg_records = set()
     seen_desktop = set()
@@ -87,6 +121,24 @@ def check_stage4(archive_path):
         with source.stdout, tarfile.open(fileobj=source.stdout, mode="r|") as archive:
             for member in archive:
                 path = member.name.removeprefix("./")
+                if without_gamescope and gamescope_path(path):
+                    raise ValueError(f"Gamescope proibido na Full: {path}")
+                if path in REQUIRED_PLASMA_BRANDING and (not member.isfile() or not member.size):
+                    raise ValueError(f"Identidade Plasma invalida: {path}")
+                if path.startswith(REQUIRED_BOOT_PACKAGE):
+                    seen_plymouth = True
+                if path == "etc/plymouth/plymouthd.conf":
+                    if not member.isfile() or b"Theme=prata" not in archive.extractfile(member).read().splitlines():
+                        raise ValueError("Tema Plymouth PrataOS nao selecionado")
+                directory, _, basename = path.rpartition("/")
+                if (directory in {"usr/bin", "usr/sbin", "bin", "sbin"}
+                        and basename in REQUIRED_FS_TOOLS
+                        and ((member.isfile() and member.mode & 0o111)
+                             or member.issym() or member.islnk())):
+                    seen_fs_tools.add(basename)
+                for package in REQUIRED_FS_PACKAGES:
+                    if path.startswith(f"var/db/pkg/{package}-"):
+                        seen_fs_packages.add(package)
                 if path.startswith(forbidden):
                     raise ValueError(f"Estado local encontrado no Stage 4: {path}")
                 if path in {"etc/machine-id", "etc/fstab"} and (not member.isfile() or member.size):
@@ -110,6 +162,12 @@ def check_stage4(archive_path):
                 required.discard(path)
         if source.wait():
             raise ValueError("Falha ao descompactar o Stage 4")
+    if not seen_plymouth:
+        raise ValueError("Pacote Plymouth ausente")
+    if missing := REQUIRED_FS_TOOLS - seen_fs_tools:
+        raise ValueError(f"Ferramentas de armazenamento ausentes: {', '.join(sorted(missing))}")
+    if missing := REQUIRED_FS_PACKAGES - seen_fs_packages:
+        raise ValueError(f"Pacotes de armazenamento ausentes: {', '.join(sorted(missing))}")
     if required:
         raise ValueError(f"Arquivos obrigatórios ausentes: {', '.join(sorted(required))}")
     for app in REQUIRED_APPS:
@@ -125,4 +183,6 @@ def check_stage4(archive_path):
 
 
 if __name__ == "__main__":
-    check_stage4(sys.argv[1])
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--without-gamescope"):
+        raise SystemExit("Uso: check-stage4.py ARQUIVO [--without-gamescope]")
+    check_stage4(sys.argv[1], without_gamescope=len(sys.argv) == 3)
