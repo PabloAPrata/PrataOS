@@ -56,18 +56,33 @@ mount --bind "$repo" "$root$repo"
 mount -o remount,bind,ro "$root$repo"
 mount -t proc -o nosuid,nodev,noexec proc "$root/proc"
 mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
-mount -t tmpfs -o mode=755 tmpfs "$root/dev"
-for device in null zero random urandom; do
+mount -t tmpfs -o mode=755,nosuid tmpfs "$root/dev"
+for device in null zero full random urandom tty; do
     touch "$root/dev/$device"
     mount --bind "/dev/$device" "$root/dev/$device"
 done
-# Temporary DNS and package config; no host secrets or device tree copied.
+mkdir -m 0755 "$root/dev/pts"
+mkdir -m 1777 "$root/dev/shm"
+mount -t devpts -o newinstance,ptmxmode=0666,mode=0620,nosuid,noexec devpts "$root/dev/pts"
+ln -s pts/ptmx "$root/dev/ptmx"
+ln -s /proc/self/fd "$root/dev/fd"
+ln -s fd/0 "$root/dev/stdin"
+ln -s fd/1 "$root/dev/stdout"
+ln -s fd/2 "$root/dev/stderr"
+# Check the chroot before Portage starts; no host block devices are bound.
+chroot "$root" /bin/bash -ec 'test -c /dev/null; test -c /dev/zero; test -c /dev/urandom; test -d /dev/fd; test "$(cat <(printf OK))" = OK; printf "CHROOT_DEV_OK\n"'
+# Temporary DNS and package config; restore DNS even if emerge fails.
+restore_dns() {
+    rm -f "$root/etc/resolv.conf"
+    ln -s /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
+}
+trap restore_dns EXIT
 rm -f "$root/etc/resolv.conf"
 cp -L /etc/resolv.conf "$root/etc/resolv.conf"
 prata_splash_policy "$project" "$root"
 chroot "$root" env MAKEOPTS=-j8 emerge --getbinpkg=n --quiet-build=y --newuse --oneshot sys-boot/plymouth media-fonts/dejavu
-rm -f "$root/etc/resolv.conf"
-ln -s /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
+restore_dns
+trap - EXIT
 LIVE_BUILD
     fi
     prata_splash_install_theme "$project" "$root"

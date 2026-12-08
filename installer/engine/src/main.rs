@@ -144,7 +144,7 @@ impl Installer {
         let verify = self.test_preflight.unwrap_or(verify);
         self.probe(move || verify(&target)).await?.map_err(|err| {
             eprintln!("prata-engine: {err}");
-            fdo::Error::Failed("Could not verify the signed Core preflight".into())
+            fdo::Error::Failed("Could not verify the signed release preflight".into())
         })
     }
 }

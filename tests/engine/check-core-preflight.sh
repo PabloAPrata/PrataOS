@@ -26,7 +26,7 @@ cat > "$work/bin/mock" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
 case ${0##*/}:${1-} in
-    blockdev:--getsize64) echo 9663676416 ;;
+    blockdev:--getsize64) echo "${PRATA_QA_SIZE:-9663676416}" ;;
     blockdev:--getdiskseq)
         if [[ ${PRATA_QA_REPLACE_AFTER_CONFIRMATION:-0} == 1 ]]; then
             count=$(cat "$PRATA_QA/sequence-reads")
@@ -108,6 +108,24 @@ for profile in virtual physical; do
     expected=$(printf 'PRATA_PREFLIGHT_V1\t%s\t%s\nPRATA_DISK_V1\t9663676416\t37' "$profile" "$trusted_hash")
     [[ $(bash "$installer" --preflight "$path" "$profile" "$trusted_hash") == "$expected" ]]
 done
+[[ ! -f $work/writers && ! -e /run/prata-storage-layout.lock ]]
+
+# Exercise Full before any writer can be invoked, using the same mock disk.
+full=gentoo-prata-full-stage4.tar.zst
+mv "$payload/$stage" "$payload/$full"
+(cd "$payload"; sha256sum "$full" k0.tar.zst k1.tar.zst nvidia-k2-595.112.07.tar > SHA256SUMS)
+full_hash=$(sha256sum "$payload/SHA256SUMS"); full_hash=${full_hash%% *}
+if bash "$installer" --preflight "$path" virtual "$full_hash" full; then exit 1; fi
+export PRATA_QA_SIZE=26843545600
+expected=$(printf 'PRATA_PREFLIGHT_V1\tvirtual\t%s\nPRATA_DISK_V1\t26843545600\t37' "$full_hash")
+[[ $(bash "$installer" --preflight "$path" virtual "$full_hash" full) == "$expected" ]]
+# Core is the legacy default, and must refuse the Full filename even with its digest.
+if bash "$installer" --preflight "$path" virtual "$full_hash"; then exit 1; fi
+if bash "$installer" --preflight "$path" virtual "$trusted_hash" full; then exit 1; fi
+unset PRATA_QA_SIZE
+mv "$payload/$full" "$payload/$stage"
+cp "$work/clean-manifest" "$payload/SHA256SUMS"
+if bash "$installer" --preflight "$path" virtual "$trusted_hash" full; then exit 1; fi
 [[ ! -f $work/writers && ! -e /run/prata-storage-layout.lock ]]
 
 printf 'outro k0\n' > "$payload/k0.tar.zst"

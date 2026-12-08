@@ -64,3 +64,40 @@ cmp "$sig" "$work/trust/core-manifest.ref.sig"
 printf 'alteração\n' >> "$payload/k0.tar.zst"
 if bash "$packager" reference "$payload" > "$work/rejected" 2>&1; then exit 1; fi
 printf 'Pacote válido, adulterações e rejeição de chaves indevidas verificados.\n'
+
+# Full uses a distinct signed reference; do not rename the payload as Core.
+source "$project/installer/core-payload.sh"
+full=$work/full-payload
+mkdir "$full"
+cp "$payload/"{k1.tar.zst,"$nvidia"} "$full/"
+touch "$full/k0.tar.zst"
+cp "$payload/$stage" "$full/$PRATA_FULL_STAGE4"
+(cd "$full"; sha256sum "$PRATA_FULL_STAGE4" k0.tar.zst k1.tar.zst "$nvidia" > SHA256SUMS)
+full_manifest=$(prata_core_manifest "$full" release)
+[[ $(prata_payload_edition "$full_manifest") == full ]]
+full_digest=$(prata_core_manifest_digest "$full_manifest")
+bash "$packager" reference "$full" > "$work/full.ref"
+printf 'PRATA_FULL_MANIFEST_V1\t%s\n' "$full_digest" | cmp - "$work/full.ref"
+"${gpg[@]}" --local-user "$fingerprint" --detach-sign --output "$work/full.sig" "$work/full.ref"
+bash "$packager" package "$full" "$work/full.ref" "$work/full.sig" "$key" "$fingerprint" "$work/full-trust"
+[[ ! -e $work/full-trust/core-manifest.ref ]]
+gpgv --keyring "$work/full-trust/releases.gpg" "$work/full-trust/full-manifest.ref.sig" "$work/full-trust/full-manifest.ref"
+if bash "$packager" package "$full" "$ref" "$sig" "$key" "$fingerprint" "$work/rejected-core-for-full"; then exit 1; fi
+# A valid signature over a Core prefix with the Full digest must still fail.
+printf 'PRATA_CORE_MANIFEST_V1\t%s\n' "$full_digest" > "$work/wrong-edition.ref"
+"${gpg[@]}" --local-user "$fingerprint" --detach-sign --output "$work/wrong-edition.sig" "$work/wrong-edition.ref"
+if bash "$packager" package "$full" "$work/wrong-edition.ref" "$work/wrong-edition.sig" "$key" "$fingerprint" "$work/rejected-edition"; then exit 1; fi
+[[ ! -e $work/rejected-edition ]]
+cp "$full/SHA256SUMS" "$work/full-clean"
+cp "$payload/$stage" "$full/$stage"
+(cd "$full"; sha256sum "$stage" >> SHA256SUMS)
+if prata_core_manifest "$full" release; then exit 1; fi
+cp "$work/full-clean" "$full/SHA256SUMS"
+rm "$full/$stage"
+printf 'adulterado\n' >> "$full/k1.tar.zst"
+if bash "$packager" reference "$full" > "$work/rejected" 2>&1; then exit 1; fi
+if prata_payload_capacity full 26843545599; then exit 1; fi
+prata_payload_capacity full 26843545600
+prata_payload_capacity core 8589934592
+if prata_payload_capacity core 8589934591; then exit 1; fi
+printf 'FULL_TRUST_TESTS_OK\n'

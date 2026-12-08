@@ -196,7 +196,7 @@ async fn plan_and_simulation_use_polkit_and_recheck_the_disk() {
     assert!(
         error
             .to_string()
-            .contains("Could not verify the signed Core preflight")
+            .contains("Could not verify the signed release preflight")
     );
 
     PREFLIGHT_OK.store(true, Ordering::Relaxed);

@@ -13,7 +13,7 @@ usage() {
 }
 
 fail() {
-    printf 'Pacote de confiança da Core: %s\n' "$1" >&2
+    printf 'Pacote de confiança Core/Full: %s\n' "$1" >&2
     exit 1
 }
 
@@ -24,14 +24,17 @@ case ${1-} in
 esac
 mode=$1
 payload=$(realpath -e -- "$2")
-manifest=$(prata_core_manifest "$payload" release) || fail 'Manifesto da Core inválido ou incompleto.'
+manifest=$(prata_core_manifest "$payload" release) || fail 'Manifesto Core/Full inválido ou incompleto.'
+edition=$(prata_payload_edition "$manifest") || fail 'Edição inválida.'
+record=PRATA_${edition^^}_MANIFEST_V1
 digest=$(prata_core_manifest_digest "$manifest")
 if [[ $mode == reference ]]; then
     prata_core_verify_files "$payload" "$manifest" >&2
-    printf 'PRATA_CORE_MANIFEST_V1\t%s\n' "$digest"
+    printf '%s\t%s\n' "$record" "$digest"
     exit 0
 fi
 
+prata_core_verify_files "$payload" "$manifest" >&2 || fail 'Integridade do payload rejeitada.'
 reference=$3
 signature=$4
 keyring=$5
@@ -48,12 +51,12 @@ stage=$(mktemp -d "$parent/.prata-core-trust.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 work=$stage/trust
 mkdir -p "$work" "$stage/gnupg"
-install -m644 -- "$reference" "$work/core-manifest.ref"
-install -m644 -- "$signature" "$work/core-manifest.ref.sig"
+install -m644 -- "$reference" "$work/$edition-manifest.ref"
+install -m644 -- "$signature" "$work/$edition-manifest.ref.sig"
 install -m644 -- "$keyring" "$work/releases.gpg"
 
-printf 'PRATA_CORE_MANIFEST_V1\t%s\n' "$digest" |
-    cmp -s - "$work/core-manifest.ref" || fail 'A referência não corresponde ao manifesto do payload.'
+printf '%s\t%s\n' "$record" "$digest" |
+    cmp -s - "$work/$edition-manifest.ref" || fail 'A referência não corresponde ao manifesto do payload.'
 
 # A pinned single primary key limits what the runtime gpgv keyring can trust.
 gpg --no-options --batch --homedir "$stage/gnupg" --with-colons --show-keys "$work/releases.gpg" |
@@ -64,7 +67,7 @@ gpg --no-options --batch --homedir "$stage/gnupg" --with-colons --show-keys "$wo
         END { if (primaries != 1 || primary != expected) exit 1 }
     ' || fail 'Chaveiro inválido ou diferente do fingerprint aprovado.'
 gpgv --homedir "$stage/gnupg" --weak-digest SHA1 --keyring "$work/releases.gpg" \
-    "$work/core-manifest.ref.sig" "$work/core-manifest.ref" || fail 'Assinatura rejeitada.'
+    "$work/$edition-manifest.ref.sig" "$work/$edition-manifest.ref" || fail 'Assinatura rejeitada.'
 
 chmod 0755 "$work"
 mv -T --no-clobber -- "$work" "$destination"

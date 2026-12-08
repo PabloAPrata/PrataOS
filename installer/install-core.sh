@@ -59,6 +59,7 @@ case ${1:-} in
         ;;
 esac
 payload=$media/prata
+expected_edition=
 if [[ $EUID != 0 || ! -d /sys/firmware/efi ]]; then
     plan_error=unsupported_environment
     exit 1
@@ -81,11 +82,16 @@ if $from_plan; then
     [[ $expected_size =~ ^[1-9][0-9]{0,19}$ && $expected_sequence =~ ^[1-9][0-9]{0,19}$ ]]
     [[ $expected_manifest =~ ^[a-f0-9]{64}$ ]]
 elif $preflight_only; then
-    [[ $# == 2 || $# == 3 ]]
+    [[ $# == 2 || $# == 3 || $# == 4 ]]
     disk=$1
     profile=$2
     expected_manifest=${3-}
-    if [[ $# == 3 && ! $expected_manifest =~ ^[a-f0-9]{64}$ ]]; then
+    # Existing authenticated preflight callers default to Core; Full is explicit.
+    if [[ $# -ge 3 ]]; then
+        expected_edition=${4-core}
+        [[ $expected_edition == core || $expected_edition == full ]]
+    fi
+    if [[ $# -ge 3 && ! $expected_manifest =~ ^[a-f0-9]{64}$ ]]; then
         printf 'Informe um SHA-256 de manifesto válido.\n' >&2
         exit 1
     fi
@@ -112,11 +118,16 @@ if ! $preflight_only; then
     esac
 fi
 
-stage4=$PRATA_CORE_STAGE4
 nvidia=$PRATA_CORE_NVIDIA
 verify_payload() {
     local manifest
     manifest=$(prata_core_manifest "$payload" "$profile") || return 1
+    stage4=$(prata_payload_stage4 "$manifest") || return 1
+    edition=$(prata_payload_edition "$manifest") || return 1
+    [[ -z $expected_edition || $edition == "$expected_edition" ]] || {
+        printf 'Edição do payload diferente da referência esperada.\n' >&2
+        return 1
+    }
     manifest_digest=$(prata_core_manifest_digest "$manifest") || return 1
     if [[ -n $expected_manifest && $manifest_digest != "$expected_manifest" ]]; then
         printf 'O manifesto não corresponde ao SHA-256 esperado.\n' >&2
@@ -125,9 +136,19 @@ verify_payload() {
     prata_core_verify_files "$payload" "$manifest"
 }
 
+check_capacity() {
+    prata_payload_capacity "$edition" "$1" || {
+        printf 'Capacidade insuficiente para a edição %s (Full: mínimo 25 GiB).\n' "$edition" >&2
+        return 1
+    }
+}
+
 if $preflight_only; then
-    verify_payload >&2 || { printf 'Payload Core inválido.\n' >&2; exit 1; }
+    verify_payload >&2 || { printf 'Payload de instalação inválido.\n' >&2; exit 1; }
     disk_info=$(bash "$tools/storage-layout.sh" inspect "$disk")
+    IFS=$'\t' read -r version inspected_size inspected_sequence <<< "$disk_info"
+    [[ $version == PRATA_DISK_V1 ]]
+    check_capacity "$inspected_size"
     printf 'PRATA_PREFLIGHT_V1\t%s\t%s\n%s\n' "$profile" "$manifest_digest" "$disk_info"
     exit 0
 fi
@@ -169,12 +190,13 @@ if $from_plan; then
     done
     unset credential
 else
-    verify_payload || { printf 'Payload Core inválido.\n' >&2; exit 1; }
+    verify_payload || { printf 'Payload de instalação inválido.\n' >&2; exit 1; }
     disk_info=$(bash "$tools/storage-layout.sh" inspect "$disk")
     IFS=$'\t' read -r version expected_size expected_sequence <<< "$disk_info"
     [[ $version == PRATA_DISK_V1 && $expected_size =~ ^[0-9]+$ && $expected_sequence =~ ^[1-9][0-9]*$ ]]
+    check_capacity "$expected_size"
     bash "$tools/storage-layout.sh" plan "$disk"
-    printf 'Instalação Core offline, perfil %s, hostname %s, usuário %s.\n' "$profile" "$hostname" "$user"
+    printf 'Instalação %s offline, perfil %s, hostname %s, usuário %s.\n' "$edition" "$profile" "$hostname" "$user"
     user_password=$(read_password "$user")
     root_password=$(read_password root)
 fi
@@ -192,7 +214,8 @@ flock -n -E 75 9 || {
 }
 if $from_plan; then
     set_phase verify_media payload_invalid
-    verify_payload || { printf 'Payload Core inválido.\n' >&2; exit 1; }
+    verify_payload || { printf 'Payload de instalação inválido.\n' >&2; exit 1; }
+    check_capacity "$expected_size"
     set_phase storage storage_failed
     printf '%s\n' "$confirmation" | bash "$tools/storage-layout.sh" apply "$disk" "$expected_size" "$expected_sequence"
 else

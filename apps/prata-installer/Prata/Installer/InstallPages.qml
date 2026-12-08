@@ -91,7 +91,7 @@ Loader {
                 wrapMode: Text.WordWrap
                 text: pages.host.qa
                     ? (pages.host.realInstall
-                        ? pages.t("Instalação real offline da Core. O destino selecionado será formatado após confirmação e autorização.", "Real offline Core installation. The selected target will be formatted after confirmation and authorization.")
+                        ? pages.t("Instalação real offline do PrataOS. O destino selecionado será formatado após confirmação e autorização.", "Real offline PrataOS installation. The selected target will be formatted after confirmation and authorization.")
                         : pages.t("QA isolado: use apenas dados fictícios. Nenhum disco será alterado.", "Isolated QA: use fictional data only. No drives will be changed."))
                     : pages.host.inventory
                     ? pages.t("Consulta de hardware em modo somente leitura.", "Read-only hardware inspection.")
