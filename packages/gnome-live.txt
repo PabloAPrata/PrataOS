@@ -1,0 +1,3 @@
+# Apenas na Live; nao incluir no Stage4 de destino.
+app-admin/calamares
+app-misc/calamares-gentoo-livecd

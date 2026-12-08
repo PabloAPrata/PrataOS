@@ -1,0 +1,3 @@
+# GNOME original (meta oficial), sem extensoes ou temas PrataOS.
+gnome-base/gnome
+gnome-base/gdm
