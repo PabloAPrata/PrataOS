@@ -4,7 +4,7 @@ sys-kernel/dracut
 sys-kernel/linux-firmware
 =sys-kernel/gentoo-sources-7.3.7
 llvm-core/clang
-dev-lang/rust
+=dev-lang/rust-1.99.1
 net-wireless/bluez
 sys-fs/exfatprogs
 sys-fs/dosfstools

@@ -13,7 +13,7 @@ for tree in target live replay recovery; do
     cp -a --reflink=auto "$inputs/gentoo/." "$root/var/db/repos/gentoo/"
     ln -sfn "/var/db/repos/gentoo/profiles/$profile" "$root/etc/portage/make.profile"
     rm -f "$root/etc/resolv.conf"
-    cp -L /etc/resolv.conf "$root/etc/resolv.conf"
+    install -m 644 /etc/resolv.conf "$root/etc/resolv.conf"
     for name in package.use package.env package.license package.accept_keywords repos.conf; do
         mkdir -p "$root/etc/portage/$name"
     done
@@ -28,6 +28,7 @@ for tree in target live replay recovery; do
             cp config/portage/package.use/{graphics,nvidia-personal,firefox-personal,personal-apps} "$root/etc/portage/package.use/"
             cp config/portage/package.env/personal "$root/etc/portage/package.env/"
             install -m644 config/portage/package.accept_keywords/personal-apps "$root/etc/portage/package.accept_keywords/"
+            install -Dm644 config/portage/package.mask/rust-personal "$root/etc/portage/package.mask/prata-rust"
             install -Dm644 config/portage/env/baseline.conf "$root/etc/portage/env/prata-baseline.conf"
             if [[ $(cat "$inputs/nvidia-policy") == private ]]; then
                 printf '=x11-drivers/nvidia-drivers-620.85.02 NVIDIA-2025\n' > "$root/etc/portage/package.license/prata-nvidia"
@@ -41,6 +42,7 @@ for tree in target live replay recovery; do
             ;;
     esac
     printf "sys-kernel/linux-firmware redistributable bindist -dist-kernel -initramfs\n" > "$root/etc/portage/package.use/prata-firmware"
+    printf 'sys-kernel/linux-firmware linux-fw-redistributable\n' > "$root/etc/portage/package.license/prata-firmware"
     printf "\nGRUB_PLATFORMS=\"efi-64 pc\"\n" >> "$root/etc/portage/make.conf"
     printf '\nBINPKG_FORMAT="gpkg"\n' >> "$root/etc/portage/make.conf"
     case "$tree" in

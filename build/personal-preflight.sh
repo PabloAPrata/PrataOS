@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${run:?Execute make preflight}"
-for cmd in unshare mount chroot gpg gpgv tar rsync zstd dracut lsinitrd gcc g++ ld make bc flex bison readelf pahole xz patch \
+for cmd in capsh unshare mount chroot gpg gpgv tar rsync zstd dracut lsinitrd gcc g++ ld make bc flex bison readelf pahole xz patch \
     cpuid2cpuflags grub-script-check grub-mkrescue mksquashfs unsquashfs xorriso depmod modinfo glib-compile-schemas; do
     command -v "$cmd" >/dev/null || { echo "Ferramenta ausente: $cmd"; exit 1; }
 done

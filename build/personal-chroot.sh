@@ -2,7 +2,7 @@
 set -euo pipefail
 network=${1:?}; root=${2:?}; shift 2
 [[ $root == "${run:?}"/roots/* && -d $root ]]
-ns=(--mount --pid --fork --kill-child --propagation private)
+ns=(--mount --ipc --pid --fork --kill-child --propagation private)
 case "$network" in online) ;; offline) ns+=(--net) ;; *) exit 2 ;; esac
 exec unshare "${ns[@]}" bash -c '
     set -euo pipefail
@@ -23,7 +23,12 @@ exec unshare "${ns[@]}" bash -c '
     ln -s fd/1 "$root/dev/stdout"
     ln -s fd/2 "$root/dev/stderr"
     mount -t tmpfs -o mode=755,nosuid,nodev tmpfs "$root/run"
-    exec chroot "$root" /usr/bin/setpriv --no-new-privs \
-        --bounding-set=-sys_admin,-mknod,-sys_rawio,-sys_module,-sys_boot,-sys_ptrace,-net_admin,-net_raw,-sys_chroot \
-        /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin TERM=dumb HOME=/root LC_ALL=C "$@"
+    exec /usr/bin/env -i \
+        PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+        TERM=dumb HOME=/root LC_ALL=C FEATURES="-ipc-sandbox -network-sandbox -pid-sandbox" \
+        /usr/bin/capsh \
+        --chroot="$root" \
+        --drop=cap_sys_admin,cap_mknod,cap_sys_rawio,cap_sys_module,cap_sys_boot,cap_sys_ptrace,cap_net_admin,cap_net_raw,cap_sys_chroot \
+        --no-new-privs \
+        -- --noprofile --norc -c "exec \"\$@\"" bash "$@"
 ' bash "$root" "$@"

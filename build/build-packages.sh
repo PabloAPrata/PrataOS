@@ -12,19 +12,30 @@ mapfile -t recovery < <(reader packages/gnome-recovery.txt)
 if [[ $(cat "$run/inputs/nvidia-policy") == private ]]; then
     target+=(=x11-drivers/nvidia-drivers-620.85.02)
 fi
+# Bootstrap do Rust compilado a partir dos fontes.
+target+=(=dev-lang/rust-bin-1.98.1)
+
 opts=(--verbose --autounmask=n --getbinpkg=n --backtrack=100 --jobs=1 --color=n)
 enter() {
     local tree=$1
     shift
-    bash build/personal-chroot.sh online "$run/roots/$tree" "$@"
+    bash build/personal-chroot.sh offline "$run/roots/$tree" "$@"
 }
+build_sources() {
+    local tree=$1
+    shift
+    bash build/personal-chroot.sh online "$run/roots/$tree" \
+        emerge "${opts[@]}" --fetchonly "$@"
+    enter "$tree" emerge "${opts[@]}" "$@"
+}
+
 for tree in target live recovery; do
     declare -n atoms="$tree"
     enter "$tree" emerge "${opts[@]}" --pretend --update --deep --newuse @world "${atoms[@]}"
 done
 unset -n atoms
 
-enter target emerge "${opts[@]}" --usepkg=n --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
+build_sources target --usepkg=n --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
 enter target /bin/bash -c '
     set -euo pipefail
     tuple=$(gcc -dumpmachine)
@@ -40,7 +51,7 @@ enter target /bin/bash -c '
     ld --version
 '
 enter target emerge "${opts[@]}" --usepkg=n --emptytree --pretend @world "${target[@]}"
-enter target emerge "${opts[@]}" --usepkg=n --emptytree @world "${target[@]}"
+build_sources target --usepkg=n --emptytree @world "${target[@]}"
 enter target /bin/bash -c '
     set -euo pipefail
     clang --version
@@ -51,12 +62,26 @@ enter target /bin/bash -c '
 '
 enter target emerge --pretend --depclean
 # Rebuild the complete Live and recovery dependency trees from this run's sources.
-enter live emerge "${opts[@]}" --usepkg=n --emptytree @world "${live[@]}"
-enter recovery emerge "${opts[@]}" --usepkg=n --emptytree @world "${recovery[@]}"
+build_sources live --usepkg=n --emptytree @world "${live[@]}"
+build_sources recovery --usepkg=n --emptytree @world "${recovery[@]}"
 mkdir -p "$run/roots/replay/var/cache/binpkgs"
 cp -a --reflink=auto "$run/roots/target/var/cache/binpkgs/." "$run/roots/replay/var/cache/binpkgs/"
+# Reproduce every installed target CPV using this run's binpkgs.
+(
+    cd "$run/roots/target/var/db/pkg"
+    find . -name SLOT -printf '%h\n' | sed 's|^\./||' | sort
+) > "$run/replay-input.cpvs"
+
+mapfile -t replay_cpvs < "$run/replay-input.cpvs"
+[[ ${#replay_cpvs[@]} -gt 0 ]]
+
 bash build/personal-chroot.sh offline "$run/roots/replay" emerge "${opts[@]}" \
-    --usepkgonly --emptytree @world "${target[@]}"
+    --usepkgonly --emptytree --oneshot --with-bdeps=n \
+    "${replay_cpvs[@]/#/=}"
+
+cp -a "$run/roots/target/var/lib/portage/world" \
+    "$run/roots/replay/var/lib/portage/world"
+
 for tree in target replay; do
     (cd "$run/roots/$tree/var/db/pkg"; find . -name SLOT -printf '%h\n' | sort) > "$run/$tree.cpvs"
 done
