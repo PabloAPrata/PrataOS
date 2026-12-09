@@ -39,7 +39,7 @@ primary=$(gpg --batch --with-colons --show-keys "$inputs/release.gpg" |
 printf '%s\n' "$RELEASE_KEY" > "$inputs/release-key"
 printf '%s\n' "${NVIDIA_LICENSE:-none}" > "$inputs/nvidia-policy"
 printf '%s\n' "${K3_EXPERIMENT:-baseline}" > "$inputs/k3-experiment"
-host_flags=$(cpuid2cpuflags | sed -n 's/^CPU_FLAGS_X86:[[:space:]]*//p')
+host_flags=$(cpuid2cpuflags | sed -nE 's@^(\*/\*[[:space:]]+)?CPU_FLAGS_X86:[[:space:]]*@@p')
 flags=${CPU_FLAGS_X86:-$host_flags}
 [[ $flags =~ ^[a-z0-9_]+(\ [a-z0-9_]+)*$ ]]
 for flag in $flags; do
