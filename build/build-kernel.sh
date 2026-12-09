@@ -2,9 +2,10 @@
 set -euo pipefail
 
 # Run inside the Gentoo Builder as root, from a copy of the project.
+if [[ -n ${run:-} ]]; then exec bash "$(dirname -- "$0")/personal-kernel.sh" "$@"; fi
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$project/build/boot-splash.sh"
-work=${PRATA_KERNEL_WORK:-/var/lib/gentoo-performance/kernel}
+work=/var/lib/gentoo-performance/kernel
 version=6.18.65
 dist_release=$version-gentoo-dist-bin
 dist_source=/usr/src/linux-$dist_release
@@ -120,7 +121,7 @@ depmod -b "$payload/usr" "$release"
 dracut --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-hostonly-cmdline \
     --reproducible --kmoddir "$module_dir" --add 'bash btrfs plymouth' --filesystems 'btrfs ext4 vfat' \
     --add-drivers "$drivers" "${microcode[@]}" "$payload/boot/initramfs.img" "$release"
-prata_splash_check_initramfs "$project" "$payload/boot/initramfs.img"
+prata_splash_check_initramfs "$payload/boot/initramfs.img"
 lsinitrd "$payload/boot/initramfs.img" > "$payload/initramfs.list"
 if [[ $variant == k2 ]]; then
     grep -q 'kernel/x86/microcode/AuthenticAMD.bin' "$payload/initramfs.list"

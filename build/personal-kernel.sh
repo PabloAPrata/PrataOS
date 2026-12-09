@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${run:?Execute make kernel}"
+inputs=$run/inputs
+target=$run/roots/target
+work=$run/kernel
+mkdir "$work"
+for variant in k0 k2; do
+    mkdir "$work/$variant"
+    tar --zstd -xf "$inputs/$variant.tar.zst" -C "$work/$variant"
+    (cd "$work/$variant"; sha256sum --strict -c SHA256SUMS)
+done
+k0=$(sed -n 's/^release=//p' "$work/k0/manifest")
+[[ $k0 == 6.18.65-gentoo-dist-bin ]]
+printf '%s\n' "$k0" > "$work/k0.release"
+for tree in live target recovery; do
+    root="$run/roots/$tree"
+    install -d "$root/usr/lib/modules"
+    install -Dm644 "$work/k0/boot/vmlinuz" "$root/boot/vmlinuz-$k0"
+    install -Dm644 "$work/k0/config" "$root/boot/config-$k0"
+    cp -a "$work/k0/usr/lib/modules/$k0" "$root/usr/lib/modules/"
+done
+
+src="$target/usr/src/linux-6.18.65-gentoo"
+[[ -f $src/Makefile ]]
+obj=$work/obj
+mkdir "$obj"
+experiment=$(cat "$inputs/k3-experiment")
+suffix="$experiment-${COMMIT:0:12}-${run##*.}"
+kbuild=(make -C "$src" O="$obj" ARCH=x86 CC=gcc KBUILD_BUILD_USER=prata KBUILD_BUILD_HOST=workstation)
+fragments=(config/kernel/personal.config)
+case "$experiment" in
+    hz1000|preempt)
+        # Replace the corresponding baseline choice before merging the overlay.
+        baseline="$work/personal.config"
+        if [[ $experiment == hz1000 ]]; then
+            sed '/^CONFIG_HZ_300=/d' "${fragments[0]}" > "$baseline"
+        else
+            sed '/^CONFIG_PREEMPT_LAZY=/d' "${fragments[0]}" > "$baseline"
+        fi
+        fragments=("$baseline" "config/kernel/personal-$experiment.config")
+        ;;
+esac
+selection=generic
+if [[ $experiment != generic ]]; then
+    if grep -Eq '^[[:space:]]*config[[:space:]]+MZEN3$' "$src/arch/x86/Kconfig.cpu"; then
+        selection=native-kconfig
+        echo CONFIG_MZEN3=y > "$work/cpu.config"
+        fragments+=("$work/cpu.config")
+    else
+        # Preserve the installed ebuild source for package verification.
+        cp -a --reflink=auto "$src" "$work/source"
+        src=$work/source
+        patch --batch --forward --fuzz=0 -d "$src" -p1 < patches/kernel/x86-znver3.patch
+        kbuild[1]="$src"
+        selection=patched
+    fi
+fi
+cat > "$work/version.config" <<CONF
+CONFIG_LOCALVERSION="-prata-k3-$suffix"
+CONFIG_LOCALVERSION_AUTO=n
+CONF
+fragments+=("$work/version.config")
+KCONFIG_CONFIG="$obj/.config" "$src/scripts/kconfig/merge_config.sh" -m -O "$obj" \
+    "$work/k2/config" "${fragments[@]}"
+"${kbuild[@]}" olddefconfig
+for fragment in "${fragments[@]}"; do
+    while IFS= read -r request; do
+        [[ $request == CONFIG_*=* ]] || continue
+        if [[ $request == *=n ]]; then
+            ! grep -Eq "^${request%=n}=[ym]" "$obj/.config" || echo "$request"
+        elif ! grep -Fxq "$request" "$obj/.config"; then
+            printf 'solicitado %s, resolvido: ' "$request"
+            grep -E "^(# )?${request%%=*}[ =]" "$obj/.config" || echo ausente
+        fi
+    done < "$fragment"
+done | tee "$work/unresolved"
+[[ ! -s $work/unresolved ]]
+[[ $(sed -n 's/^CONFIG_NR_CPUS=//p' "$obj/.config") -ge 16 ]]
+for variant in k0 k2; do
+    "$src/scripts/diffconfig" "$work/$variant/config" "$obj/.config" > "$run/output/$variant-to-k3.diff"
+done
+release=$("${kbuild[@]}" -s kernelrelease)
+[[ $release == 6.18.65-gentoo-prata-k3-"$suffix" ]]
+printf '%s\n' "$release" > "$work/k3.release"
+"${kbuild[@]}" -j12 V=1 bzImage modules > "$run/logs/kbuild.log" 2>&1 || {
+    tail -60 "$run/logs/kbuild.log"; exit 1;
+}
+if [[ $experiment != generic ]]; then
+    grep -m1 -E -- ' -march=znver3([[:space:]]|$)' "$run/logs/kbuild.log"
+fi
+payload=$work/payload
+mkdir -p "$payload/usr" "$payload/boot"
+"${kbuild[@]}" INSTALL_MOD_PATH="$payload/usr" INSTALL_MOD_STRIP=1 modules_install
+module_dir="$payload/usr/lib/modules/$release"
+rm -f -- "$module_dir"/{build,source}
+install -m644 "$obj/arch/x86/boot/bzImage" "$payload/boot/vmlinuz-$release"
+install -m644 "$obj/.config" "$payload/boot/config-$release"
+if [[ $(cat "$inputs/nvidia-policy") == private ]]; then
+    version=595.112.07
+    dist="$target/var/cache/distfiles/NVIDIA-kernel-module-source-$version.tar.xz"
+    bash build/personal-chroot.sh online "$target" emerge --fetchonly "=x11-drivers/nvidia-drivers-$version-r2"
+    manifest="$inputs/gentoo/x11-drivers/nvidia-drivers/Manifest"
+    hash=$(awk -v input="${dist##*/}" '$1=="DIST" && $2==input {for(i=4;i<NF;i+=2) if($i=="SHA512") print $(i+1)}' "$manifest")
+    [[ $hash =~ ^[[:xdigit:]]{128}$ ]]
+    printf '%s  %s\n' "$hash" "$dist" | sha512sum --strict -c -
+    mkdir "$work/nvidia"
+    tar -xJf "$dist" --strip-components=1 -C "$work/nvidia"
+    make -C "$work/nvidia" -j12 ARCH=x86_64 CC=gcc SYSSRC="$src" SYSOUT="$obj" modules
+    for name in nvidia nvidia-drm nvidia-modeset nvidia-uvm; do
+        module="$work/nvidia/kernel-open/$name.ko"
+        [[ $(modinfo -F vermagic "$module") == "$release "* ]]
+        [[ $(modinfo -F version "$module") == "$version" ]]
+        install -Dm644 "$module" "$module_dir/updates/nvidia/$name.ko"
+    done
+fi
+depmod -b "$payload/usr" -e -F "$obj/System.map" "$release" 2> "$work/depmod.log"
+[[ ! -s $work/depmod.log ]] || { cat "$work/depmod.log"; exit 1; }
+cp -a "$module_dir" "$target/usr/lib/modules/"
+cp -a "$payload/boot/." "$target/boot/"
+printf 'kernelrelease=%s\nconfig=%s\ncpu=%s\nnvidia=%s\n' "$release" "$experiment" "$selection" \
+    "$(cat "$inputs/nvidia-policy")" > "$run/output/kernel.txt"
+install -m644 "$obj/.config" "$run/output/k3.config"
+gcc --version | sed -n '1p' >> "$run/output/kernel.txt"

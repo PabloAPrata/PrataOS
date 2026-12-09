@@ -1,0 +1,13 @@
+[Unit]
+Description=PrataOS Gaming Mode scope leases
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+ExecStart=/usr/bin/prata-game watch
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

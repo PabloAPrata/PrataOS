@@ -1,164 +1,79 @@
 #!/usr/bin/env bash
 set -euo pipefail
-umask 022
+: "${run:?Execute make iso}"
+out=$run/output
+live=$run/roots/live
+rescue=$run/roots/recovery
+release=$(cat "$run/kernel/k0.release")
+key=$(cat "$run/inputs/release-key")
+: "${RELEASE_GNUPGHOME:?Informe RELEASE_GNUPGHOME}"
+creator=$(find /usr/share/catalyst -path '*/support/create-iso.sh' -type f -print -quit)
+[[ -f $creator ]] || { echo 'Helper create-iso.sh do Catalyst ausente'; exit 1; }
 
-project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-source "$project/build/boot-splash.sh"
-base=/var/lib/gentoo-performance
-work=${PRATA_MEDIA_WORK:-$base/media}
-release=${PRATA_MEDIA_RELEASE:-$work/releases}
-kernels=${PRATA_KERNEL_WORK:-$base/kernel}/releases
-kernel_manifest=${PRATA_KERNEL_MANIFEST:-$project/manifests/fase-04-kernels-sha256.txt}
-seed=$base/sources/stage3-amd64-systemd-20261129T170102Z.tar.xz
-nvidia=${PRATA_NVIDIA_WORK:-$base/nvidia-k2}/nvidia-k2-595.112.07.tar
-nvidia_manifest=${PRATA_NVIDIA_MANIFEST:-$project/manifests/fase-05-nvidia-k2-sha256.txt}
-k0_release=6.18.65-gentoo-dist-bin
-profile=${PRATA_PROFILE:-core}
-[[ $profile == core || $profile == full ]]
-[[ $EUID == 0 && $(hostname) == gentoo-builder ]]
-prata_splash_require_builder "$project"
-exec 9>/var/lib/gentoo-performance/media.lock
-flock -n 9 || { echo 'Outro build de mídia em andamento.' >&2; exit 1; }
-for name in SHA256SUMS {core,full,recovery}.eltorito gentoo-performance-{core,full,recovery}-amd64.iso; do
-    [[ ! -e $release/$name && ! -L $release/$name ]] || {
-        echo "Mídia existente: $release/$name. Use um diretório de release novo." >&2
-        exit 1
-    }
-done
-for cmd in catalyst grub-mkrescue xorriso mksquashfs dracut zstd dmsetup; do command -v "$cmd" >/dev/null; done
-catalyst_create=$(find /usr/share/catalyst -type f -path '*/support/create-iso.sh' -print -quit)
-[[ -s $catalyst_create ]]
-stage=$(mktemp -d "$work/media.XXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
-live=$stage/live-root
-mkdir -p "$live" "$stage/k0" "$stage/dracut.conf.d" "$stage/output"
-
-for name in k0 k1; do
-    awk -v name="artifacts/kernels/$name.tar.zst" -v path="$kernels/$name.tar.zst" \
-        '$2==name { print $1 "  " path; found=1 } END { exit !found }' \
-        "$kernel_manifest" | sha256sum --strict -c -
-done
-awk -v name="artifacts/nvidia-k2/$(basename "$nvidia")" -v path="$nvidia" \
-    '$2==name { print $1 "  " path; found=1 } END { exit !found }' "$nvidia_manifest" |
-    sha256sum --strict -c -
-(cd "$release"; sha256sum --strict -c stage4.sha256)
-# Require the new Stage4 and initramfs for both installed kernels before ISO publication.
-check_args=()
-if [[ $profile == full ]]; then check_args+=(--without-gamescope); fi
-python3 "$project/tests/media/check-stage4.py" "$release/gentoo-prata-${profile}-stage4.tar.zst" "${check_args[@]}"
-zstd -qdc "$kernels/k1.tar.zst" | tar -xOf - ./boot/initramfs.img > "$stage/k1-initramfs.img"
-prata_splash_check_initramfs "$project" "$stage/k1-initramfs.img"
-tar -xOf "$nvidia" nvidia-k2/k2-nvidia.tar.zst | zstd -qdc | tar -xOf - ./boot/initramfs.img > "$stage/k2-initramfs.img"
-prata_splash_check_initramfs "$project" "$stage/k2-initramfs.img"
-tar -xOf "$nvidia" nvidia-k2/install-kernel.sh | cmp - "$project/build/install-kernel.sh"
-gpg --batch --homedir "$base/keyring" --verify "$seed.asc" "$seed"
-tar --numeric-owner --xattrs --xattrs-include='*' -xpf "$seed" -C "$live"
-prata_splash_install_live "$project" "$live"
-zstd -qdc "$kernels/k0.tar.zst" | tar -xf - -C "$stage/k0"
-(cd "$stage/k0"; sha256sum --strict -c SHA256SUMS)
-cp -a "$stage/k0/usr/lib/modules" "$live/usr/lib/"
-
-tool_manifest=$live/usr/share/prata/live-tools.sha256
-install -d "$(dirname "$tool_manifest")"
-for tool in sgdisk mkfs.fat mkfs.btrfs btrfs rsync zstd cryptsetup efibootmgr; do
-    binary=$(command -v "$tool")
-    install -Dm755 "$binary" "$live/usr/bin/$tool"
-    ld_info=$(LC_ALL=C ldd "$binary")
-    [[ $ld_info != *"not found"* ]]
-    while IFS= read -r lib; do
-        case "$lib" in /lib64/*|/lib/*) dest=/usr$lib ;; /usr/lib64/*|/usr/lib/*) dest=$lib ;; *) exit 1 ;; esac
-        if [[ ! -e $live$dest ]]; then install -Dm755 "$lib" "$live$dest"; fi
-    done < <(awk '$2=="=>" && $3~/^\// {print $3} $1~/^\// {print $1}' <<< "$ld_info")
-    (cd "$live"; sha256sum "usr/bin/$tool") >> "$tool_manifest"
-    chroot "$live" env LC_ALL=C ldd "/usr/bin/$tool" | awk '/not found/ {print; failed=1} END {exit failed}'
-done
-install -Dm644 /usr/lib/systemd/boot/efi/systemd-bootx64.efi \
-    "$live/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
-install -d "$live/usr/lib/prata-installer" "$live/usr/local/sbin"
-install -m755 "$project/installer/"{install-core,storage-layout,storage-recovery}.sh "$live/usr/lib/prata-installer/"
-install -m644 "$project/installer/core-payload.sh" "$live/usr/lib/prata-installer/"
-install -m755 "$project/build/install-kernel.sh" "$live/usr/lib/prata-installer/"
-ln -s /usr/lib/prata-installer/install-core.sh "$live/usr/local/sbin/prata-install"
-ln -s /usr/lib/prata-installer/storage-recovery.sh "$live/usr/local/sbin/prata-recovery"
-ln -s /usr/lib/prata-installer/storage-layout.sh "$live/usr/local/sbin/prata-storage-plan"
-printf 'prata-live\n' > "$live/etc/hostname"
-rm -f "$live/etc/machine-id" "$live/var/lib/dbus/machine-id" "$live/var/lib/systemd/random-seed"
-truncate -s0 "$live/etc/machine-id"
-install -d "$live/var/lib/dbus"
-ln -s /etc/machine-id "$live/var/lib/dbus/machine-id"
-chroot "$live" usermod -p '!' root
-systemctl --root="$live" set-default multi-user.target
-systemctl --root="$live" disable sshd.service systemd-networkd.service
-for unit in getty@tty1 serial-getty@ttyS0; do
-    install -d "$live/etc/systemd/system/$unit.service.d"
-    cat > "$live/etc/systemd/system/$unit.service.d/prata-live.conf" <<'EOF'
+install -d "$live/opt/prataos/payload"
+payload=$live/opt/prataos/payload
+cp --reflink=auto "$out/target.squashfs" "$payload/"
+cp "$out/target.sha256" "$payload/SHA256SUMS"
+gpg --batch --homedir "$RELEASE_GNUPGHOME" --local-user "$key" --detach-sign \
+    -o "$payload/SHA256SUMS.sig" "$payload/SHA256SUMS"
+install -Dm644 "$run/inputs/release.gpg" "$live/usr/share/prata/release.gpg"
+bash installer/verify-payload.sh "$payload" "$live/usr/share/prata/release.gpg"
+install -Dm755 installer/verify-target.sh "$live/usr/libexec/prata-verify-target"
+install -Dm755 installer/verify-payload.sh "$live/usr/libexec/prata-verify-payload"
+install -Dm755 installer/live-installer.sh "$live/usr/local/sbin/prata-live-installer"
+install -Dm644 config/calamares/live/gdm.conf "$live/etc/gdm/custom.conf"
+install -Dm644 config/calamares/live/prata-installer.desktop "$live/usr/share/applications/calamares.desktop"
+install -Dm644 config/calamares/live/org.prataos.live.installer.policy "$live/usr/share/polkit-1/actions/org.prataos.live.installer.policy"
+install -Dm644 config/calamares/live/00-prata-live-installer.rules "$live/etc/polkit-1/rules.d/00-prata-live-installer.rules"
+install -Dm644 config/calamares/settings.conf "$live/etc/calamares/settings.conf"
+install -m644 config/calamares/modules/*.conf "$live/etc/calamares/modules/"
+install -d "$live/usr/lib/prata-calamares"
+cp -a installer/calamares/prata-storage "$live/usr/lib/prata-calamares/"
+[[ -f $live/usr/lib64/calamares/modules/unpackfsc/module.desc ]]
+bash build/personal-chroot.sh offline "$live" useradd -m -s /bin/bash live
+bash build/personal-chroot.sh offline "$live" passwd -l live
+systemctl --root="$rescue" set-default multi-user.target
+install -d "$rescue/etc/systemd/system/getty@tty1.service.d"
+cat > "$rescue/etc/systemd/system/getty@tty1.service.d/rescue.conf" <<'CONF'
 [Service]
 ExecStart=
 ExecStart=-/sbin/agetty --autologin root --noclear %I $TERM
-EOF
-done
-systemctl --root="$live" enable getty@tty1.service serial-getty@ttyS0.service
-printf '%s\n' 'Gentoo Prata K0 Live' 'prata-install: deploy offline da Midia Core' \
-    'prata-recovery: checkpoint e recuperacao Btrfs/ESP' > "$live/etc/issue"
-
-mksquashfs "$live" "$stage/squashfs.img" -noappend -comp zstd -processors 4 -quiet
-dracut --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-hostonly-cmdline \
-    --reproducible --kmoddir "$stage/k0/usr/lib/modules/$k0_release" --no-early-microcode \
-    --add 'dmsquash-live bash btrfs plymouth' \
-    --add-drivers 'isofs squashfs loop overlay sr_mod ahci mptspi vmw_pvscsi usb-storage uas xhci_pci' \
-    "$stage/live-initramfs.img" "$k0_release"
-lsinitrd -m "$stage/live-initramfs.img" | grep -Fx dmsquash-live
-prata_splash_check_initramfs "$project" "$stage/live-initramfs.img"
-
-for edition in $profile recovery; do
-    tree=$stage/$edition
-    if [[ $edition == $profile ]]; then
-        label=PRATA_${profile^^}
-        title="Gentoo Prata ${profile^} - Instalador offline"
-        output=gentoo-performance-${profile}-amd64.iso
-    else
-        label=PRATA_RECOVERY
-        title='Gentoo Prata Recovery - Ambiente K0'
-        output=gentoo-performance-recovery-amd64.iso
-    fi
+CONF
+for edition in live recovery; do
+    root=$run/roots/$edition
+    label=PRATA_${edition^^}
+    tree=$run/media/$edition
     install -d "$tree/boot/grub" "$tree/LiveOS"
-    cp -a "$stage/k0/boot/vmlinuz" "$tree/boot/vmlinuz-k0"
-    cp -a "$stage/live-initramfs.img" "$tree/boot/initramfs-k0-live.img"
-    cp -a --reflink=auto "$stage/squashfs.img" "$tree/LiveOS/"
-    if [[ $edition == recovery ]]; then
-        normal_args=$PRATA_DIAGNOSTIC_ARGS
-        menu_style=menu
-    else
-        normal_args="$PRATA_SPLASH_ARGS console=tty0"
-        menu_style=hidden
-    fi
-    cat > "$tree/boot/grub/grub.cfg" <<EOF
+    install -m644 "$root/boot/vmlinuz-$release" "$tree/boot/vmlinuz"
+    bash build/personal-chroot.sh offline "$root" dracut --force --no-hostonly --no-hostonly-cmdline \
+        --early-microcode --compress zstd --add 'dmsquash-live btrfs' \
+        --add-drivers 'isofs squashfs loop overlay sr_mod ahci usb-storage uas xhci_pci' \
+        --kver "$release" /boot/prata-live-initramfs.img
+    install -m644 "$root/boot/prata-live-initramfs.img" "$tree/boot/initramfs.img"
+    rm -f "$root/boot/prata-live-initramfs.img"
+    cat > "$tree/boot/grub/grub.cfg" <<CONF
 set default=0
-set timeout=3
-set timeout_style=$menu_style
-serial --unit=0 --speed=115200
-terminal_input console serial
-terminal_output console serial
-menuentry '$title' {
-    linux /boot/vmlinuz-k0 root=live:LABEL=$label rd.live.image rd.live.overlay.overlayfs=1 $normal_args
-    initrd /boot/initramfs-k0-live.img
+set timeout=5
+menuentry 'PrataOS $edition (K0)' {
+    search --no-floppy --label $label --set=root
+    linux /boot/vmlinuz root=live:CDLABEL=$label rd.live.image rd.live.overlay.overlayfs=1 ro
+    initrd /boot/initramfs.img
 }
-menuentry 'PrataOS - Diagnostico (texto)' {
-    linux /boot/vmlinuz-k0 root=live:LABEL=$label rd.live.image rd.live.overlay.overlayfs=1 $PRATA_DIAGNOSTIC_ARGS
-    initrd /boot/initramfs-k0-live.img
+menuentry 'PrataOS $edition (diagnóstico)' {
+    search --no-floppy --label $label --set=root
+    linux /boot/vmlinuz root=live:CDLABEL=$label rd.live.image rd.live.overlay.overlayfs=1 ro rd.debug loglevel=7 systemd.unit=multi-user.target
+    initrd /boot/initramfs.img
 }
-EOF
-    if [[ $edition == $profile ]]; then
-        install -d "$tree/prata"
-        cp -a --reflink=auto "$release/gentoo-prata-${profile}-stage4.tar.zst" "$kernels/"{k0,k1}.tar.zst "$nvidia" "$tree/prata/"
-        (cd "$tree/prata"; sha256sum gentoo-prata-${profile}-stage4.tar.zst k0.tar.zst k1.tar.zst "$(basename "$nvidia")" > SHA256SUMS)
-    fi
-    # Catalyst generates the final ISO and EFI El Torito entry.
-    env clst_shdir="$(dirname "$(dirname "$catalyst_create")")" clst_hostarch=amd64 \
+CONF
+    grub-script-check "$tree/boot/grub/grub.cfg"
+    mksquashfs "$root" "$tree/LiveOS/squashfs.img" -noappend -comp zstd -processors 4
+    env clst_shdir="$(dirname "$(dirname "$creator")")" clst_hostarch=amd64 \
         clst_target_path="$tree" clst_iso_volume_id="$label" \
-        bash "$catalyst_create" "$stage/output/$output"
-    xorriso -indev "$stage/output/$output" -report_el_torito plain > "$stage/output/$edition.eltorito" 2>&1
-    grep -E 'El Torito boot img.*UEFI' "$stage/output/$edition.eltorito"
+        bash "$creator" "$out/prata-personal-$edition.iso"
 done
-mv -f "$stage/output/"* "$release/"
-(cd "$release"; sha256sum gentoo-prata-${profile}-stage4.tar.zst gentoo-performance-{${profile},recovery}-amd64.iso > SHA256SUMS)
+(
+    cd "$out"
+    find . -type f ! -name SHA256SUMS ! -name SHA256SUMS.sig -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+    gpg --batch --homedir "$RELEASE_GNUPGHOME" --local-user "$key" --detach-sign -o SHA256SUMS.sig SHA256SUMS
+    gpgv --keyring "$run/inputs/release.gpg" SHA256SUMS.sig SHA256SUMS
+)

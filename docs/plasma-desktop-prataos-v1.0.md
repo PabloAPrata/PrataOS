@@ -1,22 +1,5 @@
 # PrataOS 1.0 — layout e decoração de fábrica
 
-## Papel de parede e login
-
-Resonance Xenon 2 é o papel de parede de fábrica. O original 5120 × 2880 de
-`PrataOS Art/Wallapers/Xenon/Resonance Xenon 2.png` é versionado com seu SHA-256
-e instalado em `/usr/share/wallpapers/PrataOS-Xenon-2.png`. O Plasma aplica
-esse fundo na primeira execução do script de atualização, em áreas de
-trabalho com o plugin de imagem e sem uma imagem configurada. A escolha
-continua editável pelas configurações do Plasma.
-
-O SDDM seleciona Breeze por configuração de distribuição. O arquivo
-`theme.conf.user` aponta para a mesma imagem e usa os controles nativos
-do greeter. Esses padrões entram no Stage 4 Core/Full e no Live gráfico.
-Para voltar ao fundo Breeze no login, remover o override de fundo pelo
-módulo Tela de Login do SDDM ou remover seu `theme.conf.user`.
-
-## Layout e decoração
-
 Requisitos: painel inferior flutuante, adaptativo, cantos arredondados pelo
 Breeze nativo; Kickoff com logo PrataOS junto ao gerenciador de tarefas por
 ícones; bandeja e relógio à direita. Usar dois espaçadores expansíveis e
@@ -66,8 +49,3 @@ gate de assets. No próximo build consolidado: primeiro login de usuário novo
 em Core, Full e QA Live; testar posição do menu, aplicativos, bandeja, painel
 adaptativo/flutuante, preservação do cursor padrão, troca claro/escuro, janelas Qt/GTK/XWayland,
 maximização/tiling e jogos em fullscreen. Preservar Core 02.8 e ISOs anteriores.
-
-`bash tests/media/check-plasma-branding.sh` verifica a instalação offline e a
-aplicação simulada do papel de parede. Na mídia nova, verificar a imagem no
-SDDM e na primeira sessão, a legibilidade dos controles do login, senha
-incorreta e correta, e a persistência de uma troca de fundo após reiniciar.

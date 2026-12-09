@@ -38,17 +38,14 @@ net-wireless/bluez
 # Dispositivos externos e smartphones
 sys-fs/udisks2
 media-libs/libmtp
-kde-apps/kio-extras
 
-# Integração com o desktop (flatpak, xdg-desktop-portal, kwallet já presentes)
+# Integração com o desktop: validar os portais do GNOME em G03.
 
 # Diagnóstico de hardware
 sys-apps/nvme-cli
 sys-apps/pciutils
 sys-apps/usbutils
 
-# Bluedevil (KDE Plasma Bluetooth)
-kde-plasma/bluedevil
 
 # open-vm-tools: EXCLUSIVO do perfil virtual K1 — ver packages/full-complete-k1.txt
 # (não instalar no K2 físico; não listar aqui)

@@ -1,4 +1,3 @@
 *.sh text eol=lf
 config/** text eol=lf
-config/**/*.png binary -eol
 packages/** text eol=lf

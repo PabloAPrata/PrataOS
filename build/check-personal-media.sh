@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+out=${run:?}/output
+(
+    cd "$out"
+    gpgv --keyring "$run/inputs/release.gpg" SHA256SUMS.sig SHA256SUMS
+    sha256sum --strict -c SHA256SUMS
+)
+for edition in live recovery; do
+    iso="$out/prata-personal-$edition.iso"
+    report="$run/logs/$edition-eltorito.txt"
+    xorriso -indev "$iso" -report_el_torito plain > "$report" 2>&1
+    grep -Eq 'El Torito boot img.*BIOS[[:space:]]+y' "$report"
+    grep -Eq 'El Torito boot img.*UEFI[[:space:]]+y' "$report"
+    xorriso -indev "$iso" -find /LiveOS/squashfs.img -exec lsdl | grep 'squashfs.img'
+done
+live_image="$run/media/live/LiveOS/squashfs.img"
+unsquashfs -cat "$live_image" etc/locale.conf | cmp - config/locale/locale.conf
+unsquashfs -cat "$live_image" usr/share/qt6/translations/qtbase_pt_BR.qm >/dev/null
+unsquashfs -cat "$live_image" opt/firefox/browser/defaults/preferences/prata-spelling.js |
+    cmp - config/locale/mozilla-spelling.js
+unsquashfs -ll "$out/target.squashfs" > "$run/logs/target-list.txt"
+list="$run/logs/target-list.txt"
+mouse=90-prata-mouse.gschema.override
+for image in "$live_image" "$out/target.squashfs"; do
+    unsquashfs -cat "$image" "usr/share/glib-2.0/schemas/$mouse" | cmp - "config/desktop/$mouse"
+done
+unsquashfs -cat "$out/target.squashfs" etc/locale.conf | cmp - config/locale/locale.conf
+unsquashfs -cat "$out/target.squashfs" etc/locale.gen | grep -Fx 'pt_BR.UTF-8 UTF-8'
+for prefs in usr/lib64/firefox/browser/defaults/preferences usr/lib64/thunderbird/defaults/pref; do
+    unsquashfs -cat "$out/target.squashfs" "$prefs/prata-spelling.js" |
+        cmp - config/locale/mozilla-spelling.js
+done
+for path in usr/bin/{gnome-shell,firefox,htop,tree,loupe,file-roller,thunderbird,vlc,bitwarden-desktop-bin} \
+    etc/skel/.XCompose etc/X11/xorg.conf.d/00-keyboard.conf \
+    usr/share/locale/pt_BR/LC_MESSAGES/{gdm,gnome-shell,org.gnome.Decibels}.mo \
+    usr/bin/org.gnome.Decibels usr/share/applications/org.gnome.Decibels.desktop \
+    usr/share/{hunspell,myspell}/pt_BR.{aff,dic} \
+    usr/share/glib-2.0/schemas/90-prata-keyboard.gschema.override; do
+    grep -Fq "squashfs-root/$path" "$list"
+done
+grep -Eq '[[:space:]]squashfs-root/etc/systemd/system/bluetooth.target.wants/bluetooth.service -> ' "$list"
+for atom in www-client/firefox app-portage/gentoolkit sys-apps/xdg-desktop-portal-{gnome,gtk}; do
+    grep -Eq "[[:space:]]squashfs-root/var/db/pkg/$atom-[0-9][^/]*/SLOT$" "$list"
+done
+if grep -Eq '[[:space:]]squashfs-root/var/db/pkg/(www-client/firefox-bin|gnome-extra/gnome-software|app-editors/vscode)-[0-9][^/]*/SLOT$' "$list"; then
+    echo 'Pacote excluído encontrado no destino Personal Performance.' >&2
+    exit 1
+fi
+grep -Eq '[[:space:]]0 .* squashfs-root/etc/machine-id$' "$list"
+! grep -Eq 'squashfs-root/(usr/bin/calamares|etc/ssh/ssh_host_[^/]+|home/live|var/lib/systemd/random-seed)$' "$list"
+for version in "$run/kernel/"*.release; do
+    release=$(cat "$version")
+    grep -Fq "/boot/vmlinuz-$release" "$list"
+    grep -Fq "/boot/initramfs-$release.img" "$list"
+done

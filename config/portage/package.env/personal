@@ -1,0 +1,3 @@
+# Preserve conservative flags for libc and compiler bootstrapping.
+sys-libs/glibc prata-baseline.conf
+sys-devel/gcc prata-baseline.conf

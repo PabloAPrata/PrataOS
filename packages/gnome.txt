@@ -1,0 +1,32 @@
+# GNOME Minimal: componentes selecionados, sem metapacotes de aplicativos.
+gnome-base/gnome-shell
+gnome-base/gnome-session
+gnome-base/gnome-settings-daemon
+gnome-base/gnome-control-center
+gnome-base/gdm
+gnome-base/gnome-keyring
+gnome-base/gvfs
+gnome-base/nautilus
+gnome-extra/sushi
+app-text/evince
+gnome-extra/gnome-software
+gui-apps/gnome-console
+app-editors/gnome-text-editor
+sys-apps/gnome-disk-utility
+www-client/firefox-bin
+# Infraestrutura sem aplicativos graficos extras.
+media-fonts/adwaita-fonts
+x11-themes/adwaita-icon-theme
+sys-apps/flatpak
+sys-apps/xdg-desktop-portal-gnome
+sys-apps/xdg-desktop-portal-gtk
+media-video/pipewire
+media-video/wireplumber
+net-wireless/bluez
+sys-fs/udisks
+sys-fs/dosfstools
+sys-fs/exfatprogs
+sys-fs/ntfs3g
+media-libs/mesa
+media-libs/vulkan-loader
+x11-base/xwayland

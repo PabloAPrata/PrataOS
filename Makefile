@@ -1,26 +1,14 @@
-# Makefile — orquestrador fino sobre os scripts existentes.
-# Nao implementa logica nova; apenas wrappers. Os alvos de build
-# exigem a Gentoo Builder (root, hostname gentoo-builder) e falham
-# rapidamente fora dela. Nao reconstrói ISOs nem binpkgs por padrao.
-.PHONY: preflight check packages stage4 release
+.DEFAULT_GOAL := check
+.PHONY: check inventory preflight rootfs packages kernel stage4 iso test release promote
+export BUILD_ROOT COMMIT STAGE3 GENTOO_KEYRING GENTOO_REPO KERNEL_ARCHIVES
+export RELEASE_KEY RELEASE_KEYRING RELEASE_GNUPGHOME NVIDIA_LICENSE CPU_FLAGS_X86
+export RUN K3_EXPERIMENT QA_REPORT
 
-preflight:
-	@bash build/preflight.sh
+check:
+	@bash tests/personal/check.sh
 
-check: preflight
+inventory:
+	@bash build/workstation-inventory.sh "$(OUT)"
 
-packages:
-	@test -n "$(MODE)" -a -n "$(GROUP)" || { \
-		echo 'Uso: make packages MODE=--pretend|--build GROUP=toolchain|base|graphics|multimedia|desktop'; \
-		exit 2; }
-	@bash build/build-packages.sh "$(MODE)" "$(GROUP)"
-
-stage4:
-	@test -n "$(COMMIT)" || { \
-		echo 'Uso: make stage4 COMMIT=<sha1-do-projeto>  (ver build/build-stage4.sh)'; \
-		exit 2; }
-	@bash build/build-stage4.sh "$(COMMIT)"
-
-release: preflight
-	@echo 'Release: executar stage4 + media na Builder, apos preflight OK.'
-	@echo 'O Makefile nao automatiza rebuilds de ISOs nem binpkgs.'
+preflight rootfs packages kernel stage4 iso test release promote:
+	@bash build/personal-build.sh $@

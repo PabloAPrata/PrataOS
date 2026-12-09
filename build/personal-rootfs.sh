@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+profile=default/linux/amd64/23.0/desktop/gnome/systemd
+inputs=${run:?}/inputs
+(cd "$inputs"; sha256sum --strict -c SHA256SUMS)
+awk -v profile="$profile" '$1=="amd64" && $2==profile && $3=="stable" {found=1} END{exit !found}' "$inputs/gentoo/profiles/profiles.desc"
+mkdir "$run/roots"
+for tree in target live replay recovery; do
+    root="$run/roots/$tree"
+    mkdir "$root"
+    tar --numeric-owner --xattrs --xattrs-include='*' -xpf "$inputs/stage3" -C "$root"
+    mkdir -p "$root/var/db/repos/gentoo"
+    cp -a --reflink=auto "$inputs/gentoo/." "$root/var/db/repos/gentoo/"
+    ln -sfn "/var/db/repos/gentoo/profiles/$profile" "$root/etc/portage/make.profile"
+    rm -f "$root/etc/resolv.conf"
+    cp -L /etc/resolv.conf "$root/etc/resolv.conf"
+    for name in package.use package.env package.license package.accept_keywords repos.conf; do
+        mkdir -p "$root/etc/portage/$name"
+    done
+    printf '[DEFAULT]\nmain-repo = gentoo\n[gentoo]\nlocation = /var/db/repos/gentoo\nauto-sync = no\n' > "$root/etc/portage/repos.conf/prata.conf"
+    install -m644 config/portage/package.use/base "$root/etc/portage/package.use/prata-base"
+    case "$tree" in
+        target|replay)
+            cp -a overlays/prata-desktop "$root/var/db/repos/"
+            install -m644 config/portage/prata-desktop.conf "$root/etc/portage/repos.conf/"
+            install -m644 config/portage/make.zen3.conf "$root/etc/portage/make.conf"
+            printf '\nCPU_FLAGS_X86="%s"\n' "$(cat "$inputs/cpu-flags")" >> "$root/etc/portage/make.conf"
+            cp config/portage/package.use/{graphics,nvidia-personal,firefox-personal,personal-apps} "$root/etc/portage/package.use/"
+            cp config/portage/package.env/personal "$root/etc/portage/package.env/"
+            install -m644 config/portage/package.accept_keywords/personal-apps "$root/etc/portage/package.accept_keywords/"
+            install -Dm644 config/portage/env/baseline.conf "$root/etc/portage/env/prata-baseline.conf"
+            if [[ $(cat "$inputs/nvidia-policy") == private ]]; then
+                printf '=x11-drivers/nvidia-drivers-595.112.07-r2 NVIDIA-2025\n' > "$root/etc/portage/package.license/prata-nvidia"
+            else
+                printf '\nVIDEO_CARDS="nouveau"\n' >> "$root/etc/portage/make.conf"
+            fi
+            ;;
+        *)
+            install -m644 config/portage/make.conf "$root/etc/portage/make.conf"
+            printf '\nCPU_FLAGS_X86=""\nVIDEO_CARDS="vmware lavapipe nouveau"\n' >> "$root/etc/portage/make.conf"
+            ;;
+    esac
+    printf "sys-kernel/linux-firmware redistributable bindist -dist-kernel -initramfs\n" > "$root/etc/portage/package.use/prata-firmware"
+    printf "\nGRUB_PLATFORMS=\"efi-64 pc\"\n" >> "$root/etc/portage/make.conf"
+    printf '\nBINPKG_FORMAT="gpkg"\n' >> "$root/etc/portage/make.conf"
+    case "$tree" in
+        target|replay|live) printf 'L10N="pt-BR"\n' >> "$root/etc/portage/make.conf" ;;
+    esac
+    printf '%s\n' "$profile" > "$root/etc/prata-profile"
+done

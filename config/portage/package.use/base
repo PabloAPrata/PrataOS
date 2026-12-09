@@ -4,4 +4,30 @@ sys-kernel/installkernel dracut systemd-boot
 sys-apps/systemd boot policykit
 sys-fs/btrfs-progs -man
 
-net-misc/networkmanager policykit -modemmanager
+net-misc/networkmanager policykit modemmanager
+net-libs/ngtcp2 gnutls
+app-admin/calamares livecd
+dev-libs/glib -sysprof
+dev-libs/boost python
+dev-libs/libpwquality python
+sys-boot/grub mount
+dev-python/pillow -avif -truetype
+
+# BEGIN PRATA GNOME MINIMAL
+*/* -cups -scanner -samba -zeroconf -gnome-online-accounts
+gnome-base/gnome-control-center -cups -gnome-online-accounts geolocation -input_devices_wacom
+gnome-base/gnome-settings-daemon -cups
+gnome-base/nautilus previewer
+gnome-extra/gnome-software flatpak -snap -firmware -dkms -sysprof
+gnome-base/gvfs -gnome-online-accounts -google -onedrive -samba -zeroconf mtp udisks
+gnome-extra/evolution-data-server -gnome-online-accounts -weather
+gnome-base/gnome-shell pipewire xwayland
+sys-apps/xdg-desktop-portal geolocation
+www-client/firefox-bin wayland
+x11-libs/gtk+:3 X wayland
+x11-libs/cairo X
+media-libs/freetype harfbuzz
+sys-apps/flatpak X policykit
+media-libs/mesa wayland vulkan
+media-libs/vulkan-loader X wayland
+# END PRATA GNOME MINIMAL
