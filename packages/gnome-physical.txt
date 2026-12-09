@@ -12,3 +12,14 @@ sys-fs/cryptsetup
 sys-apps/smartmontools
 sys-apps/nvme-cli
 app-admin/sudo
+www-client/firefox
+sys-process/htop
+=media-gfx/loupe-50.0
+app-arch/file-roller
+mail-client/thunderbird
+~media-video/vlc-3.0.24
+=app-admin/bitwarden-desktop-bin-2026.10.4
+dev-qt/qttranslations:6
+app-dicts/myspell-pt-br
+=media-sound/decibels-49.6.1-r1::prata-desktop
+app-portage/gentoolkit

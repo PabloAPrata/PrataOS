@@ -4,17 +4,17 @@
 
 Registre estado do disco, ESP e NVRAM com `make inventory`. Na sessão nativa, faça snapshots Btrfs somente leitura de `@` e, se necessário, `@home`. Exporte com `btrfs send` para armazenamento autorizado fora do NVMe. Guarde Portage, configuração K0, binários e módulos, initramfs e uma cópia verificável da ESP Gentoo. Registre hashes em destino separado.
 
-Valide em mídia de recuperação ou disco virtual. Monte o nível superior por `subvolid=5`, receba o backup em área descartável e crie uma cópia gravável para o ensaio. Monte `@`, `@home`, `@log` e `@cache` nos pontos de destino. Confira UUID e entradas K0, inicialize e comprove primeiro login. Confirme que a EFI Windows permaneceu selecionável e que os hashes anteriores continuam válidos.
+Valide no hardware com a mídia de recuperação e um alvo descartável autorizado. Se o operador escolher ensaio virtual, use um disco independente. Monte o nível superior por `subvolid=5`, receba o backup em área descartável e crie uma cópia gravável para o ensaio. Monte `@`, `@home`, `@log` e `@cache` nos pontos de destino. Confira UUID e entradas K0, inicialize e comprove primeiro login. Confirme que a EFI Windows permaneceu selecionável e que os hashes anteriores continuam válidos.
 
 ## Calamares offline
 
-`tests/personal/boot-vm.sh bios ISO NOVO_DIRETÓRIO` abre uma VM independente sem rede e com disco descartável. Use modo `uefi` com `OVMF_CODE` e `OVMF_VARS` para instalar. Teste também no VMware, usando discos vazios e uma ESP Windows simulada separada. Faça hash da ESP e das partições protegidas antes e depois de cada ensaio.
+A prioridade do operador é validar nesta máquina física. Faça ensaios de gravação em dispositivo ou área Linux descartável autorizada, com a recuperação já verificada. Para ensaio virtual opcional, `tests/personal/boot-vm.sh bios ISO NOVO_DIRETÓRIO` abre uma VM sem rede e com disco descartável. Use `uefi` com `OVMF_CODE` e `OVMF_VARS` para instalar. O caso de ESP Windows demanda disco separado e comparação de hashes antes/depois em destino seguro.
 
 O candidato oferece GPT em disco vazio ou usa duas partições GPT preparadas sem filesystem, com ESP dedicada. A confirmação final exige digitar o identificador por `/dev/disk/by-id`. O modo preparado recebe PARTUUID, confirma que ambas são do disco escolhido e formata somente essas duas partições. LUKS2 ainda exige integração e ensaio próprios. O hook GRUB grava o caminho de boot de fallback na ESP recém-formatada e mantém a NVRAM sob controle do operador.
 
-Valide boot BIOS Live, instalação UEFI offline, adulteração da carga, rejeição da mídia de origem, confirmação incorreta, cancelamento, falha após particionamento e primeiro login. Teste uma atualização a partir dos binpkgs, restauração Btrfs e boot Windows. Verifique as versões, ABI32 e o initramfs para o UUID novo. A mídia de recuperação contém ambiente K0 para inspeção e reparo.
+Valide boot BIOS Live, instalação UEFI offline, adulteração da carga, rejeição da mídia de origem, confirmação incorreta, cancelamento, falha após particionamento e primeiro login. Confira pt-BR, teclado Internacional com cedilha, ortografia e os aplicativos pedidos. Teste uma atualização a partir dos binpkgs, restauração Btrfs e boot Windows. Verifique as versões, ABI32 e o initramfs para o UUID novo. A mídia de recuperação da receita contém ambiente K0 para inspeção e reparo.
 
-Para avaliar systemd-boot, monte uma árvore de ensaio com `build/stage-systemd-boot.sh` e teste primeiro em VM com duas ESPs. Registre `BootOrder` antes e depois de uma seleção única. No hardware, qualquer alteração de ESP/NVRAM e cada reinício de ensaio exigem a autorização prevista no plano.
+Para avaliar systemd-boot, monte uma árvore de ensaio com `build/stage-systemd-boot.sh` e teste em alvo descartável com duas ESPs. Registre `BootOrder` antes e depois de uma seleção única. No hardware, qualquer alteração de ESP/NVRAM e cada reinício de ensaio exigem a autorização prevista no plano.
 
 ## Evidência física
 

@@ -1,0 +1,3 @@
+# Clang on Zen 3 and native Wayland with Firefox GPU detection.
+# PGO and LTO are measured separately from the initial browser build.
+www-client/firefox clang wayland -hwaccel -pgo

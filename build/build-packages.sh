@@ -2,8 +2,12 @@
 set -euo pipefail
 : "${run:?Execute make packages}"
 reader() { awk '{sub(/\r$/, "")} NF && $1 !~ /^#/ && !seen[$1]++ {print $1}' "$@"; }
-mapfile -t target < <(reader packages/base.txt packages/gnome.txt packages/gnome-physical.txt)
-mapfile -t live < <(reader packages/base.txt packages/gnome.txt packages/gnome-live.txt)
+# The historical RC1 keeps GNOME Software and its binary Firefox.
+mapfile -t target < <(reader packages/base.txt packages/gnome.txt packages/gnome-physical.txt |
+    grep -vxE 'gnome-extra/gnome-software|www-client/firefox-bin')
+mapfile -t live < <(reader packages/base.txt packages/gnome.txt packages/gnome-live.txt |
+    grep -vx 'gnome-extra/gnome-software')
+live+=(dev-qt/qttranslations:6 app-dicts/myspell-pt-br)
 mapfile -t recovery < <(reader packages/gnome-recovery.txt)
 if [[ $(cat "$run/inputs/nvidia-policy") == private ]]; then
     target+=(=x11-drivers/nvidia-drivers-595.112.07-r2)
@@ -35,9 +39,8 @@ enter target /bin/bash -c '
     gcc --version
     ld --version
 '
-enter target emerge "${opts[@]}" --noreplace "${target[@]}"
-enter target emerge "${opts[@]}" --emptytree --pretend @world
-enter target emerge "${opts[@]}" --emptytree @world
+enter target emerge "${opts[@]}" --usepkg=n --emptytree --pretend @world "${target[@]}"
+enter target emerge "${opts[@]}" --usepkg=n --emptytree @world "${target[@]}"
 enter target /bin/bash -c '
     set -euo pipefail
     clang --version

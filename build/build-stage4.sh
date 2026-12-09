@@ -4,6 +4,7 @@ set -euo pipefail
 target=$run/roots/target
 output=$run/output
 install -Dm755 installer/configure-boot.sh "$target/usr/libexec/prata-configure-boot"
+install -Dm755 installer/configure-gnome-keyboard.sh "$target/usr/libexec/prata-configure-gnome-keyboard"
 install -Dm755 apps/prata-gaming-mode/prata-game "$target/usr/bin/prata-game"
 install -Dm644 config/systemd/user/prata-game.service "$target/usr/lib/systemd/user/prata-game.service"
 install -Dm644 config/dracut/10-prata.conf "$target/etc/dracut.conf.d/10-prata.conf"
@@ -23,11 +24,27 @@ for tree in target live recovery; do
     ln -s /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
     mkdir -p "$root/boot" "$root/usr/lib/modules"
     systemctl --root="$root" enable systemd-resolved.service
+    install -Dm644 config/locale/locale.conf "$root/etc/locale.conf"
+    touch "$root/etc/locale.gen"
+    sed -i -E '/^[[:space:]]*#?[[:space:]]*pt_BR\.UTF-8[[:space:]]/d' "$root/etc/locale.gen"
+    printf 'pt_BR.UTF-8 UTF-8\n' >> "$root/etc/locale.gen"
+    ln -sfn /usr/share/zoneinfo/America/Sao_Paulo "$root/etc/localtime"
+    bash build/personal-chroot.sh offline "$root" locale-gen
 done
 for tree in target live; do
     root=$run/roots/$tree
     systemctl --root="$root" set-default graphical.target
     systemctl --root="$root" enable gdm.service NetworkManager.service bluetooth.service
+    systemctl --root="$root" is-enabled --quiet bluetooth.service
+    install -Dm644 config/keyboard/00-keyboard.conf "$root/etc/X11/xorg.conf.d/00-keyboard.conf"
+    install -Dm644 config/keyboard/XCompose "$root/etc/skel/.XCompose"
+    install -Dm644 config/keyboard/XCompose "$root/var/lib/gdm/.XCompose"
+    bash installer/configure-gnome-keyboard.sh "$root"
+done
+for prefs in "$target/usr/lib64/firefox/browser/defaults/preferences" \
+    "$target/usr/lib64/thunderbird/defaults/pref" \
+    "$run/roots/live/opt/firefox/browser/defaults/preferences"; do
+    install -m644 config/locale/mozilla-spelling.js "$prefs/prata-spelling.js"
 done
 if awk -F: '$3>=1000 && $3<65534 {found=1} END{exit !found}' "$target/etc/passwd"; then
     echo 'Conta de usuário inesperada no Stage 4.'
@@ -37,11 +54,6 @@ bash build/personal-chroot.sh offline "$target" usermod -L root
 systemctl --root="$target" disable sshd.service
 : > "$target/etc/fstab"
 printf 'prataos\n' > "$target/etc/hostname"
-printf 'LANG=pt_BR.UTF-8\n' > "$target/etc/locale.conf"
-sed -i '/^#\?pt_BR.UTF-8 /d' "$target/etc/locale.gen"
-printf 'pt_BR.UTF-8 UTF-8\n' >> "$target/etc/locale.gen"
-ln -sfn /usr/share/zoneinfo/America/Sao_Paulo "$target/etc/localtime"
-bash build/personal-chroot.sh offline "$target" locale-gen
 printf '%%wheel ALL=(ALL:ALL) ALL\n' | install -Dm440 /dev/stdin "$target/etc/sudoers.d/10-prata-wheel"
 bash build/personal-chroot.sh offline "$target" visudo -cf /etc/sudoers
 

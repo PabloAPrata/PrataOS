@@ -4,6 +4,16 @@ Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. A receita 
 
 `make check` roda os testes locais sem formatar discos. `make inventory OUT=/caminho/novo` registra a coleta em um diretório privado. O inventário inclui identificadores de dispositivos e deve ficar fora do Git.
 
+## Padrões da instalação
+
+Português do Brasil (`pt_BR.UTF-8`) é o idioma inicial do Calamares, do GNOME e do sistema. O seletor de idioma continua disponível durante a instalação. O dicionário pt-BR do Hunspell fica disponível para os aplicativos GNOME compatíveis e é a preferência inicial no Firefox e no Thunderbird.
+
+O teclado Estados Unidos (Internacional) usa teclas mortas. Apóstrofo seguido de `c` ou `C` dá `ç` ou `Ç`. O Calamares permite trocar o layout durante a instalação e o GNOME permite ajustá-lo depois.
+
+O destino inclui htop, Gentoolkit, os portais XDG do GNOME e GTK, Loupe, File Roller, Thunderbird, VLC, Decibels e Bitwarden Desktop, além do BlueZ com `bluetooth.service` habilitado. Portage e Flatpak ficam disponíveis para gerenciar aplicativos. O build físico compila Firefox com Clang, Wayland e as flags Zen 3 do perfil. A aceleração gráfica segue a detecção do Firefox. PGO e LTO ficam para ensaios separados.
+
+O Decibels 49.6.1 é empacotado pelo overlay local `prata-desktop`. A receita e o patch TypeScript vêm do ebuild GURU 49.6.1-r1. O Manifest fixa o código-fonte oficial e o pacote é incluído no Stage 4 para instalação offline. [GNOME Decibels](https://gitlab.gnome.org/GNOME/decibels) · [Receita GURU](https://gitweb.gentoo.org/repo/proj/guru.git/tree/media-sound/decibels)
+
 ## Build físico
 
 Execute em sessão Gentoo nativa com um checkout limpo do commit a construir. O diretório de trabalho deve ser Btrfs, pertencer a root e ter modo 0700. Reserve pelo menos 180 GiB livres para iniciar, incluindo 40 GiB de margem. Os logs e insumos ficam em `BUILD_ROOT/runs/<RUN>`.
@@ -26,8 +36,8 @@ make preflight
 make release
 ```
 
-`make release` inicia uma execução nova e roda preflight, rootfs, packages, kernel, Stage 4, ISO e verificações estáticas. Para inspecionar saída entre fases, inicie com `make preflight`, guarde o valor de `RUN` e execute `make rootfs packages kernel stage4 iso test RUN=<RUN>` sem paralelismo. `make release RUN=<RUN>` continua uma execução que já passou pelo preflight. O build conserva logs de falhas e insumos usados. Cada release candidata inclui Stage 4, índice e binpkgs, K3, mídia Live, mídia de recuperação, hashes e assinatura. `make promote` exige `QA_REPORT` e sua assinatura vinculadas ao candidato. Siga o roteiro de homologação antes de promover ou levar a mídia ao computador físico. [QA e recuperação](docs/workstation/qa.md)
+`make release` inicia uma execução nova e roda preflight, rootfs, packages, kernel, Stage 4, ISO e verificações estáticas. Para inspecionar saída entre fases, inicie com `make preflight`, guarde o valor de `RUN` e execute `make rootfs packages kernel stage4 iso test RUN=<RUN>` sem paralelismo. `make release RUN=<RUN>` continua uma execução que já passou pelo preflight. O build conserva logs de falhas e insumos usados. Cada release candidata inclui Stage 4, índice e binpkgs, K3, mídia Live, mídia de recuperação, hashes e assinatura. `make promote` exige `QA_REPORT` e sua assinatura vinculadas ao candidato. Siga o roteiro de homologação antes de promover ou autorizar gravação em disco físico. [QA e recuperação](docs/workstation/qa.md)
 
 ## Estado
 
-A ISO GNOME que serviu de referência, as receitas Builder da RC1 e o histórico Plasma permanecem disponíveis em suas trilhas. A receita física precisa de validação integral em Gentoo nativo e QA em VM. O roteiro registra as etapas físicas ainda pendentes. [Proveniência e progresso](docs/workstation/proveniencia.md) · [Benchmarks](benchmarks/README.md)
+A workstation roda a RC1 GNOME com K0/Nouveau. A receita Personal Performance ainda precisa passar pelo build integral e pelos ensaios de instalação e desempenho. [Arquitetura e inventário](ARCHITECTURE.md) · [Roadmap e retomada para outra LLM](ROADMAP.md) · [Proveniência](docs/workstation/proveniencia.md)

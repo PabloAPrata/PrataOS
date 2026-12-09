@@ -1,7 +1,15 @@
 # Proveniência da workstation
 
-- A implementação começou em `origin/gnome-calamares` no commit `6f27925` e incorporou `38b88fa` (RC1). A receita física usa a seleção GNOME Minimal, as USE flags e a exceção exata de keyword da RC1. Os scripts GNOME da Builder preservam suas interfaces e aprovadores. A entrada da RC1 para ArtCraft e a configuração Flathub permanecem na trilha Builder e ainda precisam de insumos fixados para o build físico.
-- A ISO `PrataOS-GNOME-K0-test-r2.iso` mediu 7.322.521.600 bytes e SHA-256 `d10354a04833518671fa4f6102225133b66644e21bcb920853f58cc49f69cb0d`. Foram lidos GRUB, GNOME Live, o Calamares 3.4.2-r1, seus módulos e a árvore do payload offline, que tem K0, fstab vazio e machine-id vazio. A receita desta worktree mantém SquashFS aninhado e instala a partir de um payload cuja assinatura e conteúdo são verificados antes da escrita.
-- K0, K1 e K2 conferiram contra o manifesto Git. O bundle NVIDIA 595.112.07 também conferiu separadamente. A construção K3 usa o código-fonte do snapshot e conserva K2 como controle. Os hashes históricos continuam nos respectivos manifestos. [Kernels](../../manifests/fase-04-kernels-sha256.txt) · [NVIDIA K2](../../manifests/fase-05-nvidia-k2-sha256.txt)
-- A origem Builder `/var/lib/gentoo-performance/gnome-g05.xCA9tCwP/` não estava montada nesta sessão. A identidade de SSH para o alias `gentoo-builder` não constava no known_hosts local. A recuperação por SSH depende do endereço do host com identidade confirmada.
-- A coleta local confirmou acesso à instalação Gentoo e Btrfs. A sessão de execução restringiu namespaces, dispositivos, boot e D-Bus. Logs incompletos por permissão permanecem evidência de coleta parcial. As correções de PipeWire, Keyring, Bluetooth e TPM dependem de reprodução em sessão nativa.
+| Item | Evidência |
+| --- | --- |
+| Origem Git | `personal-performance` partiu de `6f27925` em `origin/gnome-calamares`, incorporou o RC1 `38b88fa` e registrou o primeiro candidato de receita em `8eaa35a`. Consulte os commits seguintes para configuração e aplicativos. |
+| ISO de referência | `PrataOS-GNOME-K0-test-r2.iso`, 7.322.521.600 bytes, SHA-256 `d10354a04833518671fa4f6102225133b66644e21bcb920853f58cc49f69cb0d`. O operador confirmou que a usou para instalar o Gentoo físico em funcionamento. |
+| Composição da ISO de referência | Estrutura GRUB BIOS/UEFI, K0, GNOME Live, Calamares 3.4.2-r1 e payload SquashFS interno inspecionados. O payload contém K0, fstab vazio e machine-id vazio. A nova receita conserva o payload aninhado e acrescenta verificação de assinatura e conteúdo antes da escrita. |
+| Kernels e NVIDIA históricos | Os arquivos K0/K1/K2 e o bundle NVIDIA 595.112.07 passaram na conferência dos manifestos do Git. O build Personal Performance usa K0 a partir do arquivo verificado, K2 como controle de configuração e prepara K3. |
+| Decibels | Fonte oficial 49.6.1 conferida com BLAKE2B e SHA-512 do Manifest GURU. Compilação isolada com TypeScript 6.0.3, verificação de desktop/AppStream e catálogo pt-BR em staging passaram. |
+| Builder anterior | Os scripts de composição e logs em `/var/lib/gentoo-performance/gnome-g05.xCA9tCwP/` dependem de recuperar o endereço e verificar a identidade SSH da Builder. Esse caminho não estava acessível localmente. ArtCraft e a configuração Flathub da RC1 permanecem na trilha histórica. |
+| Testes da receita nova | Foram executadas verificações estáticas, testes unitários, assinatura de teste com rejeição de payload adulterado, simulações Portage e verificações de locale, XKB/Compose e `bluetooth.service` em staging. Ainda falta produzir uma ISO desta branch e passar pelos testes integrados. |
+
+Na workstation observada, o volume Jogos estava disponível para leitura. A ISO de referência estava no subdiretório `PrataOS-ISO` e os arquivos de kernel e NVIDIA, em `Code/Projetos/PrataOS/artifacts`. Recupere-os por hash e confira a montagem atual. Reserve o destino Btrfs dedicado para a saída.
+
+[Manifesto K0/K1/K2](../../manifests/fase-04-kernels-sha256.txt) · [Manifesto NVIDIA K2](../../manifests/fase-05-nvidia-k2-sha256.txt) · [Snapshot Gentoo](../../manifests/gentoo-repository.lock)

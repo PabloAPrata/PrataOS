@@ -1,0 +1,4 @@
+# Exceções para aplicativos solicitados, no snapshot Gentoo fixado.
+=media-gfx/loupe-50.0 ~amd64
+=app-admin/bitwarden-desktop-bin-2026.10.4 ~amd64
+=media-sound/decibels-49.6.1-r1::prata-desktop ~amd64

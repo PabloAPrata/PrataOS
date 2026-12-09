@@ -1,0 +1,4 @@
+# Interfaces gráficas do destino físico.
+mail-client/thunderbird clang wayland
+media-video/vlc gui
+media-libs/libvpx postproc
