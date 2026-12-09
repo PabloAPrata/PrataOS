@@ -1,5 +1,7 @@
 # ARCHITECTURE.md — PrataOS
 
+> A arquitetura atual da workstation está em [README.md](README.md) e [ROADMAP.md](ROADMAP.md). Este documento preserva o desenho histórico da linha Plasma/Builder.
+
 > **Transição GNOME + Calamares (G02, 08/12/2026):** nesta branch, `ROADMAP.md` prevalece sobre as decisões antigas de desktop, instalador, tema, contratos específicos do Engine e prioridade da RC1 KDE. O conteúdo histórico abaixo permanece como referência; as regras gerais de segurança, rastreabilidade e preservação dos artefatos continuam válidas. Não executar os builds antigos nem usar os contratos do instalador removido como requisitos de implementação do Calamares.
 
 

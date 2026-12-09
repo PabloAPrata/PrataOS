@@ -2,6 +2,7 @@
 set -euo pipefail
 
 # Run inside the Gentoo Builder as root, from a copy of the project.
+if [[ -n ${run:-} ]]; then exec bash "$(dirname -- "$0")/personal-kernel.sh" "$@"; fi
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$project/build/boot-splash.sh"
 work=/var/lib/gentoo-performance/kernel

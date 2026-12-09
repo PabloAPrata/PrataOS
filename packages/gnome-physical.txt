@@ -1,0 +1,14 @@
+sys-boot/grub
+sys-boot/efibootmgr
+sys-kernel/dracut
+sys-kernel/linux-firmware
+=sys-kernel/gentoo-sources-6.18.65
+llvm-core/clang
+dev-lang/rust
+net-wireless/bluez
+sys-fs/exfatprogs
+sys-fs/dosfstools
+sys-fs/cryptsetup
+sys-apps/smartmontools
+sys-apps/nvme-cli
+app-admin/sudo

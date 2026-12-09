@@ -1,3 +1,11 @@
 # Apenas na Live; nao incluir no Stage4 de destino.
-app-admin/calamares
-app-misc/calamares-gentoo-livecd
+=app-admin/calamares-3.4.2-r1
+=app-misc/calamares-gentoo-livecd-3.3.14_p20260506
+sys-kernel/linux-firmware
+sys-fs/dosfstools
+sys-fs/cryptsetup
+sys-apps/gptfdisk
+app-crypt/gnupg
+gnome-extra/zenity
+sys-kernel/dracut
+sys-fs/squashfs-tools

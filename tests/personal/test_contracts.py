@@ -1,0 +1,77 @@
+import importlib.machinery
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+def load(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+storage = load("storage", Path("installer/calamares/prata-storage/main.py"))
+game = load("game", Path("apps/prata-gaming-mode/prata-game"))
+bench = load("bench", Path("benchmarks/compare.py"))
+
+
+class StorageTests(unittest.TestCase):
+    def setUp(self):
+        self.disk = {"type": "disk", "path": "/dev/sdb", "size": 40 * 1024**3,
+                     "mountpoints": [None], "pttype": None, "maj:min": "8:16"}
+
+    @patch.object(storage, "signature_free")
+    @patch.object(storage, "device")
+    def test_rejects_source_disk(self, device, signature_free):
+        self.disk["children"] = [{"type": "part", "path": "/dev/sdb1",
+                                  "mountpoints": ["/run/initramfs/live"]}]
+        device.return_value = self.disk
+        with self.assertRaisesRegex(ValueError, "em uso"):
+            storage.check_target("ata-test", [])
+        signature_free.assert_not_called()
+
+    @patch.object(storage, "signature_free")
+    @patch.object(storage, "device")
+    @patch.object(Path, "read_text", return_value="19")
+    def test_prepared_does_not_accept_partition_from_another_disk(self, sysfs, device, signature_free):
+        self.disk["pttype"] = "gpt"
+        esp = {"type": "part", "path": "/dev/sda1", "parttype": storage.ESP_TYPE,
+               "size": 1024**3}
+        root = {"type": "part", "path": "/dev/sdb1", "parttype": storage.LINUX_TYPE,
+                "size": 32 * 1024**3}
+        self.disk["children"] = [root]
+        device.side_effect = [self.disk, esp, root]
+        with self.assertRaisesRegex(ValueError, "fora do disco"):
+            storage.check_target("ata-test", ["esp", "root"])
+        signature_free.assert_not_called()
+
+
+class LeaseTests(unittest.TestCase):
+    @patch.object(game, "scope_populated", side_effect=[True, True, False, True, False])
+    def test_disable_and_reconcile_multiple_scopes(self, populated):
+        with tempfile.TemporaryDirectory() as folder:
+            runtime = Path(folder)
+            first = "prata-game-" + "0" * 32 + ".scope"
+            second = "prata-game-" + "1" * 32 + ".scope"
+            game.write_state(runtime, first, {})
+            game.write_state(runtime, second, {})
+            game.write_state(runtime, "manual", {})
+            self.assertEqual(game.state(runtime)["scopes"], [first, second])
+            game.write_state(runtime, "disabled", {})
+            (runtime / "manual").unlink()
+            self.assertEqual(game.state(runtime), {"enabled": False, "manual": False, "scopes": [second]})
+            self.assertEqual(game.state(runtime)["scopes"], [])
+
+
+class BenchmarkTests(unittest.TestCase):
+    def test_gate_requires_gain_above_noise_and_consistent_pairs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            csv = Path(folder) / "pairs.csv"
+            csv.write_text("pair,a_p99_ms,b_p99_ms,a_throughput,b_throughput,a_boot_s,b_boot_s\n"
+                           + "".join(f"{i},20,{b},100,99,10,10\n" for i, b in enumerate([19, 19, 19, 19, 20.5])))
+            self.assertTrue(bench.evaluate(csv, noise=1)["frame_gate"])
+            self.assertFalse(bench.evaluate(csv, noise=6)["frame_gate"])

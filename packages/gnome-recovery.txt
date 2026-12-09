@@ -1,0 +1,9 @@
+sys-fs/btrfs-progs
+sys-fs/dosfstools
+sys-fs/cryptsetup
+sys-apps/gptfdisk
+sys-boot/grub
+sys-boot/efibootmgr
+sys-kernel/linux-firmware
+sys-kernel/dracut
+sys-fs/squashfs-tools

@@ -1,0 +1,8 @@
+polkit.addRule(function(action, subject) {
+    if (action.id === "org.prataos.live.installer" &&
+        action.lookup("program") === "/usr/local/sbin/prata-live-installer" &&
+        action.lookup("user") === "root" && subject.user === "live" &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

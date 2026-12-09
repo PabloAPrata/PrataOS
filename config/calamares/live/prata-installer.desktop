@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar PrataOS
+Exec=pkexec /usr/local/sbin/prata-live-installer
+Icon=system-software-install
+Terminal=false
