@@ -24,10 +24,11 @@ key=13EBBDBEDE7A12775DFDB1BABB572E0E2D182910
 status=$(gpg --batch --no-auto-key-retrieve --homedir "$base/keyring" --status-fd 1 --verify "$archive.asc" "$archive")
 awk -v key="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==key || $NF==key) {ok=1} END{exit !ok}' <<< "$status" || { echo 'Assinatura Gentoo inesperada'; exit 1; }
 # Confirm direct package names against the locked repository, not a live mirror.
-mapfile -t target < <(awk 'NF && $1 !~ /^#/ {print $1}' "$project/packages/base.txt" "$project/packages/gnome.txt")
-mapfile -t live < <(awk 'NF && $1 !~ /^#/ {print $1}' "$project/packages/gnome-live.txt")
+mapfile -t target < <(awk '{sub(/\r$/, "")} NF && $1 !~ /^#/ {print $1}' "$project/packages/base.txt" "$project/packages/gnome.txt")
+mapfile -t live < <(awk '{sub(/\r$/, "")} NF && $1 !~ /^#/ {print $1}' "$project/packages/gnome-live.txt")
+[[ ${#target[@]} -gt 0 && ${#live[@]} -gt 0 ]] || { echo 'Lista de pacotes vazia'; exit 1; }
 for atom in "${target[@]}" "${live[@]}"; do
-    [[ $atom =~ ^[a-zA-Z0-9_+.-]+/[a-zA-Z0-9_+.-]+$ ]] || { echo "Atom invalido: $atom"; exit 1; }
+    [[ $atom =~ ^[a-zA-Z0-9_+.-]+/[a-zA-Z0-9_+.-]+$ ]] || { printf "Atom invalido: %q\n" "$atom"; exit 1; }
     compgen -G "$repo/$atom/*.ebuild" >/dev/null || { echo "Atom ausente no snapshot: $atom"; exit 1; }
 done
 avail=$(df -B1 --output=avail "$base" | tail -1 | tr -d ' ')
