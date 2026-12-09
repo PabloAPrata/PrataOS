@@ -24,7 +24,7 @@ for tree in target live recovery; do
 done
 unset -n atoms
 
-enter target emerge "${opts[@]}" --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
+enter target emerge "${opts[@]}" --usepkg=n --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
 enter target /bin/bash -c '
     set -euo pipefail
     tuple=$(gcc -dumpmachine)
@@ -50,8 +50,9 @@ enter target /bin/bash -c '
     rustc --print target-cpus | grep -w znver3
 '
 enter target emerge --pretend --depclean
-enter live emerge "${opts[@]}" --update --deep --newuse @world "${live[@]}"
-enter recovery emerge "${opts[@]}" --update --deep --newuse @world "${recovery[@]}"
+# Rebuild the complete Live and recovery dependency trees from this run's sources.
+enter live emerge "${opts[@]}" --usepkg=n --emptytree @world "${live[@]}"
+enter recovery emerge "${opts[@]}" --usepkg=n --emptytree @world "${recovery[@]}"
 mkdir -p "$run/roots/replay/var/cache/binpkgs"
 cp -a --reflink=auto "$run/roots/target/var/cache/binpkgs/." "$run/roots/replay/var/cache/binpkgs/"
 bash build/personal-chroot.sh offline "$run/roots/replay" emerge "${opts[@]}" \

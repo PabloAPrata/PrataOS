@@ -52,7 +52,7 @@ if [[ $experiment != generic ]]; then
         cp -a --reflink=auto "$src" "$work/source"
         src=$work/source
         patch --batch --forward --fuzz=0 -d "$src" -p1 < patches/kernel/x86-znver3.patch
-        kbuild[1]="$src"
+        kbuild[2]="$src"
         selection=patched
     fi
 fi
