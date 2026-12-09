@@ -21,13 +21,17 @@ unsquashfs -cat "$live_image" opt/firefox/browser/defaults/preferences/prata-spe
     cmp - config/locale/mozilla-spelling.js
 unsquashfs -ll "$out/target.squashfs" > "$run/logs/target-list.txt"
 list="$run/logs/target-list.txt"
+mouse=90-prata-mouse.gschema.override
+for image in "$live_image" "$out/target.squashfs"; do
+    unsquashfs -cat "$image" "usr/share/glib-2.0/schemas/$mouse" | cmp - "config/desktop/$mouse"
+done
 unsquashfs -cat "$out/target.squashfs" etc/locale.conf | cmp - config/locale/locale.conf
 unsquashfs -cat "$out/target.squashfs" etc/locale.gen | grep -Fx 'pt_BR.UTF-8 UTF-8'
 for prefs in usr/lib64/firefox/browser/defaults/preferences usr/lib64/thunderbird/defaults/pref; do
     unsquashfs -cat "$out/target.squashfs" "$prefs/prata-spelling.js" |
         cmp - config/locale/mozilla-spelling.js
 done
-for path in usr/bin/{gnome-shell,firefox,htop,loupe,file-roller,thunderbird,vlc,bitwarden-desktop-bin} \
+for path in usr/bin/{gnome-shell,firefox,htop,tree,loupe,file-roller,thunderbird,vlc,bitwarden-desktop-bin} \
     etc/skel/.XCompose etc/X11/xorg.conf.d/00-keyboard.conf \
     usr/share/locale/pt_BR/LC_MESSAGES/{gdm,gnome-shell,org.gnome.Decibels}.mo \
     usr/bin/org.gnome.Decibels usr/share/applications/org.gnome.Decibels.desktop \

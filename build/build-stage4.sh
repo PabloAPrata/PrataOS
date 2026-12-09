@@ -39,6 +39,8 @@ for tree in target live; do
     install -Dm644 config/keyboard/00-keyboard.conf "$root/etc/X11/xorg.conf.d/00-keyboard.conf"
     install -Dm644 config/keyboard/XCompose "$root/etc/skel/.XCompose"
     install -Dm644 config/keyboard/XCompose "$root/var/lib/gdm/.XCompose"
+    install -Dm644 config/desktop/90-prata-mouse.gschema.override \
+        "$root/usr/share/glib-2.0/schemas/90-prata-mouse.gschema.override"
     bash installer/configure-gnome-keyboard.sh "$root"
 done
 for prefs in "$target/usr/lib64/firefox/browser/defaults/preferences" \

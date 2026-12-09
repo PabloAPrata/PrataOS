@@ -7,6 +7,7 @@ A receita física está em [ARCHITECTURE.md](../ARCHITECTURE.md) e os próximos 
 | `portage/` | Flags genéricas para Live/Recovery e Zen 3 para target/replay. USE/ABI32, exceções de toolchain e keywords precisas para Loupe, Bitwarden e Decibels. |
 | `kernel/` | Fragmento K3 `personal.config` e variantes independentes `personal-hz1000.config` e `personal-preempt.config`. Os fragmentos comuns e de K1/K2 também servem à trilha histórica. |
 | `locale/` e `keyboard/` | `pt_BR.UTF-8`, preferência ortográfica Mozilla, XKB `us+intl` e Compose da cedilha. |
+| `desktop/` | Perfil plano do mouse como padrão GNOME, com ajuste pelo usuário. |
 | `calamares/` | Sequência offline, idioma e teclado editáveis, partições, identidade, checagem de assinatura e geração de boot. |
 | `boot/` e `dracut/` | Política GRUB e conteúdo base dos initramfs. |
 | `network/` e `systemd/` | NetworkManager, journald e serviço de usuário do Gaming Mode. |
