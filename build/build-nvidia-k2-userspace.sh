@@ -3,7 +3,7 @@ set -euo pipefail
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 base=/var/lib/gentoo-performance/rootfs/zen3
-work=/var/lib/gentoo-performance/nvidia-k2
+work=${PRATA_NVIDIA_WORK:-/var/lib/gentoo-performance/nvidia-k2}
 atom='=x11-drivers/nvidia-drivers-595.112.07-r2'
 mode=${1:?Informe build ou verify}
 [[ $mode == build || $mode == verify ]]

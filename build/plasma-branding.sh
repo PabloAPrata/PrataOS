@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 # Source this helper only from build scripts; no action on the host desktop.
 prata_plasma_branding_install() {
-    local project=$1 root=$2
+    local project=$1 root=$2 branding=$1/config/kde/branding
     local icon=usr/share/icons/hicolor/scalable/apps/prata-launcher-symbolic.svg
-    local update=usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/prata-launcher-icon.js
-    [[ -n $root && $root != / && -d $root/usr/share/icons/hicolor && -d $root/usr/share/plasma/shells/org.kde.plasma.desktop ]] || {
-        echo 'Rootfs Plasma/hicolor ausente ou invalido.' >&2
+    local shell=usr/share/plasma/shells/org.kde.plasma.desktop
+    local breeze=usr/share/sddm/themes/breeze
+    [[ -n $root && $(realpath -e -- "$root") != / && -d $root/usr/share/icons/hicolor &&
+       -d $root/$shell && -s $root/$breeze/theme.conf ]] || {
+        echo 'Rootfs Plasma/hicolor/SDDM Breeze ausente ou invalido.' >&2
         return 1
     }
-    install -D -m644 "$project/config/kde/branding/prata-launcher-symbolic.svg" "$root/$icon" || return 1
-    install -D -m644 "$project/config/kde/prata-launcher-icon.js" "$root/$update" || return 1
-    cmp "$project/config/kde/branding/prata-launcher-symbolic.svg" "$root/$icon" || return 1
-    cmp "$project/config/kde/prata-launcher-icon.js" "$root/$update"
+    (cd "$branding" && sha256sum --strict -c SHA256SUMS) || return 1
+    install -Dm644 "$branding/prata-launcher-symbolic.svg" "$root/$icon" || return 1
+    install -Dm644 "$branding/PrataOS-Xenon-2.png" "$root/usr/share/wallpapers/PrataOS-Xenon-2.png" || return 1
+    install -Dm644 "$branding/prata-sddm.conf" "$root/usr/lib/sddm/sddm.conf.d/20-prata-branding.conf" || return 1
+    install -m644 "$branding/breeze-theme.conf.user" "$root/$breeze/theme.conf.user" || return 1
+    install -d "$root/$shell/contents/updates" || return 1
+    install -m644 "$project/config/kde/"{prata-launcher-icon,prata-wallpaper-defaults}.js "$root/$shell/contents/updates/"
 }
 
 # External artwork is imported offline after review, never fetched or executed at build time.

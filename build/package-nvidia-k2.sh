@@ -2,7 +2,7 @@
 set -euo pipefail
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-work=/var/lib/gentoo-performance/nvidia-k2
+work=${PRATA_NVIDIA_WORK:-/var/lib/gentoo-performance/nvidia-k2}
 archive=nvidia-k2-595.112.07.tar
 [[ $EUID == 0 && $(hostname) == gentoo-builder ]]
 exec 9>"$work/userspace.lock"

@@ -1,5 +1,7 @@
 """Check portable Stage 4 invariants while streaming the compressed archive."""
 
+import hashlib
+from pathlib import Path
 import subprocess
 import sys
 import tarfile
@@ -68,11 +70,39 @@ REQUIRED_APPS = (
 # Ferramentas obrigatorias de armazenamento em ambos os perfis.
 REQUIRED_FS_TOOLS = {"mkfs.fat", "fsck.fat", "mkfs.exfat", "fsck.exfat"}
 REQUIRED_FS_PACKAGES = {"sys-fs/dosfstools", "sys-fs/exfatprogs"}
-REQUIRED_PLASMA_BRANDING = {
-    "usr/share/icons/hicolor/scalable/apps/prata-launcher-symbolic.svg",
-    "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/prata-launcher-icon.js",
+PLASMA_UPDATES = "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates"
+PLYMOUTH_THEME = "usr/share/plymouth/themes/prata"
+BRANDING_FILES = {
+    "etc/plymouth/plymouthd.conf": "config/plymouth/plymouthd.conf",
+    **{
+        f"{PLYMOUTH_THEME}/{name}": f"config/plymouth/prata/{name}"
+        for name in ("prata.plymouth", "prata.script", "logo.png", "track.png", "fill.png")
+    },
+    "usr/share/icons/hicolor/scalable/apps/prata-launcher-symbolic.svg":
+        "config/kde/branding/prata-launcher-symbolic.svg",
+    f"{PLASMA_UPDATES}/prata-launcher-icon.js": "config/kde/prata-launcher-icon.js",
+    f"{PLASMA_UPDATES}/prata-wallpaper-defaults.js": "config/kde/prata-wallpaper-defaults.js",
+    "usr/share/wallpapers/PrataOS-Xenon-2.png": "config/kde/branding/PrataOS-Xenon-2.png",
+    "usr/lib/sddm/sddm.conf.d/20-prata-branding.conf": "config/kde/branding/prata-sddm.conf",
+    "usr/share/sddm/themes/breeze/theme.conf.user": "config/kde/branding/breeze-theme.conf.user",
 }
 REQUIRED_BOOT_PACKAGE = "var/db/pkg/sys-boot/plymouth-"
+
+
+def branding_digests():
+    project = Path(__file__).resolve().parents[2]
+    artwork = {}
+    for directory in ("config/kde/branding", "config/plymouth/prata"):
+        for line in (project / directory / "SHA256SUMS").read_text().splitlines():
+            digest, name = line.split()
+            artwork[f"{directory}/{name}"] = digest
+    expected = {}
+    for destination, source in BRANDING_FILES.items():
+        if source.endswith(".png"):
+            expected[destination] = artwork[source]
+        else:
+            expected[destination] = hashlib.sha256((project / source).read_bytes()).hexdigest()
+    return expected
 
 
 def gamescope_path(path):
@@ -94,16 +124,11 @@ def check_stage4(archive_path, without_gamescope=False):
         "etc/machine-id",
         "etc/fstab",
         "etc/shadow",
-        "etc/plymouth/plymouthd.conf",
-        "usr/share/plymouth/themes/prata/prata.plymouth",
-        "usr/share/plymouth/themes/prata/prata.script",
-        "usr/share/plymouth/themes/prata/logo.png",
-        "usr/share/plymouth/themes/prata/track.png",
-        "usr/share/plymouth/themes/prata/fill.png",
         "usr/lib64/libcanberra-0.30/libcanberra-pulse.so",
         "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/prata-remove-unavailable-discover.js",
     }
-    required.update(REQUIRED_PLASMA_BRANDING)
+    branding = branding_digests()
+    required.update(branding)
     forbidden = (
         "etc/ssh/ssh_host_",
         "etc/portage/gnupg/",
@@ -123,13 +148,14 @@ def check_stage4(archive_path, without_gamescope=False):
                 path = member.name.removeprefix("./")
                 if without_gamescope and gamescope_path(path):
                     raise ValueError(f"Gamescope proibido na Full: {path}")
-                if path in REQUIRED_PLASMA_BRANDING and (not member.isfile() or not member.size):
-                    raise ValueError(f"Identidade Plasma invalida: {path}")
+                if path in branding:
+                    if not member.isfile() or not member.size:
+                        raise ValueError(f"Arquivo de identidade visual inválido: {path}")
+                    with archive.extractfile(member) as asset:
+                        if hashlib.file_digest(asset, "sha256").hexdigest() != branding[path]:
+                            raise ValueError(f"Conteúdo de identidade visual divergente: {path}")
                 if path.startswith(REQUIRED_BOOT_PACKAGE):
                     seen_plymouth = True
-                if path == "etc/plymouth/plymouthd.conf":
-                    if not member.isfile() or b"Theme=prata" not in archive.extractfile(member).read().splitlines():
-                        raise ValueError("Tema Plymouth PrataOS nao selecionado")
                 directory, _, basename = path.rpartition("/")
                 if (directory in {"usr/bin", "usr/sbin", "bin", "sbin"}
                         and basename in REQUIRED_FS_TOOLS
@@ -180,6 +206,7 @@ def check_stage4(archive_path, without_gamescope=False):
             raise ValueError(f"Arquivo .desktop ausente para: {name}")
     print("Stage 4 sem identidade de máquina, credenciais locais ou chaves de host.")
     print(f"Aplicativos Core ({len(REQUIRED_APPS)}) presentes: executáveis, registros de Portage e .desktop.")
+    print("Identidade visual conferida: Plymouth, Plasma e SDDM Breeze.")
 
 
 if __name__ == "__main__":

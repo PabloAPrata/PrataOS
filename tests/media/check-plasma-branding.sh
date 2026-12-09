@@ -25,13 +25,24 @@ trap 'rm -rf -- "$root"' EXIT
 if prata_plasma_branding_install "$project" "$root"; then
     echo 'ERRO: rootfs sem Plasma aceito.' >&2; exit 1
 fi
-mkdir -p "$root/usr/share/icons/hicolor" "$root/usr/share/plasma/shells/org.kde.plasma.desktop"
+mkdir -p "$root/usr/share/icons/hicolor" "$root/usr/share/plasma/shells/org.kde.plasma.desktop" \
+    "$root/usr/share/sddm/themes/breeze"
+breeze=$root/usr/share/sddm/themes/breeze
+printf '[General]\ntype=image\nbackground=default.png\n' > "$breeze/theme.conf"
+cp "$breeze/theme.conf" "$root/breeze-original.conf"
 prata_plasma_branding_install "$project" "$root"
 prata_plasma_branding_install "$project" "$root"
 [[ -s $root/usr/share/icons/hicolor/scalable/apps/prata-launcher-symbolic.svg ]]
-[[ -s $root/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/prata-launcher-icon.js ]]
+updates=$root/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
+cmp "$project/config/kde/prata-launcher-icon.js" "$updates/prata-launcher-icon.js"
+cmp "$project/config/kde/prata-wallpaper-defaults.js" "$updates/prata-wallpaper-defaults.js"
+cmp "$root/breeze-original.conf" "$breeze/theme.conf"
+grep -Fx 'Current=breeze' "$root/usr/lib/sddm/sddm.conf.d/20-prata-branding.conf"
+grep -Fx 'type=image' "$breeze/theme.conf.user"
+grep -Fx 'background=/usr/share/wallpapers/PrataOS-Xenon-2.png' "$breeze/theme.conf.user"
+cmp "$project/config/kde/branding/PrataOS-Xenon-2.png" "$root/usr/share/wallpapers/PrataOS-Xenon-2.png"
 if command -v node >/dev/null; then
-    node "$project/tests/media/check-plasma-branding.js" "$project/config/kde/prata-launcher-icon.js"
+    node "$project/tests/media/check-plasma-branding.js" "$updates/prata-launcher-icon.js" "$updates/prata-wallpaper-defaults.js"
 else
     echo 'SKIP: teste JS simulado (Node.js ausente; nao e dependencia do sistema).'
 fi

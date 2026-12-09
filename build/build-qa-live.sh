@@ -302,7 +302,7 @@ dracut --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-host
     --add-drivers 'isofs squashfs loop overlay sr_mod ahci mptspi vmw_pvscsi usb-storage uas xhci_pci' \
     "$stage/live-initramfs.img" "$k0_release"
 lsinitrd -m "$stage/live-initramfs.img" | grep -Fx dmsquash-live
-prata_splash_check_initramfs "$stage/live-initramfs.img"
+prata_splash_check_initramfs "$project" "$stage/live-initramfs.img"
 
 # --- Squashfs (rootfs read-only + overlay) ------------------------------
 mksquashfs "$root" "$stage/squashfs.img" -noappend -comp zstd -processors 4 -quiet

@@ -80,7 +80,7 @@ Cobre duas categorias:
 - **Status:** em análise; P0; virtual/K0→K1. E5 apresentou `configuration_failed` e @home 0700 root:root; E6 corrigiu modos de diretórios/subvolumes e a instalação/login passaram. Manter regressão no pipeline e referenciar commit quando existir; não reabrir 02.8 por padrão.
 
 ### BL-005 — Tela de login e identidade visual
-- **Status:** aberto; P2; virtual/physical; K1/K2. Greeter SDDM existente mostra nome completo truncado. Operador deseja refinar login e identidade visual. Requisitos e protótipos ainda a aprovar; não pressupor tema, paleta ou alterações em GRUB/Plymouth/Plasma. Preservar acessibilidade e login funcional; regressão visual em 1.0.4/1.0.5.
+- **Status:** identidade visual integrada, com homologação pendente em K1/K2. O greeter usa Breeze com Xenon 2 e o boot normal usa o anel metálico em Plymouth. Avaliar separadamente o nome completo truncado no greeter. Verificar acessibilidade, login funcional e regressão visual em 1.0.4/1.0.5. [Desktop e login](plasma-desktop-prataos-v1.0.md) · [Boot gráfico](boot-splash-prataos-v1.0.md).
 
 ### BL-006 — Persistência do teclado e bloqueio Live
 - **Status:** em análise; P1; virtual/K0/K1. E5/E6 demonstraram seleção EUA Internacional e digitação de “Coração”; atalhos e conversão GB observados. Configuração de suspensão/bloqueio integrada, mas ensaio de inatividade e persistência de teclado no login/sessão instalada não registrados. Validar antes da release.

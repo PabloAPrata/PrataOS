@@ -7,9 +7,11 @@ source "$project/build/boot-splash.sh"
 base=/var/lib/gentoo-performance
 work=${PRATA_MEDIA_WORK:-$base/media}
 release=${PRATA_MEDIA_RELEASE:-$work/releases}
-kernels=$base/kernel/releases
+kernels=${PRATA_KERNEL_WORK:-$base/kernel}/releases
+kernel_manifest=${PRATA_KERNEL_MANIFEST:-$project/manifests/fase-04-kernels-sha256.txt}
 seed=$base/sources/stage3-amd64-systemd-20261129T170102Z.tar.xz
-nvidia=$base/nvidia-k2/nvidia-k2-595.112.07.tar
+nvidia=${PRATA_NVIDIA_WORK:-$base/nvidia-k2}/nvidia-k2-595.112.07.tar
+nvidia_manifest=${PRATA_NVIDIA_MANIFEST:-$project/manifests/fase-05-nvidia-k2-sha256.txt}
 k0_release=6.18.65-gentoo-dist-bin
 profile=${PRATA_PROFILE:-core}
 [[ $profile == core || $profile == full ]]
@@ -17,6 +19,12 @@ profile=${PRATA_PROFILE:-core}
 prata_splash_require_builder "$project"
 exec 9>/var/lib/gentoo-performance/media.lock
 flock -n 9 || { echo 'Outro build de mídia em andamento.' >&2; exit 1; }
+for name in SHA256SUMS {core,full,recovery}.eltorito gentoo-performance-{core,full,recovery}-amd64.iso; do
+    [[ ! -e $release/$name && ! -L $release/$name ]] || {
+        echo "Mídia existente: $release/$name. Use um diretório de release novo." >&2
+        exit 1
+    }
+done
 for cmd in catalyst grub-mkrescue xorriso mksquashfs dracut zstd dmsetup; do command -v "$cmd" >/dev/null; done
 catalyst_create=$(find /usr/share/catalyst -type f -path '*/support/create-iso.sh' -print -quit)
 [[ -s $catalyst_create ]]
@@ -28,9 +36,10 @@ mkdir -p "$live" "$stage/k0" "$stage/dracut.conf.d" "$stage/output"
 for name in k0 k1; do
     awk -v name="artifacts/kernels/$name.tar.zst" -v path="$kernels/$name.tar.zst" \
         '$2==name { print $1 "  " path; found=1 } END { exit !found }' \
-        "$project/manifests/fase-04-kernels-sha256.txt" | sha256sum --strict -c -
+        "$kernel_manifest" | sha256sum --strict -c -
 done
-awk -v path="$nvidia" '{print $1 "  " path}' "$project/manifests/fase-05-nvidia-k2-sha256.txt" |
+awk -v name="artifacts/nvidia-k2/$(basename "$nvidia")" -v path="$nvidia" \
+    '$2==name { print $1 "  " path; found=1 } END { exit !found }' "$nvidia_manifest" |
     sha256sum --strict -c -
 (cd "$release"; sha256sum --strict -c stage4.sha256)
 # Require the new Stage4 and initramfs for both installed kernels before ISO publication.
@@ -38,9 +47,9 @@ check_args=()
 if [[ $profile == full ]]; then check_args+=(--without-gamescope); fi
 python3 "$project/tests/media/check-stage4.py" "$release/gentoo-prata-${profile}-stage4.tar.zst" "${check_args[@]}"
 zstd -qdc "$kernels/k1.tar.zst" | tar -xOf - ./boot/initramfs.img > "$stage/k1-initramfs.img"
-prata_splash_check_initramfs "$stage/k1-initramfs.img"
+prata_splash_check_initramfs "$project" "$stage/k1-initramfs.img"
 tar -xOf "$nvidia" nvidia-k2/k2-nvidia.tar.zst | zstd -qdc | tar -xOf - ./boot/initramfs.img > "$stage/k2-initramfs.img"
-prata_splash_check_initramfs "$stage/k2-initramfs.img"
+prata_splash_check_initramfs "$project" "$stage/k2-initramfs.img"
 tar -xOf "$nvidia" nvidia-k2/install-kernel.sh | cmp - "$project/build/install-kernel.sh"
 gpg --batch --homedir "$base/keyring" --verify "$seed.asc" "$seed"
 tar --numeric-owner --xattrs --xattrs-include='*' -xpf "$seed" -C "$live"
@@ -99,7 +108,7 @@ dracut --conf /dev/null --confdir "$stage/dracut.conf.d" --no-hostonly --no-host
     --add-drivers 'isofs squashfs loop overlay sr_mod ahci mptspi vmw_pvscsi usb-storage uas xhci_pci' \
     "$stage/live-initramfs.img" "$k0_release"
 lsinitrd -m "$stage/live-initramfs.img" | grep -Fx dmsquash-live
-prata_splash_check_initramfs "$stage/live-initramfs.img"
+prata_splash_check_initramfs "$project" "$stage/live-initramfs.img"
 
 for edition in $profile recovery; do
     tree=$stage/$edition

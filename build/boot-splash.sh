@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Shared build helpers; sourcing does not modify the running system.
-PRATA_SPLASH_ARGS='quiet splash loglevel=3 systemd.show_status=auto rd.systemd.show_status=auto vt.global_cursor_default=0'
+PRATA_SPLASH_ARGS='quiet splash loglevel=3 systemd.show_status=error rd.systemd.show_status=error vt.global_cursor_default=0'
 PRATA_DIAGNOSTIC_ARGS='rd.plymouth=0 plymouth.enable=0 systemd.show_status=1 rd.systemd.show_status=1 loglevel=7 console=tty0 console=ttyS0,115200n8'
+PRATA_SPLASH_FILES=(prata.plymouth prata.script logo.png track.png fill.png)
 
 prata_splash_policy() {
     local project=$1 root=${2%/}
@@ -9,16 +10,18 @@ prata_splash_policy() {
 }
 
 prata_splash_install_theme() {
-    local project=$1 root=${2%/} file
-    for file in prata.plymouth prata.script logo.svg logo.png track.png fill.png; do
-        install -Dm644 "$project/config/plymouth/prata/$file" "$root/usr/share/plymouth/themes/prata/$file"
+    local project=$1 root=${2%/} theme=$1/config/plymouth/prata file
+    (cd "$theme" && sha256sum --strict -c SHA256SUMS) || return 1
+    for file in "${PRATA_SPLASH_FILES[@]}"; do
+        install -Dm644 "$theme/$file" "$root/usr/share/plymouth/themes/prata/$file" || return 1
     done
     install -Dm644 "$project/config/plymouth/plymouthd.conf" "$root/etc/plymouth/plymouthd.conf"
 }
 
 prata_splash_check_root() {
     local project=$1 root=${2%/} file
-    for file in prata.plymouth prata.script logo.png track.png fill.png; do
+    (cd "$project/config/plymouth/prata" && sha256sum --strict -c SHA256SUMS) || return 1
+    for file in "${PRATA_SPLASH_FILES[@]}"; do
         cmp "$project/config/plymouth/prata/$file" "$root/usr/share/plymouth/themes/prata/$file" || return 1
     done
     cmp "$project/config/plymouth/plymouthd.conf" "$root/etc/plymouth/plymouthd.conf" || return 1
@@ -89,16 +92,21 @@ LIVE_BUILD
     prata_splash_check_root "$project" "$root"
 }
 
-prata_splash_check_initramfs() {
-    local image=$1 listing config path
+prata_splash_check_initramfs() (
+    local project=$1 image=$2 listing file directory=usr/share/plymouth/themes/prata tmp
+    local -a extract=(-f etc/plymouth/plymouthd.conf)
+    image=$(realpath -e -- "$image") || return 1
     listing=$(lsinitrd "$image") || return 1
     lsinitrd -m "$image" | grep -Fx plymouth || return 1
-    for path in prata.plymouth prata.script logo.png track.png fill.png; do
-        grep -Fq "usr/share/plymouth/themes/prata/$path" <<< "$listing" || {
-            echo "Tema incompleto no initramfs: $path" >&2; return 1;
-        }
-    done
-    config=$(lsinitrd -f /etc/plymouth/plymouthd.conf "$image") || return 1
-    grep -Fxq 'Theme=prata' <<< "$config" || return 1
     grep -Eq '/plymouth/script\.so([[:space:]]|$)' <<< "$listing" || return 1
-}
+    for file in "${PRATA_SPLASH_FILES[@]}"; do
+        extract+=(-f "$directory/$file")
+    done
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf -- "$tmp"' EXIT
+    (cd "$tmp" && lsinitrd --unpack "${extract[@]}" "$image") || return 1
+    cmp "$project/config/plymouth/plymouthd.conf" "$tmp/etc/plymouth/plymouthd.conf" || return 1
+    for file in "${PRATA_SPLASH_FILES[@]}"; do
+        cmp "$project/config/plymouth/prata/$file" "$tmp/$directory/$file" || return 1
+    done
+)
