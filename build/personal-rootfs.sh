@@ -30,7 +30,7 @@ for tree in target live replay recovery; do
             install -m644 config/portage/package.accept_keywords/personal-apps "$root/etc/portage/package.accept_keywords/"
             install -Dm644 config/portage/env/baseline.conf "$root/etc/portage/env/prata-baseline.conf"
             if [[ $(cat "$inputs/nvidia-policy") == private ]]; then
-                printf '=x11-drivers/nvidia-drivers-595.112.07-r2 NVIDIA-2025\n' > "$root/etc/portage/package.license/prata-nvidia"
+                printf '=x11-drivers/nvidia-drivers-620.85.02 NVIDIA-2025\n' > "$root/etc/portage/package.license/prata-nvidia"
             else
                 printf '\nVIDEO_CARDS="nouveau"\n' >> "$root/etc/portage/make.conf"
             fi

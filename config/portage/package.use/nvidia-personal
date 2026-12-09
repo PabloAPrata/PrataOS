@@ -1,1 +1,1 @@
-=x11-drivers/nvidia-drivers-595.112.07-r2 -modules abi_x86_32 abi_x86_64 X tools wayland
+=x11-drivers/nvidia-drivers-620.85.02 -modules abi_x86_32 abi_x86_64 X tools wayland

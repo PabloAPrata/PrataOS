@@ -11,6 +11,7 @@
 # sshd.service             disable     — servidor SSH desabilitado por padrão
 # udisks2.service          on-demand   — dbus-activated; NÃO ativar permanentemente
 NetworkManager.service     enable
+systemd-timesyncd.service  enable
 bluetooth.service          available
 sshd.service               disable
 udisks2.service            on-demand

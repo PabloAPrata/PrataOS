@@ -10,7 +10,7 @@ mapfile -t live < <(reader packages/base.txt packages/gnome.txt packages/gnome-l
 live+=(dev-qt/qttranslations:6 app-dicts/myspell-pt-br)
 mapfile -t recovery < <(reader packages/gnome-recovery.txt)
 if [[ $(cat "$run/inputs/nvidia-policy") == private ]]; then
-    target+=(=x11-drivers/nvidia-drivers-595.112.07-r2)
+    target+=(=x11-drivers/nvidia-drivers-620.85.02)
 fi
 opts=(--verbose --autounmask=n --getbinpkg=n --backtrack=100 --jobs=1 --color=n)
 enter() {

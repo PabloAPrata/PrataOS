@@ -35,12 +35,12 @@ Instale as ferramentas que faltarem no host. Primeiro revise a simulação do Po
 ```bash
 sudo emerge --pretend --verbose --oneshot \
     dev-vcs/git app-misc/tmux net-misc/curl app-crypt/gnupg \
-    app-crypt/openpgp-keys-gentoo-release app-portage/cpuid2cpuflags \
+    sec-keys/openpgp-keys-gentoo-release app-portage/cpuid2cpuflags \
     sys-apps/pciutils sys-apps/usbutils sys-apps/dmidecode \
     sys-apps/nvme-cli sys-fs/btrfs-progs sys-boot/efibootmgr \
     dev-util/catalyst sys-fs/squashfs-tools dev-libs/libisoburn \
     sys-kernel/dracut dev-util/pahole sys-boot/grub \
-    sys-devel/gcc sys-devel/patch sys-apps/kmod dev-libs/glib \
+    sys-devel/gcc sys-devel/bc sys-devel/patch sys-apps/kmod dev-libs/glib \
     net-misc/rsync app-arch/tar app-arch/xz-utils app-arch/zstd
 ```
 
@@ -48,7 +48,7 @@ Depois de conferir a resolução, repita esse comando trocando `--pretend --verb
 
 ```bash
 for cmd in unshare mount chroot gpg gpgv tar rsync zstd dracut lsinitrd \
-    gcc pahole xz patch cpuid2cpuflags grub-script-check grub-mkrescue \
+    gcc g++ ld make bc flex bison readelf pahole xz patch cpuid2cpuflags grub-script-check grub-mkrescue \
     mksquashfs unsquashfs xorriso depmod modinfo glib-compile-schemas; do
     command -v "$cmd" || break
 done
@@ -90,7 +90,22 @@ A área principal contém `.worktrees/`, que aparece como não rastreada e faz o
 
 ```bash
 git diff -- build/build-packages.sh build/personal-kernel.sh
-git add INSTRUCOES-PABLO.md build/build-packages.sh build/personal-kernel.sh
+git add -- INSTRUCOES-PABLO.md \
+    build/build-packages.sh \
+    build/build-stage4.sh \
+    build/personal-kernel.sh \
+    build/personal-preflight.sh \
+    build/personal-rootfs.sh \
+    config/builder/make.conf \
+    config/portage/make.conf \
+    config/portage/make.zen3.conf \
+    config/portage/package.accept_keywords/personal-apps \
+    config/portage/package.use/nvidia-personal \
+    config/services/prata-service-policy.txt \
+    packages/gnome-physical.txt \
+    config/kernel/k3-hardware.config \
+    docs/workstation/nvidia-rethunk.md \
+    patches/kernel/x86-znver3-7.3.patch
 git diff --cached --check
 git commit -m "Documenta build físico integral até a ISO de testes"
 git push origin master
@@ -205,10 +220,10 @@ gpgv --keyring "$RELEASE_KEYRING" "$INPUTS/signing-test.txt.sig" "$INPUTS/signin
 
 ### Perfil da candidata e ambiente reutilizável
 
-Para a primeira ISO de instalação em VM, a seleção abaixo usa `none` na política NVIDIA e mantém K0/Nouveau. O perfil `private` acrescenta o userspace proprietário e os módulos open compilados para K3, exigindo leitura e aceitação da licença correspondente antes da seleção. Esse perfil será necessário para os ensaios físicos NVIDIA e para a promoção prevista pelo projeto.
+A candidata Personal Performance utiliza a política NVIDIA `private`, mantendo K0/Nouveau como opção de inicialização de controle. O perfil `private` acrescenta o userspace proprietário e os módulos open compilados para K3, exigindo leitura e aceitação da licença correspondente antes da seleção. Esse perfil será necessário para os ensaios físicos NVIDIA e para a promoção prevista pelo projeto.
 
 ```bash
-export NVIDIA_LICENSE=none
+export NVIDIA_LICENSE=private
 export K3_EXPERIMENT=baseline
 ```
 
@@ -261,7 +276,7 @@ cat "$RUN_DIR/roots/live/etc/portage/make.conf"
 make packages RUN="$RUN"
 ```
 
-A etapa de pacotes pode levar muitas horas. `MAKEOPTS=-j12` limita o paralelismo interno e `emerge --jobs=1` mantém um pacote principal por vez. Os 16 threads do Ryzen também atendem o desktop, E/S e processos auxiliares. Compilações de Rust, LLVM e navegadores podem consumir bastante RAM. Acompanhe espaço, memória e temperatura antes de aumentar concorrência.
+A etapa de pacotes pode levar muitas horas. `MAKEOPTS=-j14` limita o paralelismo interno e `emerge --jobs=1` mantém um pacote principal por vez. Os 16 threads do Ryzen também atendem o desktop, E/S e processos auxiliares. Compilações de Rust, LLVM e navegadores podem consumir bastante RAM. Acompanhe espaço, memória e temperatura antes de aumentar concorrência.
 
 Em outro terminal, acompanhe o log e os recursos. Substitua o RUN pelo identificador guardado.
 
@@ -292,7 +307,7 @@ less "$RUN_DIR/output/k2-to-k3.diff"
 less "$RUN_DIR/output/k3.config"
 ```
 
-`unresolved` deve estar vazio, o release deve começar com `6.18.65-gentoo-prata-k3-baseline-` e o log Kbuild deve registrar `-march=znver3`. Revise o `.config` resolvido contra a matriz de hardware. Em `private`, o script compila módulos NVIDIA contra a mesma árvore e confere versão/vermagic. Guarde os diffs e a configuração junto dos resultados.
+`unresolved` deve estar vazio, o release deve começar com `7.3.7-gentoo-prata-k3-baseline-` e o log Kbuild deve registrar `-march=znver3`. Revise o `.config` resolvido contra a matriz de hardware. Em `private`, o script compila módulos NVIDIA contra a mesma árvore e confere versão/vermagic. Guarde os diffs e a configuração junto dos resultados.
 
 Uma falha de patch, Kconfig ou compilação é um bloqueio a resolver antes de empacotar. A presença de um símbolo no fragmento e um build bem-sucedido são evidências diferentes da comprovação do dispositivo em funcionamento.
 
@@ -379,3 +394,17 @@ Ao final, registre commit, RUN, versão do Stage 3, snapshot, toolchain, configu
 A árvore GNOME importada para a master usa as entradas GRUB existentes na receita. A personalização Plymouth/Xenon da antiga linha KDE está preservada no backup e ainda precisa de integração nesta base GNOME se for incluída na próxima candidata. O build descrito aqui deve ser avaliado conforme o conteúdo efetivo do commit escolhido.
 
 Este documento foi preparado por inspeção do código e dos caminhos acessíveis em 09/12/2026. Sua criação e os checks locais do ajuste de recompilação constituem a execução desta tarefa. Download de insumos, instalação de dependências, geração de chaves, compilação integral, geração de ISO e boot de VM são etapas a executar seguindo o roteiro.
+
+## Verificação adicional: relógio do sistema
+
+Antes do preflight, confirme o fuso horário e a sincronização NTP:
+
+```bash
+timedatectl status
+sudo systemctl enable --now systemd-timesyncd.service
+sudo timedatectl set-ntp true
+timedatectl timesync-status
+```
+
+O relógio deve estar sincronizado antes do build.
+Para a workstation Pablo, o fuso esperado é America/Sao_Paulo.

@@ -24,6 +24,8 @@ for tree in target live recovery; do
     ln -s /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
     mkdir -p "$root/boot" "$root/usr/lib/modules"
     systemctl --root="$root" enable systemd-resolved.service
+    systemctl --root="$root" enable systemd-timesyncd.service
+    systemctl --root="$root" is-enabled --quiet systemd-timesyncd.service
     install -Dm644 config/locale/locale.conf "$root/etc/locale.conf"
     touch "$root/etc/locale.gen"
     sed -i -E '/^[[:space:]]*#?[[:space:]]*pt_BR\.UTF-8[[:space:]]/d' "$root/etc/locale.gen"

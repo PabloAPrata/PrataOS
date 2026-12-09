@@ -2,7 +2,7 @@ sys-boot/grub
 sys-boot/efibootmgr
 sys-kernel/dracut
 sys-kernel/linux-firmware
-=sys-kernel/gentoo-sources-6.18.65
+=sys-kernel/gentoo-sources-7.3.7
 llvm-core/clang
 dev-lang/rust
 net-wireless/bluez

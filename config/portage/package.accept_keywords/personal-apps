@@ -2,3 +2,7 @@
 =media-gfx/loupe-50.0 ~amd64
 =app-admin/bitwarden-desktop-bin-2026.10.4 ~amd64
 =media-sound/decibels-49.6.1-r1::prata-desktop ~amd64
+
+# Kernel K3 e NVIDIA Personal Performance.
+=sys-kernel/gentoo-sources-7.3.7 ~amd64
+=x11-drivers/nvidia-drivers-620.85.02 ~amd64

@@ -21,7 +21,7 @@ for tree in live target recovery; do
     cp -a "$work/k0/usr/lib/modules/$k0" "$root/usr/lib/modules/"
 done
 
-src="$target/usr/src/linux-6.18.65-gentoo"
+src="$target/usr/src/linux-7.3.7-gentoo"
 [[ -f $src/Makefile ]]
 obj=$work/obj
 mkdir "$obj"
@@ -41,6 +41,9 @@ case "$experiment" in
         fragments=("$baseline" "config/kernel/personal-$experiment.config")
         ;;
 esac
+if [[ $experiment != generic ]]; then
+    fragments+=(config/kernel/k3-hardware.config)
+fi
 selection=generic
 if [[ $experiment != generic ]]; then
     if grep -Eq '^[[:space:]]*config[[:space:]]+MZEN3$' "$src/arch/x86/Kconfig.cpu"; then
@@ -51,7 +54,7 @@ if [[ $experiment != generic ]]; then
         # Preserve the installed ebuild source for package verification.
         cp -a --reflink=auto "$src" "$work/source"
         src=$work/source
-        patch --batch --forward --fuzz=0 -d "$src" -p1 < patches/kernel/x86-znver3.patch
+        patch --batch --forward --fuzz=0 -d "$src" -p1 < patches/kernel/x86-znver3-7.3.patch
         kbuild[2]="$src"
         selection=patched
     fi
@@ -73,17 +76,18 @@ for fragment in "${fragments[@]}"; do
             printf 'solicitado %s, resolvido: ' "$request"
             grep -E "^(# )?${request%%=*}[ =]" "$obj/.config" || echo ausente
         fi
-    done < "$fragment"
+    done < <(sed -E 's/^# (CONFIG_[A-Za-z0-9_]+) is not set$/\1=n/' "$fragment")
 done | tee "$work/unresolved"
 [[ ! -s $work/unresolved ]]
 [[ $(sed -n 's/^CONFIG_NR_CPUS=//p' "$obj/.config") -ge 16 ]]
 for variant in k0 k2; do
     "$src/scripts/diffconfig" "$work/$variant/config" "$obj/.config" > "$run/output/$variant-to-k3.diff"
 done
+"${kbuild[@]}" prepare
 release=$("${kbuild[@]}" -s kernelrelease)
-[[ $release == 6.18.65-gentoo-prata-k3-"$suffix" ]]
+[[ $release == 7.3.7-gentoo-prata-k3-"$suffix" ]]
 printf '%s\n' "$release" > "$work/k3.release"
-"${kbuild[@]}" -j12 V=1 bzImage modules > "$run/logs/kbuild.log" 2>&1 || {
+"${kbuild[@]}" -j14 V=1 bzImage modules > "$run/logs/kbuild.log" 2>&1 || {
     tail -60 "$run/logs/kbuild.log"; exit 1;
 }
 if [[ $experiment != generic ]]; then
@@ -97,17 +101,25 @@ rm -f -- "$module_dir"/{build,source}
 install -m644 "$obj/arch/x86/boot/bzImage" "$payload/boot/vmlinuz-$release"
 install -m644 "$obj/.config" "$payload/boot/config-$release"
 if [[ $(cat "$inputs/nvidia-policy") == private ]]; then
-    version=595.112.07
+    version=620.85.02
     dist="$target/var/cache/distfiles/NVIDIA-kernel-module-source-$version.tar.xz"
-    bash build/personal-chroot.sh online "$target" emerge --fetchonly "=x11-drivers/nvidia-drivers-$version-r2"
+    bash build/personal-chroot.sh online "$target" emerge --fetchonly "=x11-drivers/nvidia-drivers-$version"
     manifest="$inputs/gentoo/x11-drivers/nvidia-drivers/Manifest"
     hash=$(awk -v input="${dist##*/}" '$1=="DIST" && $2==input {for(i=4;i<NF;i+=2) if($i=="SHA512") print $(i+1)}' "$manifest")
     [[ $hash =~ ^[[:xdigit:]]{128}$ ]]
     printf '%s  %s\n' "$hash" "$dist" | sha512sum --strict -c -
     mkdir "$work/nvidia"
     tar -xJf "$dist" --strip-components=1 -C "$work/nvidia"
-    make -C "$work/nvidia" -j12 ARCH=x86_64 CC=gcc SYSSRC="$src" SYSOUT="$obj" modules
-    for name in nvidia nvidia-drm nvidia-modeset nvidia-uvm; do
+    CFLAGS="-g0" CXXFLAGS="-g0" \
+    make -C "$work/nvidia" -j14 \\
+        ARCH=x86_64 TARGET_ARCH=x86_64 \\
+        CC=gcc CXX=g++ LD=ld \\
+        SYSSRC="$src" SYSOUT="$obj" NV_VERBOSE=1 modules \\
+        > "$run/logs/nvidia-build.log" 2>&1 || {
+            tail -60 "$run/logs/nvidia-build.log"
+            exit 1
+        }
+    for name in nvidia nvidia-drm nvidia-modeset nvidia-uvm nvidia-peermem; do
         module="$work/nvidia/kernel-open/$name.ko"
         [[ $(modinfo -F vermagic "$module") == "$release "* ]]
         [[ $(modinfo -F version "$module") == "$version" ]]
