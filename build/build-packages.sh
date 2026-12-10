@@ -29,9 +29,26 @@ enter() {
     shift
     bash build/personal-chroot.sh offline "$run/roots/$tree" "$@"
 }
+source_atoms() {
+    awk '/^\[ebuild[[:space:]]/ {sub(/^[^]]*][[:space:]]*/, ""); print $1}' "$1" | sort -u
+}
 build_sources() {
-    local tree=$1
-    shift
+    local tree=$1 plan=$2
+    shift 2
+    if [[ -n ${PRATA_APPROVED_PLAN_DIR:-} ]]; then
+        local before="$PRATA_APPROVED_PLAN_DIR/plan-$plan.log"
+        local current="$run/logs/actual-$plan.log" extra
+        [[ -s $before ]]
+        if ! enter "$tree" emerge "${opts[@]}" --pretend "$@" > "$current" 2>&1; then
+            cat "$current" >&2
+            exit 1
+        fi
+        extra=$(comm -13 <(source_atoms "$before") <(source_atoms "$current"))
+        if [[ -n $extra ]]; then
+            printf 'Operações via ebuild fora do plano aprovado (%s):\n%s\n' "$plan" "$extra" >&2
+            exit 1
+        fi
+    fi
     bash build/personal-chroot.sh online "$run/roots/$tree" \
         emerge "${opts[@]}" --fetchonly "$@"
     enter "$tree" emerge "${opts[@]}" "$@"
@@ -90,7 +107,7 @@ for tree in target live recovery; do
 done
 if [[ ${1:-} == --plan-only ]]; then exit 0; fi
 
-build_sources target "${target_bin[@]}" --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
+build_sources target target-toolchain "${target_bin[@]}" --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
 enter target /bin/bash -c '
     set -euo pipefail
     tuple=$(gcc -dumpmachine)
@@ -106,7 +123,7 @@ enter target /bin/bash -c '
     ld --version
 '
 enter target emerge "${opts[@]}" "${target_bin[@]}" --emptytree --pretend @world "${target[@]}"
-build_sources target "${target_bin[@]}" --emptytree @world "${target[@]}"
+build_sources target target "${target_bin[@]}" --emptytree @world "${target[@]}"
 enter target /bin/bash -c '
     set -euo pipefail
     clang --version
@@ -116,8 +133,8 @@ enter target /bin/bash -c '
     rustc --print target-cpus | grep -w znver3
 '
 enter target emerge --pretend --depclean
-build_sources live "${live_bin[@]}" --emptytree @world "${live[@]}"
-build_sources recovery "${recovery_bin[@]}" --emptytree @world "${recovery[@]}"
+build_sources live live "${live_bin[@]}" --emptytree @world "${live[@]}"
+build_sources recovery recovery "${recovery_bin[@]}" --emptytree @world "${recovery[@]}"
 mkdir -p "$run/roots/replay/var/cache/binpkgs"
 cp -a --reflink=auto "$run/roots/target/var/cache/binpkgs/." "$run/roots/replay/var/cache/binpkgs/"
 # Reproduce every installed target CPV using this run's binpkgs.
