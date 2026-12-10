@@ -9,6 +9,10 @@ mapfile -t live < <(reader packages/base.txt packages/gnome.txt packages/gnome-l
     grep -vx 'gnome-extra/gnome-software')
 live+=(dev-qt/qttranslations:6 app-dicts/myspell-pt-br)
 mapfile -t recovery < <(reader packages/gnome-recovery.txt)
+if [[ $(cat "$run/inputs/secure-boot") == signed ]]; then
+    target+=(app-crypt/sbsigntools sys-kernel/installkernel)
+    live+=(sys-fs/cryptsetup)
+fi
 if [[ $(cat "$run/inputs/nvidia-policy") == private ]]; then
     target+=(=x11-drivers/nvidia-drivers-620.85.02)
 fi
@@ -35,7 +39,23 @@ for tree in target live recovery; do
 done
 unset -n atoms
 
-build_sources target --usepkg=n --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
+target_bin=(--usepkg=n)
+live_bin=(--usepkg=n)
+recovery_bin=(--usepkg=n)
+for tree in target live recovery; do
+    case "$tree" in
+        target) seed=${SB_REUSE_CANDIDATE:-} ;;
+        live) seed=${SB_REUSE_LIVE:-} ;;
+        recovery) seed=${SB_REUSE_RECOVERY:-} ;;
+    esac
+    if [[ -n $seed ]]; then
+        bash build/reuse-secure-binpkgs.sh "$tree" "$seed"
+        declare -n bin_opts="${tree}_bin"
+        bin_opts=(--usepkg=y --binpkg-respect-use=y --binpkg-changed-deps=y)
+        unset -n bin_opts
+    fi
+done
+build_sources target "${target_bin[@]}" --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
 enter target /bin/bash -c '
     set -euo pipefail
     tuple=$(gcc -dumpmachine)
@@ -50,8 +70,8 @@ enter target /bin/bash -c '
     gcc --version
     ld --version
 '
-enter target emerge "${opts[@]}" --usepkg=n --emptytree --pretend @world "${target[@]}"
-build_sources target --usepkg=n --emptytree @world "${target[@]}"
+enter target emerge "${opts[@]}" "${target_bin[@]}" --emptytree --pretend @world "${target[@]}"
+build_sources target "${target_bin[@]}" --emptytree @world "${target[@]}"
 enter target /bin/bash -c '
     set -euo pipefail
     clang --version
@@ -61,9 +81,8 @@ enter target /bin/bash -c '
     rustc --print target-cpus | grep -w znver3
 '
 enter target emerge --pretend --depclean
-# Rebuild the complete Live and recovery dependency trees from this run's sources.
-build_sources live --usepkg=n --emptytree @world "${live[@]}"
-build_sources recovery --usepkg=n --emptytree @world "${recovery[@]}"
+build_sources live "${live_bin[@]}" --emptytree @world "${live[@]}"
+build_sources recovery "${recovery_bin[@]}" --emptytree @world "${recovery[@]}"
 mkdir -p "$run/roots/replay/var/cache/binpkgs"
 cp -a --reflink=auto "$run/roots/target/var/cache/binpkgs/." "$run/roots/replay/var/cache/binpkgs/"
 # Reproduce every installed target CPV using this run's binpkgs.

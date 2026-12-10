@@ -69,6 +69,10 @@ for name in k0 k3; do
     lsinitrd "$target/boot/initramfs-$release.img" > "$output/$name-initramfs.list"
     grep -Fq 'kernel/x86/microcode/AuthenticAMD.bin' "$output/$name-initramfs.list"
 done
+if [[ $(cat "$run/inputs/secure-boot") == signed ]]; then
+    install -Dm755 installer/secure-boot-install.sh "$target/usr/libexec/prata-secure-boot-install"
+    bash build/secure-boot-stage.sh
+fi
 release=$(cat "$run/kernel/k3.release")
 install -m644 "$target/boot/initramfs-$release.img" "$run/kernel/payload/boot/"
 cp "$output/kernel.txt" "$run/kernel/payload/manifest"

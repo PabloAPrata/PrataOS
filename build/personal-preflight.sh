@@ -49,8 +49,10 @@ printf '%s\n' "$flags" > "$inputs/cpu-flags"
 for kernel in k0 k1 k2; do
     cp --reflink=auto -- "$KERNEL_ARCHIVES/$kernel.tar.zst" "$inputs/"
 done
+bash build/secure-boot-inputs.sh
 (
     cd "$inputs"
     sed 's#  artifacts/kernels/#  #' "$project/manifests/fase-04-kernels-sha256.txt" | sha256sum --strict -c -
-    sha256sum stage3 stage3.asc gentoo.gpg release.gpg release-key cpu-flags nvidia-policy k3-experiment repository.sha256 k?.tar.zst > SHA256SUMS
+    sha256sum stage3 stage3.asc gentoo.gpg release.gpg release-key cpu-flags nvidia-policy k3-experiment repository.sha256 k?.tar.zst secure-boot > SHA256SUMS
+    if [[ $(cat secure-boot) == signed ]]; then sha256sum sb-* >> SHA256SUMS; fi
 )

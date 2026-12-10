@@ -41,6 +41,10 @@ for tree in target live replay recovery; do
             printf '\nCPU_FLAGS_X86=""\nVIDEO_CARDS="vmware lavapipe nouveau"\n' >> "$root/etc/portage/make.conf"
             ;;
     esac
+    if [[ $(cat "$inputs/secure-boot") == signed && $tree =~ ^(target|replay)$ ]]; then
+        printf 'sys-apps/systemd boot ukify\nsys-kernel/installkernel systemd -uki -ukify\n' \
+            > "$root/etc/portage/package.use/prata-secure-boot"
+    fi
     printf "sys-kernel/linux-firmware redistributable bindist -dist-kernel -initramfs\n" > "$root/etc/portage/package.use/prata-firmware"
     printf 'sys-kernel/linux-firmware linux-fw-redistributable\n' > "$root/etc/portage/package.license/prata-firmware"
     printf "\nGRUB_PLATFORMS=\"efi-64 pc\"\n" >> "$root/etc/portage/make.conf"

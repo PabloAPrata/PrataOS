@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source boot/secure-boot.sh
+edition=${1:?}
+case "$edition" in live|recovery) ;; *) exit 2 ;; esac
+root=${run:?}/roots/$edition
+inputs=$run/inputs
+label=PRATA_${edition^^}
+tree=$run/media/$edition
+work=$run/media/secure-$edition
+mkdir -p "$tree/LiveOS" "$work"
+release=$(cat "$run/kernel/k0.release")
+key=$(private_key "${SB_EFI_KEY:?Informe SB_EFI_KEY}" "$base")
+# Finalize the signed root hash before placing it in the UKI command line.
+mksquashfs "$root" "$tree/LiveOS/squashfs.img" -noappend -comp zstd -processors 4
+veritysetup format "$tree/LiveOS/squashfs.img" "$tree/LiveOS/squashfs.verity" > "$work/verity.txt"
+hash=$(sed -n 's/^Root hash:[[:space:]]*//p' "$work/verity.txt")
+[[ $hash =~ ^[a-f0-9]{64}$ ]]
+veritysetup verify "$tree/LiveOS/squashfs.img" "$tree/LiveOS/squashfs.verity" "$hash"
+cp -a config/dracut/95prata-verity "$root/usr/lib/dracut/modules.d/"
+bash build/personal-chroot.sh offline "$root" dracut --force --no-hostonly --no-hostonly-cmdline \
+    --early-microcode --compress zstd --add 'prata-verity btrfs' \
+    --add-drivers 'isofs squashfs loop overlay sr_mod ahci usb-storage uas xhci_pci' \
+    --kver "$release" /boot/prata-secure-initramfs.img
+lsinitrd "$root/boot/prata-secure-initramfs.img" > "$work/initrd.list"
+grep -Eq '/(sbin|bin)/prata-dmsquash-original$' "$work/initrd.list"
+grep -Eq '/(sbin|bin)/dmsquash-live-root$' "$work/initrd.list"
+grep -Fq veritysetup "$work/initrd.list"
+cmdline="root=live:CDLABEL=$label rd.live.image rd.live.overlay.overlayfs=1 ro"
+cmdline+=" prata.verity=$hash module.sig_enforce=1 lockdown=integrity rd.shell=0 rd.emergency=halt"
+build_uki "$inputs/sb-stub.efi" "$root/boot/vmlinuz-$release" "$root/boot/prata-secure-initramfs.img" \
+    "$release" "$cmdline" "$work/unsigned.efi"
+sign_efi "$inputs/sb-efi.pem" "$key" "$work/unsigned.efi" "$work/BOOTX64.EFI"
+bash build/pack-secure-iso.sh "$tree" "$label" "$work/BOOTX64.EFI" \
+    "$run/output/prata-personal-$edition.iso"

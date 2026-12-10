@@ -49,6 +49,33 @@ class StorageTests(unittest.TestCase):
             storage.check_target("ata-test", ["esp", "root"])
         signature_free.assert_not_called()
 
+    @patch.object(storage, "SECURE_INSTALL")
+    @patch.object(storage, "signature_free")
+    @patch.object(storage, "device")
+    @patch.object(Path, "read_text", return_value="19")
+    def test_secure_storage_requires_unique_discoverable_root(self, sysfs, device, signature_free, marker):
+        marker.exists.return_value = True
+        self.disk["pttype"] = "gpt"
+        esp = {"type": "part", "path": "/dev/sdb1", "parttype": storage.ESP_TYPE,
+               "size": 1024**3}
+        root = {"type": "part", "path": "/dev/sdb2", "parttype": storage.SECURE_LINUX_TYPE,
+                "size": 32 * 1024**3}
+        self.disk["children"] = [esp, root]
+        device.side_effect = [self.disk, esp, root]
+        self.assertEqual(storage.check_target("ata-test", ["esp", "root"]), (self.disk, [esp, root]))
+        self.disk["children"].append(dict(root, path="/dev/sdb3"))
+        device.side_effect = [self.disk, esp, root]
+        with self.assertRaisesRegex(ValueError, "outra partição"):
+            storage.check_target("ata-test", ["esp", "root"])
+
+    @patch.object(Path, "read_bytes")
+    def test_secure_live_requires_enforcement(self, read):
+        read.side_effect = [b"\x06\0\0\0\x01", b"\x06\0\0\0\0"]
+        storage.require_secure_boot()
+        read.side_effect = [b"\x06\0\0\0\x01", b"\x06\0\0\0\x01"]
+        with self.assertRaisesRegex(ValueError, "Setup Mode"):
+            storage.require_secure_boot()
+
 
 class LeaseTests(unittest.TestCase):
     @patch.object(game, "scope_populated", side_effect=[True, True, False, True, False])

@@ -7,8 +7,11 @@ rescue=$run/roots/recovery
 release=$(cat "$run/kernel/k0.release")
 key=$(cat "$run/inputs/release-key")
 : "${RELEASE_GNUPGHOME:?Informe RELEASE_GNUPGHOME}"
-creator=$(find /usr/share/catalyst -path '*/support/create-iso.sh' -type f -print -quit)
-[[ -f $creator ]] || { echo 'Helper create-iso.sh do Catalyst ausente'; exit 1; }
+secure=$(cat "$run/inputs/secure-boot")
+if [[ $secure == off ]]; then
+    creator=$(find /usr/share/catalyst -path '*/support/create-iso.sh' -type f -print -quit)
+    [[ -f $creator ]] || { echo 'Helper create-iso.sh do Catalyst ausente'; exit 1; }
+fi
 
 install -d "$live/opt/prataos/payload"
 payload=$live/opt/prataos/payload
@@ -39,7 +42,15 @@ cat > "$rescue/etc/systemd/system/getty@tty1.service.d/rescue.conf" <<'CONF'
 ExecStart=
 ExecStart=-/sbin/agetty --autologin root --noclear %I $TERM
 CONF
+if [[ $secure == signed ]]; then
+    install -Dm644 /dev/null "$live/usr/share/prata/secure-install"
+    install -m644 "$run/inputs/sb-efi.pem" "$out/secure-boot-db.pem"
+fi
 for edition in live recovery; do
+    if [[ $secure == signed ]]; then
+        bash build/secure-boot-media.sh "$edition"
+        continue
+    fi
     root=$run/roots/$edition
     label=PRATA_${edition^^}
     tree=$run/media/$edition

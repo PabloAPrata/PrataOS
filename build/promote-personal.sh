@@ -11,7 +11,7 @@ inputs="$base/runs/$RUN/inputs"
     sha256sum --strict -c SHA256SUMS
 )
 gpgv --keyring "$inputs/release.gpg" "$QA_REPORT.sig" "$QA_REPORT"
-python3 - "$QA_REPORT" "$candidate" <<'PY'
+python3 - "$QA_REPORT" "$candidate" "$(cat "$inputs/secure-boot")" <<'PY'
 import hashlib
 import json
 from pathlib import Path
@@ -28,6 +28,10 @@ required = {
     "k3_nvidia", "abi32", "binpkg_replay", "clean_rebuild", "benchmark_gate",
     "peripherals", "gnome_regressions",
 }
+if sys.argv[3] == "signed":
+    required.remove("bios_live")
+    required.update({"secure_boot_ovmf", "secure_boot_rejections", "secure_boot_live_recovery",
+                     "secure_boot_modules", "secure_boot_update", "windows_2023_bitlocker_tpm"})
 missing = sorted(required - {name for name, evidence in qa["passed"].items() if evidence.strip()})
 if missing:
     raise SystemExit("QA pendente: " + ", ".join(missing))
