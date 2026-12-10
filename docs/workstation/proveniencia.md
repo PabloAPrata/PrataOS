@@ -10,6 +10,8 @@
 | Builder anterior | Os scripts de composição e logs em `/var/lib/gentoo-performance/gnome-g05.xCA9tCwP/` dependem de recuperar o endereço e verificar a identidade SSH da Builder. Esse caminho não estava acessível localmente. ArtCraft e a configuração Flathub da RC1 permanecem na trilha histórica. |
 | Testes da receita nova | Foram executadas verificações estáticas, testes unitários, assinatura de teste com rejeição de payload adulterado, simulações Portage e verificações de locale, XKB/Compose e `bluetooth.service` em staging. Ainda falta produzir uma ISO desta branch e passar pelos testes integrados. |
 
+O RUN `7e17b46db77f.4xAiVe7Q` foi iniciado em 09/12/2026 com commit `7e17b46db77ffad6854d11322a8a1330508d5e79`. O [diário](build-2026-12-09-10.md) registra evidências de target e Live concluídos, desvios da receita e gates pendentes. Binários oficiais das mídias exigem inventário próprio de origem, build IDs, assinaturas e hashes; a evidência exportada ainda não inclui um manifesto completo desses binários.
+
 Na workstation observada, o volume Jogos estava disponível para leitura. A ISO de referência estava no subdiretório `PrataOS-ISO` e os arquivos de kernel e NVIDIA, em `Code/Projetos/PrataOS/artifacts`. Recupere-os por hash e confira a montagem atual. Reserve o destino Btrfs dedicado para a saída.
 
 [Manifesto K0/K1/K2](../../manifests/fase-04-kernels-sha256.txt) · [Manifesto NVIDIA K2](../../manifests/fase-05-nvidia-k2-sha256.txt) · [Snapshot Gentoo](../../manifests/gentoo-repository.lock)

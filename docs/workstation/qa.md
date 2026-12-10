@@ -16,6 +16,12 @@ Valide boot BIOS Live, instalação UEFI offline, adulteração da carga, rejei�
 
 Para avaliar systemd-boot, monte uma árvore de ensaio com `build/stage-systemd-boot.sh` e teste em alvo descartável com duas ESPs. Registre `BootOrder` antes e depois de uma seleção única. No hardware, qualquer alteração de ESP/NVRAM e cada reinício de ensaio exigem a autorização prevista no plano.
 
+## Dual boot e compatibilidade das mídias
+
+O objetivo atualizado é [rEFInd pós-instalação](dual-boot-refind.md), com Windows padrão, PrataOS via GRUB em segundo lugar e ESPs independentes. Antes de formatar discos, validar ambas as ISOs em VM UEFI e exportar artefatos/backups para armazenamento externo verificável. Ensaiar cada carregador isolado, timeout, BootOrder e recuperação, considerando Secure Boot e BitLocker. Nenhuma alteração física decorre da documentação.
+
+Para o RUN híbrido, verificar a procedência e assinatura dos binários oficiais, flags/ABI, ausência de cache Zen 3 e compatibilidade da mídia sem depender de AVX2/Zen 3. Testar renderer, rede e armazenamento, incluindo a rota de software e Nouveau. Não confundir boot genérico da mídia com compatibilidade do payload Zen 3. [Diário e gates](build-2026-12-09-10.md).
+
 ## Evidência física
 
 - Bluetooth: examine `journalctl -b -u bluetooth`, `rfkill`, `btmgmt info`, `bluetoothctl show` e `btmon`; registre arquivo de firmware em cold boot e cinco ciclos de pareamento/reconexão/suspensão. Valide Xbox USB e Bluetooth por modelo.

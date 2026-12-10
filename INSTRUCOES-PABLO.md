@@ -4,6 +4,8 @@ Este roteiro prepara o build na workstation Gentoo física, recompila os conjunt
 
 O hardware físico permite coletar as instruções reais do Ryzen 7 5700X e mapear os controladores da máquina. Também fornece as condições para os testes futuros de NVIDIA, áudio, rede e desempenho. Compilar para Zen 3 em uma VM é tecnicamente possível quando as instruções necessárias estão expostas. A compilação nativa simplifica essa conferência. Ganhos e estabilidade serão medidos depois.
 
+> **Retomada do RUN de 09–10/12/2026:** este arquivo conserva a receita automatizada original. Para a execução atual, com target e Live já concluídos, veja [diário e gates de recuperação](docs/workstation/build-2026-12-09-10.md). Não execute novamente preflight/rootfs/packages nem mude o commit do checkout ativo. O fluxo manual aprovado usa binários oficiais genéricos no Live/Recovery, sem mudar o target. O plano de dual boot é [rEFInd pós-instalação](docs/workstation/dual-boot-refind.md).
+
 ## 1. Entender o que será reconstruído
 
 A execução cria quatro árvores a partir de Stage 3 oficial. `target` é o sistema a instalar, `live` é o ambiente GNOME/Calamares, `recovery` é a recuperação e `replay` confere a reinstalação offline dos binpkgs recém-gerados. O Portage recompila `@world` e as listas de pacotes com `--emptytree --usepkg=n --getbinpkg=n` em target, live e recovery. A primeira etapa também recompila binutils, GCC e glibc. O replay usa exclusivamente os novos binpkgs, em outra árvore e sem rede.
@@ -286,7 +288,7 @@ free -h
 df -h /var/tmp/prata-build
 ```
 
-A fase primeiro simula a resolução, reconstrói a toolchain, testa executáveis 32/64 bits, recompila o conjunto completo e tenta instalar os binpkgs novos no replay offline. Só avance com `packages.ok`, conferência dos CPVs target/replay e ausência de erros na fase.
+Na automação original, a fase primeiro simula a resolução, reconstrói a toolchain, testa executáveis 32/64 bits, recompila o conjunto completo e tenta instalar os binpkgs novos no replay offline. O RUN atual fez retomadas manuais; não usar o comando acima nesse RUN. Os binários externos das mídias precisam de proveniência e limpeza de caches próprias. Só avance com `packages.ok`, conferência dos CPVs target/replay e ausência de erros na fase.
 
 ```bash
 test -f "$RUN_DIR/packages.ok"
@@ -387,7 +389,7 @@ Esse helper cria disco qcow2 de 50 GiB, cópia de variáveis UEFI e VM offline c
 
 ## 11. Retomada, falhas e limites da candidata
 
-Se uma fase terminar normalmente, o mesmo RUN permite seguir para a próxima. Se uma fase for interrompida e deixar seu log sem marcador `.ok`, o wrapper exige uma nova execução. Preserve a árvore interrompida e seus logs para diagnóstico. Depois da correção e do commit, remova `RUN` do ambiente e inicie outro preflight. Confira espaço antes de duplicar árvores. O arquivo `build.env` será atualizado com o novo commit e RUN.
+Se uma fase terminar normalmente, o mesmo RUN permite seguir para a próxima. O RUN atual é exceção recuperada manualmente sob lock; consulte o diário e não crie marcadores de sucesso antes de completar e revisar todos os gates equivalentes. Se uma fase for interrompida e deixar seu log sem marcador `.ok`, o wrapper exige uma nova execução. Preserve a árvore interrompida e seus logs para diagnóstico. Depois da correção e do commit, remova `RUN` do ambiente e inicie outro preflight. Confira espaço antes de duplicar árvores. O arquivo `build.env` será atualizado com o novo commit e RUN.
 
 Ao final, registre commit, RUN, versão do Stage 3, snapshot, toolchain, configuração K3, política NVIDIA, hashes e localização dos logs. Registre os testes realmente executados e os pendentes. A candidata de VM ainda depende dos ensaios físicos de NVIDIA, Wi-Fi, Bluetooth, áudio, sensores, USB e desempenho. A promoção assinada vem depois do QA previsto pelo projeto.
 

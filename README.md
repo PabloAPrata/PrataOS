@@ -1,6 +1,6 @@
 # PrataOS Personal Performance
 
-Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. A receita usa o GNOME Minimal da linha `gnome-calamares` e recompila em árvores isoladas no próprio Gentoo. A Live usa K0 e Calamares. O destino recebe K0 e K3, Btrfs e GRUB em ESP dedicada.
+Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. A receita usa o GNOME Minimal da linha `gnome-calamares` e constrói em árvores isoladas no próprio Gentoo. O RUN de 09–10/12/2026 adotou binários oficiais genéricos com compilação residual nas mídias, preservando a compilação personalizada do target. A automação versionada ainda prevê reconstrução integral; consulte o diário antes de retomar. A Live usa K0 e Calamares. O destino recebe K0 e K3, Btrfs e GRUB em ESP dedicada.
 
 `make check` roda os testes locais sem formatar discos. `make inventory OUT=/caminho/novo` registra a coleta em um diretório privado. O inventário inclui identificadores de dispositivos e deve ficar fora do Git.
 
@@ -40,4 +40,4 @@ make release
 
 ## Estado
 
-A workstation roda a RC1 GNOME com K0/Nouveau. A receita Personal Performance ainda precisa passar pelo build integral e pelos ensaios de instalação e desempenho. [Arquitetura e inventário](ARCHITECTURE.md) · [Roadmap e retomada para outra LLM](ROADMAP.md) · [Proveniência](docs/workstation/proveniencia.md)
+A workstation roda a RC1 GNOME com K0/Nouveau. Em 10/12/2026, target (950/950) e Live (850/850) concluíram; Recovery está em construção, sem confirmação de término. Replay, K3 oficial, Stage 4, ISOs e QA permanecem pendentes. [Diário e retomada do RUN](docs/workstation/build-2026-12-09-10.md) · [Plano rEFInd pós-instalação](docs/workstation/dual-boot-refind.md). [Arquitetura e inventário](ARCHITECTURE.md) · [Roadmap e retomada para outra LLM](ROADMAP.md) · [Proveniência](docs/workstation/proveniencia.md)

@@ -26,7 +26,7 @@ Propriedade dos executáveis confirmada.
 
 - Isolamento externo não equivale integralmente
   aos sandboxes individuais do Portage.
-- Compilação integral ainda não validada.
-- Remoção posterior dos compiladores Rust-bin.
+- Target e Live concluídos em 10/12/2026; compilação integral automatizada e replay ainda não validados. [Diário do RUN](build-2026-12-09-10.md).
+- Revisar a presença dos compiladores Rust-bin; o depclean simulado do target não selecionou remoções. Não remover sem resolver dependências.
 - Verificação integral do replay.
 - Avaliação dos avisos NVIDIA RETHUNK.
