@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ -d /usr/share/prata/secure-boot ]]; then
+    exec /usr/libexec/prata-secure-boot-install
+fi
 mountpoint -q /boot/efi
 [[ $(findmnt -no FSTYPE --mountpoint /boot/efi) == vfat ]]
 [[ $(findmnt -no FSTYPE --target /) == btrfs ]]

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $1 == add ]] || exit 0
+case "$2" in
+    *-gentoo-dist-bin|*-gentoo-prata-k3-*) ;;
+    *) exit 0 ;;
+esac
+# Keep removal and rollback explicit. The current UKI is stored independently.
+exec /usr/libexec/prata-update-uki "$2" "${4:?kernel-install não informou o kernel}"

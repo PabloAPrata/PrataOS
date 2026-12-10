@@ -41,3 +41,7 @@ make release
 ## Estado
 
 A workstation roda a RC1 GNOME com K0/Nouveau. Em 10/12/2026, target (950/950) e Live (850/850) concluíram; Recovery está em construção, sem confirmação de término. Replay, K3 oficial, Stage 4, ISOs e QA permanecem pendentes. [Diário e retomada do RUN](docs/workstation/build-2026-12-09-10.md) · [Plano rEFInd pós-instalação](docs/workstation/dual-boot-refind.md). [Arquitetura e inventário](ARCHITECTURE.md) · [Roadmap e retomada para outra LLM](ROADMAP.md) · [Proveniência](docs/workstation/proveniencia.md)
+
+## UEFI Secure Boot
+
+Use `SECURE_BOOT=signed` para produzir Live e Recovery UEFI e instalar rEFInd com UKIs assinadas. A documentação cobre os insumos, as atualizações, a preservação da confiança Windows e a homologação. [Secure Boot](docs/workstation/secure-boot.md)

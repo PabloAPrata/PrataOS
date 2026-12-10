@@ -26,3 +26,5 @@ Preferir um disco físico para cada sistema, com GPT e ESP própria. Atribuiçã
 ## Limites
 
 Nenhuma ação de formatação, modificação de ESP, NVRAM, Secure Boot, BitLocker ou reinício foi realizada neste plano. A ISO de instalação continua usando K0/GRUB, não rEFInd. O layout de disco e a política de segurança serão definidos antes de comandos concretos. Ver também [QA](qa.md) e [contrato de armazenamento](../contrato-armazenamento-recuperacao.md).
+
+A receita opcional de Secure Boot usa rEFInd e UKIs, com UKI K0 direta para recuperação. Siga os critérios adicionais de preservação de chaves e verificação do Windows. [Secure Boot](secure-boot.md)

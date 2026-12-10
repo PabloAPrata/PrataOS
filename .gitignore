@@ -82,3 +82,8 @@ Desktop.ini
 .DS_Store
 *~
 /PrataOS.zip
+
+# Local Secure Boot signing material belongs outside the checkout.
+*.key
+*.pfx
+*.p12

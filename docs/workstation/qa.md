@@ -33,3 +33,5 @@ Para o RUN híbrido, verificar a procedência e assinatura dos binários oficiai
 ## Promoção
 
 Execute um segundo build limpo e compare CPVs, USE/ABI, configuração efetiva e conteúdo lógico. Registre diferenças justificadas de metadados e `kernelrelease`. O relatório QA é JSON com `manifest_sha256` igual à soma de `SHA256SUMS` e `passed` contendo a localização de evidência para cada gate de `build/promote-personal.sh`. Assine o relatório com a chave da release. `make promote RUN=<RUN> QA_REPORT=<arquivo>` verifica o vínculo e publica o conjunto em `BUILD_ROOT/releases`. Mantenha a última release assinada até passar os ensaios.
+
+Para candidatos com `SECURE_BOOT=signed`, acrescente os gates de OVMF, integridade de mídia, validação de módulos e dual boot com Windows, TPM 2.0 e BitLocker. [Matriz Secure Boot](secure-boot.md#evidência-e-gates)

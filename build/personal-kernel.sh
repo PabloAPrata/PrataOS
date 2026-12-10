@@ -64,6 +64,22 @@ CONFIG_LOCALVERSION="-prata-k3-$suffix"
 CONFIG_LOCALVERSION_AUTO=n
 CONF
 fragments+=("$work/version.config")
+secure=$(cat "$inputs/secure-boot")
+if [[ $secure == signed ]]; then
+    source boot/secure-boot.sh
+    for setting in EFI_STUB MODULE_SIG SECURITY_LOCKDOWN_LSM SECURITY_LOCKDOWN_LSM_EARLY; do
+        grep -Fxq "CONFIG_$setting=y" "$work/k0/config" || die "K0 incompatível: $setting"
+    done
+    grep -Eq '^CONFIG_DM_VERITY=[ym]$' "$work/k0/config" || die "K0 sem dm-verity."
+    k0_modules="$work/k0/usr/lib/modules/$k0"
+    while IFS= read -r -d '' module; do
+        [[ $(modinfo -F sig_id "$module") == 'PKCS#7' ]] || die "K0 contém módulo sem assinatura: $module"
+    done < <(find "$k0_modules" -type f \
+        \( -name '*.ko' -o -name '*.ko.gz' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0)
+    printf 'CONFIG_SYSTEM_TRUSTED_KEYS="%s"\nCONFIG_MODULE_SIG_KEY="certs/signing_key.pem"\n' \
+        "$inputs/sb-module.pem" > "$work/trust.config"
+    fragments+=(config/kernel/personal-secure-boot.config "$work/trust.config")
+fi
 KCONFIG_CONFIG="$obj/.config" "$src/scripts/kconfig/merge_config.sh" -m -O "$obj" \
     "$work/k2/config" "${fragments[@]}"
 "${kbuild[@]}" olddefconfig
@@ -125,6 +141,13 @@ if [[ $(cat "$inputs/nvidia-policy") == private ]]; then
         [[ $(modinfo -F version "$module") == "$version" ]]
         install -Dm644 "$module" "$module_dir/updates/nvidia/$name.ko"
     done
+fi
+if [[ $secure == signed ]]; then
+    module_key=$(private_key "${SB_MODULE_KEY:?Informe SB_MODULE_KEY}" "$base")
+    [[ $module_key != "$project/"* ]] || die "Chave dentro do checkout."
+    rm -f -- "$obj/certs/signing_key.pem"
+    python3 boot/module-sign.py "$module_dir" "$inputs/sb-module.pem" \
+        --key "$module_key" --sign-file "$obj/scripts/sign-file"
 fi
 depmod -b "$payload/usr" -e -F "$obj/System.map" "$release" 2> "$work/depmod.log"
 [[ ! -s $work/depmod.log ]] || { cat "$work/depmod.log"; exit 1; }

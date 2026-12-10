@@ -10,7 +10,15 @@ for edition in live recovery; do
     iso="$out/prata-personal-$edition.iso"
     report="$run/logs/$edition-eltorito.txt"
     xorriso -indev "$iso" -report_el_torito plain > "$report" 2>&1
-    grep -Eq 'El Torito boot img.*BIOS[[:space:]]+y' "$report"
+    if [[ $(cat "$run/inputs/secure-boot") == signed ]]; then
+        work=$run/media/secure-$edition
+        xorriso -osirrox on -indev "$iso" -extract /boot/efi.img "$work/extracted-esp.img"
+        mcopy -i "$work/extracted-esp.img" ::/EFI/BOOT/BOOTX64.EFI "$work/extracted.efi"
+        sbverify --cert "$run/inputs/sb-efi.pem" "$work/extracted.efi"
+        cmp "$work/extracted.efi" "$work/BOOTX64.EFI"
+    else
+        grep -Eq 'El Torito boot img.*BIOS[[:space:]]+y' "$report"
+    fi
     grep -Eq 'El Torito boot img.*UEFI[[:space:]]+y' "$report"
     xorriso -indev "$iso" -find /LiveOS/squashfs.img -exec lsdl | grep 'squashfs.img'
 done
