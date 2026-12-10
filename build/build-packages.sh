@@ -48,6 +48,7 @@ for tree in target live recovery; do
     esac
     if [[ -n $seed ]]; then
         bash build/reuse-secure-binpkgs.sh "$tree" "$seed"
+        bash build/index-personal-binpkgs.sh "$tree"
         declare -n bin_opts="${tree}_bin"
         bin_opts=(--usepkg=y --binpkg-respect-use=y --binpkg-changed-deps=y)
         unset -n bin_opts
@@ -59,6 +60,11 @@ if [[ ${1:-} == --plan-only ]]; then
     enter target emerge "${opts[@]}" "${target_bin[@]}" --pretend --oneshot --emptytree \
         sys-devel/binutils sys-devel/gcc sys-libs/glibc > "$run/logs/plan-target-toolchain.log" 2>&1 ||
         { cat "$run/logs/plan-target-toolchain.log"; exit 1; }
+    if [[ " ${target_bin[*]} " == *" --usepkg=y "* ]] &&
+        ! grep -q '^\[binary[[:space:]]' "$run/logs/plan-target-toolchain.log"; then
+        echo 'Portage selecionou zero binários na toolchain. Confira o plano e o índice do target.' >&2
+        exit 1
+    fi
 fi
 for tree in target live recovery; do
     declare -n atoms="$tree" bin_opts="${tree}_bin"
@@ -67,6 +73,11 @@ for tree in target live recovery; do
         enter "$tree" emerge "${opts[@]}" "${bin_opts[@]}" --pretend --emptytree @world "${atoms[@]}" > "$plan" 2>&1 ||
             { cat "$plan"; exit 1; }
         printf '%s\n' "$tree"
+        if [[ " ${bin_opts[*]} " == *" --usepkg=y "* ]] &&
+            ! grep -q '^\[binary[[:space:]]' "$plan"; then
+            printf 'Portage selecionou zero binários em %s. Confira %s e o índice.\n' "$tree" "$plan" >&2
+            exit 1
+        fi
         awk '
             /^\[binary[[:space:]]/ { binary++ }
             /^\[ebuild[[:space:]]/ { source++ }
