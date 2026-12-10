@@ -1,6 +1,7 @@
 import importlib.machinery
 import importlib.util
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -75,6 +76,32 @@ class StorageTests(unittest.TestCase):
         read.side_effect = [b"\x06\0\0\0\x01", b"\x06\0\0\0\x01"]
         with self.assertRaisesRegex(ValueError, "Setup Mode"):
             storage.require_secure_boot()
+
+
+
+class RefindTests(unittest.TestCase):
+    def test_windows_precedes_prata_and_can_be_replaced(self):
+        config = ('default_selection "Windows Boot Manager"\n'
+                  'scanfor manual\n'
+                  'menuentry "PrataOS K3" {\n    loader /EFI/PrataOS/k3.efi\n}\n'
+                  'menuentry "PrataOS K0 (Recovery)" {\n    loader /EFI/PrataOS/k0.efi\n}\n')
+
+        def render(source, partuuid):
+            return subprocess.run(
+                ["awk", "-v", f"partuuid={partuuid}", "-f", "boot/refind-windows.awk"],
+                input=source, text=True, capture_output=True, check=True,
+            ).stdout
+
+        first = render(config, "11111111-0000-0000-0000-000000000000")
+        second = render(first, "22222222-0000-0000-0000-000000000000")
+        self.assertEqual([line for line in second.splitlines() if line.startswith("menuentry ")], [
+            'menuentry "Windows Boot Manager" {',
+            'menuentry "PrataOS K3" {',
+            'menuentry "PrataOS K0 (Recovery)" {',
+        ])
+        self.assertIn('default_selection "Windows Boot Manager"', second)
+        self.assertIn("    volume 22222222-0000-0000-0000-000000000000", second)
+        self.assertNotIn("11111111", second)
 
 
 class LeaseTests(unittest.TestCase):

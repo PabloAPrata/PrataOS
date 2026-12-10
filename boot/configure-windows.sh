@@ -18,15 +18,7 @@ flock 9
 # Keep user edits and make it possible to change the Windows ESP on a later run.
 tmp=$(mktemp "$esp/EFI/BOOT/refind.conf.XXXXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
-sed '/^# BEGIN PRATA WINDOWS$/,/^# END PRATA WINDOWS$/d' "$cfg" > "$tmp"
-cat >> "$tmp" <<CONF
-# BEGIN PRATA WINDOWS
-menuentry "Windows Boot Manager" {
-    volume $partuuid
-    loader /EFI/Microsoft/Boot/bootmgfw.efi
-}
-# END PRATA WINDOWS
-CONF
+awk -v partuuid="$partuuid" -f /usr/share/prata/secure-boot/refind-windows.awk "$cfg" > "$tmp"
 sync -f "$tmp"
 mv -fT -- "$tmp" "$cfg"
 sync -f "$esp"

@@ -40,7 +40,7 @@ Atualização da db e passagem pelo rEFInd podem mudar as medições usadas pelo
 
 Inicie a Live assinada em modo UEFI com Secure Boot ativo. No Calamares, escolha o disco Linux confirmado por `/dev/disk/by-id`. Para particionamento preparado, use uma ESP própria vazia de pelo menos 1 GiB e uma única partição GPT root x86-64 de pelo menos 28 GiB no mesmo disco. O GUID da partição raiz é `4f68bce3-e8cd-4db1-96e7-fbcaf984b709`. A UKI usa descoberta GPT e o subvolume Btrfs `@`. Nenhuma chave privada é necessária no Calamares. O instalador verifica as três assinaturas EFI antes de publicar os arquivos na ESP de destino.
 
-Para adicionar Windows, monte sua ESP separada somente para leitura e passe o caminho de montagem a `prata-configure-windows`. A ferramenta usa o PARTUUID e escreve a entrada manual somente no `refind.conf` da ESP Linux. Valide o Windows Boot Manager direto pelo firmware e escolha o fallback Linux `EFI/BOOT/BOOTX64.EFI` para testar rEFInd. A ordem de boot definitiva é uma decisão física à parte.
+Para adicionar Windows, monte sua ESP separada somente para leitura e passe o caminho de montagem a `prata-configure-windows`. A ferramenta usa o PARTUUID e escreve a primeira entrada manual somente no `refind.conf` da ESP Linux. O Windows fica como padrão, seguido de PrataOS K3 e da opção K0 de recuperação. Valide o Windows Boot Manager direto pelo firmware e escolha o fallback Linux `EFI/BOOT/BOOTX64.EFI` para testar rEFInd. A ordem de boot definitiva é uma decisão física à parte.
 
 ## Atualizações, rotação e recuperação
 
