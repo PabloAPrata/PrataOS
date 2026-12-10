@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: check test-secure-boot inventory preflight rootfs packages kernel stage4 iso test release promote
+.PHONY: check test-secure-boot inventory preflight rootfs plan-packages packages kernel stage4 iso test release promote
 export BUILD_ROOT COMMIT STAGE3 GENTOO_KEYRING GENTOO_REPO KERNEL_ARCHIVES
 export RELEASE_KEY RELEASE_KEYRING RELEASE_GNUPGHOME NVIDIA_LICENSE CPU_FLAGS_X86
 export RUN K3_EXPERIMENT QA_REPORT
@@ -15,5 +15,5 @@ test-secure-boot:
 inventory:
 	@bash build/workstation-inventory.sh "$(OUT)"
 
-preflight rootfs packages kernel stage4 iso test release promote:
+preflight rootfs plan-packages packages kernel stage4 iso test release promote:
 	@bash build/personal-build.sh $@

@@ -34,9 +34,21 @@ destination=$run/roots/$tree/var/cache/binpkgs
         [[ $digest =~ ^[[:xdigit:]]{64}$ && $file != */../* && $file != */./* &&
             $(realpath -e -- "$file") == "$previous/${file#./}" ]]
         package=$destination/${file#./binpkgs/}
-        [[ ! -e $package && ! -L $package ]]
-        install -Dm644 "$file" "$package"
-        printf '%s  %s\n' "$digest" "$package" | sha256sum --strict -c - >&2
+        [[ ! -L $package ]]
+        if [[ -e $package ]]; then
+            [[ -f $package ]]
+            printf '%s  %s\n' "$digest" "$package" | sha256sum --strict -c - >&2
+        else
+            install -d -- "${package%/*}"
+            stage=$(mktemp "${package%/*}/.prata-binpkg.XXXXXXXX")
+            if ! cp --reflink=auto -- "$file" "$stage" ||
+                ! printf '%s  %s\n' "$digest" "$stage" | sha256sum --strict -c - >&2; then
+                rm -f -- "$stage"
+                die "Cópia inválida: $file"
+            fi
+            chmod 0644 "$stage"
+            mv -T -- "$stage" "$package"
+        fi
         printf '%s  %s\n' "$digest" "${file#./binpkgs/}"
         found=1
     done < SHA256SUMS

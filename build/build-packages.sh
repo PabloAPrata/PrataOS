@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${run:?Execute make packages}"
+: "${run:?Execute make packages ou make plan-packages}"
+case "${1:-}" in
+    ''|--plan-only) ;;
+    *) exit 2 ;;
+esac
 reader() { awk '{sub(/\r$/, "")} NF && $1 !~ /^#/ && !seen[$1]++ {print $1}' "$@"; }
 # The historical RC1 keeps GNOME Software and its binary Firefox.
 mapfile -t target < <(reader packages/base.txt packages/gnome.txt packages/gnome-physical.txt |
@@ -33,12 +37,6 @@ build_sources() {
     enter "$tree" emerge "${opts[@]}" "$@"
 }
 
-for tree in target live recovery; do
-    declare -n atoms="$tree"
-    enter "$tree" emerge "${opts[@]}" --pretend --update --deep --newuse @world "${atoms[@]}"
-done
-unset -n atoms
-
 target_bin=(--usepkg=n)
 live_bin=(--usepkg=n)
 recovery_bin=(--usepkg=n)
@@ -55,6 +53,32 @@ for tree in target live recovery; do
         unset -n bin_opts
     fi
 done
+# Run against the same roots, flags and authenticated cache as the real merge.
+# These logs are deliberately separate from the already installed source RUN.
+if [[ ${1:-} == --plan-only ]]; then
+    enter target emerge "${opts[@]}" "${target_bin[@]}" --pretend --oneshot --emptytree \
+        sys-devel/binutils sys-devel/gcc sys-libs/glibc > "$run/logs/plan-target-toolchain.log" 2>&1 ||
+        { cat "$run/logs/plan-target-toolchain.log"; exit 1; }
+fi
+for tree in target live recovery; do
+    declare -n atoms="$tree" bin_opts="${tree}_bin"
+    if [[ ${1:-} == --plan-only ]]; then
+        plan="$run/logs/plan-$tree.log"
+        enter "$tree" emerge "${opts[@]}" "${bin_opts[@]}" --pretend --emptytree @world "${atoms[@]}" > "$plan" 2>&1 ||
+            { cat "$plan"; exit 1; }
+        printf '%s\n' "$tree"
+        awk '
+            /^\[binary[[:space:]]/ { binary++ }
+            /^\[ebuild[[:space:]]/ { source++ }
+            END { printf "  %d binários, %d operações via ebuild\n", binary, source }
+        ' "$plan"
+    else
+        enter "$tree" emerge "${opts[@]}" "${bin_opts[@]}" --pretend --update --deep --newuse @world "${atoms[@]}"
+    fi
+    unset -n atoms bin_opts
+done
+if [[ ${1:-} == --plan-only ]]; then exit 0; fi
+
 build_sources target "${target_bin[@]}" --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
 enter target /bin/bash -c '
     set -euo pipefail

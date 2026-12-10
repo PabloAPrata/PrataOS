@@ -7,7 +7,7 @@ export project=$PWD
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 action=${1:?Informe a fase}
-[[ $action =~ ^(preflight|rootfs|packages|kernel|stage4|iso|test|release|promote)$ ]] || die 'Fase inválida'
+[[ $action =~ ^(preflight|rootfs|plan-packages|packages|kernel|stage4|iso|test|release|promote)$ ]] || die 'Fase inválida'
 [[ $EUID == 0 ]] || die 'O build isolado precisa de root e CAP_SYS_ADMIN em uma sessão nativa.'
 [[ ${COMMIT:-} =~ ^[0-9a-f]{40}$ ]] || die 'Informe COMMIT com o SHA completo do checkout.'
 [[ $(git -c safe.directory="$project" rev-parse HEAD) == "$COMMIT" ]] || die 'COMMIT difere de HEAD.'
@@ -41,7 +41,7 @@ for phase in "${phases[@]}"; do
     case "$phase" in
         preflight) script=personal-preflight.sh; prerequisite= ;;
         rootfs) script=personal-rootfs.sh; prerequisite=preflight ;;
-        packages) script=build-packages.sh; prerequisite=rootfs ;;
+        plan-packages|packages) script=build-packages.sh; prerequisite=rootfs ;;
         kernel) script=build-kernel.sh; prerequisite=packages ;;
         stage4) script=build-stage4.sh; prerequisite=kernel ;;
         iso) script=build-media.sh; prerequisite=stage4 ;;
@@ -53,7 +53,9 @@ for phase in "${phases[@]}"; do
     if [[ $phase != preflight ]]; then
         [[ $(df -B1 --output=avail "$base" | tail -1) -ge $((40 * 1024**3)) ]] || die 'Margem de 40 GiB insuficiente.'
     fi
-    bash "build/$script" 2>&1 | tee "$run/logs/$phase.log"
+    args=()
+    if [[ $phase == plan-packages ]]; then args=(--plan-only); fi
+    bash "build/$script" "${args[@]}" 2>&1 | tee "$run/logs/$phase.log"
     touch "$run/$phase.ok"
 done
 if [[ $action == release ]]; then
