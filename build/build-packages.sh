@@ -44,7 +44,16 @@ opts=(--ignore-default-opts --verbose --autounmask=n --getbinpkg=n --backtrack=1
 enter() {
     local tree=$1
     shift
-    bash build/personal-chroot.sh offline "$run/roots/$tree" "$@"
+    bash build/personal-chroot.sh offline "$run/roots/$tree" env LC_ALL=C.UTF-8 "$@"
+}
+lang_ready() {
+    local root=$run/roots/$1 result
+    if result=$(bash build/personal-chroot.sh offline "$root" env LC_ALL=C.UTF-8 locale charmap 2>&1) &&
+        [[ $result == UTF-8 ]]; then
+        return 0
+    fi
+    printf 'Preparando C.UTF-8 no ambiente Portage de %s\n' "$1"
+    bash build/personal-chroot.sh offline "$root" bash -s < build/stage4-localedef.sh
 }
 check_seed() {
     local tree=$1 manifest=$run/output/reused-$1-binpkgs.txt signed=$run/output/reused-$1-source.sha256
@@ -69,6 +78,7 @@ source_atoms() {
 build_sources() {
     local tree=$1 plan=$2
     shift 2
+    lang_ready "$tree"
     if [[ -n ${PRATA_APPROVED_PLAN_DIR:-} ]]; then
         local before="$PRATA_APPROVED_PLAN_DIR/plan-$plan.log"
         local current="$run/logs/actual-$plan.log" extra
@@ -86,7 +96,7 @@ build_sources() {
     if [[ $(cat "$run/inputs/network-policy") == offline ]]; then
         enter "$tree" emerge "${opts[@]}" --fetchonly "$@"
     else
-        bash build/personal-chroot.sh online "$run/roots/$tree" emerge "${opts[@]}" --fetchonly "$@"
+        bash build/personal-chroot.sh online "$run/roots/$tree" env LC_ALL=C.UTF-8 emerge "${opts[@]}" --fetchonly "$@"
     fi
     check_seed "$tree"
     enter "$tree" emerge "${opts[@]}" "$@"
@@ -97,6 +107,7 @@ target_bin=(--usepkg=n)
 live_bin=(--usepkg=n)
 recovery_bin=(--usepkg=n)
 for tree in target live recovery; do
+    lang_ready "$tree"
     case "$tree" in
         target) seed=${SB_REUSE_CANDIDATE:-} ;;
         live) seed=${SB_REUSE_LIVE:-} ;;
@@ -162,6 +173,7 @@ if [[ ${1:-} == --plan-only ]]; then
 fi
 
 prata_checkpoint_merge packages-toolchain target build_sources target target-toolchain "${target_bin[@]}" --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
+lang_ready target
 enter target /bin/bash -c '
     set -euo pipefail
     tuple=$(gcc -dumpmachine)
@@ -201,6 +213,7 @@ prata_checkpoint_merge packages-recovery recovery build_sources recovery recover
 replay_packages() {
     # Pin Replay to the binary instances proven by the installed Target VDB.
     # Initialize any profile moves against an empty disposable cache first.
+    lang_ready replay
     if [[ -d $run/inputs/binpkg-trust ]]; then
         bash build/check-binpkg-inputs.sh replay > "$run/logs/replay-package-moves.log" 2>&1
     else
