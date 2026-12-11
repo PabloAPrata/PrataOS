@@ -113,6 +113,7 @@ rm -f -- "$module_dir"/{build,source}
 install -m644 "$obj/arch/x86/boot/bzImage" "$payload/boot/vmlinuz-$release"
 install -m644 "$obj/.config" "$payload/boot/config-$release"
 if [[ $(cat "$inputs/nvidia-policy") == private ]]; then
+    source build/personal-nvidia.sh
     version=620.85.02
     dist="$target/var/cache/distfiles/NVIDIA-kernel-module-source-$version.tar.xz"
     bash build/personal-chroot.sh online "$target" emerge --fetchonly "=x11-drivers/nvidia-drivers-$version"
@@ -122,19 +123,13 @@ if [[ $(cat "$inputs/nvidia-policy") == private ]]; then
     printf '%s  %s\n' "$hash" "$dist" | sha512sum --strict -c -
     mkdir "$work/nvidia"
     tar -xJf "$dist" --strip-components=1 -C "$work/nvidia"
-    CFLAGS="-g0" CXXFLAGS="-g0" \
-    make -C "$work/nvidia" -j14 \\
-        ARCH=x86_64 TARGET_ARCH=x86_64 \\
-        CC=gcc CXX=g++ LD=ld \\
-        SYSSRC="$src" SYSOUT="$obj" NV_VERBOSE=1 modules \\
-        > "$run/logs/nvidia-build.log" 2>&1 || {
-            tail -60 "$run/logs/nvidia-build.log"
-            exit 1
-        }
-    for name in nvidia nvidia-drm nvidia-modeset nvidia-uvm nvidia-peermem; do
+    prata_build_nvidia_modules "$work/nvidia" "$src" "$obj" "$run/logs/nvidia-build.log"
+    reference=$(find "$module_dir/kernel" -type f -name '*.ko*' -print -quit)
+    vermagic=$(modinfo -F vermagic "$reference")
+    [[ $vermagic == "$release "* ]]
+    for name in "${prata_nvidia_modules[@]}"; do
         module="$work/nvidia/kernel-open/$name.ko"
-        [[ $(modinfo -F vermagic "$module") == "$release "* ]]
-        [[ $(modinfo -F version "$module") == "$version" ]]
+        prata_check_nvidia_module "$module" "$version" "$vermagic" "$obj/vmlinux"
         install -Dm644 "$module" "$module_dir/updates/nvidia/$name.ko"
     done
 fi
