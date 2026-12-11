@@ -31,6 +31,29 @@ Se usar o PATH de root, omita o último argumento ou deixe em branco. O procedim
 
 A nova candidata fica em área privada de reempacotamento. Sua geração reutiliza o kernel K0 e o Target autenticado com K3/K0, rEFInd e módulos assinados. As ISOs são reconstruídas com novos SquashFS, árvores dm-verity, initramfs e UKIs. O reempacotamento não chama o Portage, nem constrói kernels ou módulos. Reserve 15 a 30 minutos para essa fase, de 45 a 90 minutos para a matriz geral e mais 15 a 30 minutos para o Ventoy, conforme I/O e interação.
 
+## Auditoria e retomada da tentativa de 1ce2f47
+
+A interrupção após a verificação EFI foi reproduzida na instrução `params=...`, linha 94 de `build/repack-live-installer.sh` em `1ce2f47`. A seção PE `.cmdline` não precisa terminar em newline. O pipeline removia o NUL e repassava a linha sem delimitador ao `read`, que retornava 1 no EOF. O leitor corrigido aceita o terminador PE, entrega uma linha completa ao parser existente e rejeita dados após o primeiro NUL. O wrapper Dracut e a linha de comando assinada da mídia continuam iguais.
+
+Este comando de auditoria só lê os logs e os metadados. Sem argumento seleciona a sessão nativa mais recente e informa a tentativa vinculada a ela. Para escolher outra sessão, acrescente o caminho `NATIVE_QA`.
+
+```bash
+sudo env BUILD_ROOT=/mnt/prata-build bash tests/personal/audit-installer-repack.sh
+```
+
+Procure `CAUSA_CONFIRMADA=...` e `CHAVES_TEMPORARIAS_AUSENTES=OK`. O segundo marcador verifica a ausência do diretório específico registrado na sessão. A inspeção nativa após a falha encontrou zero diretórios `prata-signing.*` no `/run` em tmpfs. O novo lançador também registra se removeu os arquivos privados e confirmou a ausência do diretório na saída normal ou com erro. Cada fase do reempacotamento registra contexto e, em falha inesperada, número da linha e código de saída, sem imprimir comandos expandidos.
+
+**Somente após autorização para retomar**, use as variáveis definidas na seção de execução nativa. Informe como `previous` o `REPACK_ROOT` mostrado pela auditoria:
+
+```bash
+read -er -p 'REPACK_ROOT da tentativa interrompida: ' previous
+sudo env "BUILD_ROOT=$BUILD_ROOT" "PRATA_REUSE_REPACK=$previous" \
+    bash "$ops/native-installer-qa.sh" "$run" /root/prata-signing-backup.npEIymkC \
+    "$release_home" "${tools:-}"
+```
+
+A retomada cria uma área nova e mantém a tentativa interrompida intacta. Confere o vínculo do manifesto e compara a ESP, o SquashFS e a árvore dm-verity já extraídos com as respectivas extensões da ISO autenticada, inclusive quando um arquivo ocupa múltiplos trechos. O log emite `EXTRACAO_REUTILIZADA=live` se a reaplicação puder prosseguir sem extrair a ISO Live novamente. A assinatura EFI, o hash assinado e o dm-verity são revalidados. A extração da raiz SquashFS, a preparação do instalador, a Recovery e as novas assinaturas ainda precisam ser feitas se a tentativa anterior parou na leitura da UKI Live. A verificação ou a rejeição do reaproveitamento não compila componentes.
+
 ## Matriz principal
 
 Defina `qa` com o valor impresso, usando o mesmo usuário nativo que abriu o tmux.

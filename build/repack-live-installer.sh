@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
 # Reuse the authenticated Stage4 and signed K0 from the source candidate.
 set +x
-set -euo pipefail
+set -Eeuo pipefail
+phase=preflight
+trap 'printf "REPACK_FALHA fase=%s linha=%s status=%s\n" "$phase" "$LINENO" "$?" >&2' ERR
+repack_phase() {
+    phase=$1
+    printf "REPACK_FASE=%s\n" "$phase"
+}
 source "$(dirname -- "${BASH_SOURCE[0]}")/../tests/personal/candidate-common.sh"
-[[ $# == 2 && $1 =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]] ||
-    fail 'Uso: repack-live-installer.sh RUN PRIVATE_ENV'
+[[ ( $# == 2 || $# == 3 ) && $1 =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]] ||
+    fail 'Uso: repack-live-installer.sh RUN PRIVATE_ENV [REPACK_ROOT_ANTERIOR]'
 check_destination
 project=$(realpath -e -- "$ops/../..")
 cd "$project"
 source boot/secure-boot.sh
 source build/uki-sections.sh
 source config/dracut/95prata-verity/prata-live-root.sh
+source build/repack-installer-source.sh
 
 id=$1
 original=$destination/runs/$id
@@ -58,6 +65,19 @@ validate_release_signature() {
         END {exit length(seen)!=2 || n!=2}' SHA256SUMS | sha256sum --strict -c -
 )
 cmp "$candidate/secure-boot-db.pem" "$cert"
+previous=''
+if [[ $# == 3 ]]; then
+    previous=$(realpath -e -- "$3")
+    [[ $previous =~ ^"$destination"/prata-installer-repack\.[[:alnum:]]{8}$ &&
+        $(stat -c '%u:%a' "$previous") == 0:700 &&
+        -f $previous/output/proveniencia.txt && ! -L $previous/output &&
+        ! -L $previous/media && ! -e $previous/candidate ]] ||
+        fail 'Informe uma tentativa incompleta na área privada do reempacotamento.'
+    source_manifest=$(sha256sum -- "$candidate/SHA256SUMS")
+    grep -Fxq "source_run=$id" "$previous/output/proveniencia.txt" &&
+        grep -Fxq "$source_manifest" "$previous/output/proveniencia.txt" ||
+        fail 'A tentativa anterior não corresponde ao manifesto autenticado da candidata-base.'
+fi
 required=$(du -cb -- "$candidate/"prata-personal-{live,recovery}.iso | awk 'END {print $1}')
 free=$(df -B1 --output=avail "$destination" | tail -n 1)
 ((free >= required * 4 + 8 * 1024**3)) || fail 'Espaço insuficiente para extrair e reempacotar as mídias.'
@@ -68,6 +88,7 @@ export SB_EFI_KEY="$key"
 mkdir -p "$run"/{roots,kernel,logs,media,inputs,output}
 printf 'REPACK_ROOT=%s\n' "$run"
 exec > >(tee -a "$run/repack.log") 2>&1
+repack_phase 'cópia dos insumos autenticados'
 for file in secure-boot release.gpg sb-efi.pem sb-stub.efi; do
     cp -- "$source_inputs/$file" "$run/inputs/"
 done
@@ -77,6 +98,7 @@ cp -- "$cert" "$run/output/secure-boot-db.pem"
 {
     printf 'source_run=%s\nsource_commit=%s\nmedia_commit=%s\n' "$id" "$(cat "$original/commit")" "$commit"
     sha256sum -- "$candidate/SHA256SUMS"
+    if [[ -n $previous ]]; then printf 'previous_attempt=%s\n' "${previous##*/}"; fi
 } > "$run/output/proveniencia.txt"
 
 for edition in live recovery; do
@@ -84,19 +106,38 @@ for edition in live recovery; do
     root=$run/roots/$edition
     label=PRATA_${edition^^}
     mkdir "$stage"
-    xorriso -osirrox on -indev "$candidate/prata-personal-$edition.iso" \
-        -extract /boot/efi.img "$stage/esp" -extract /LiveOS/squashfs.img "$stage/squashfs" \
-        -extract /LiveOS/squashfs.verity "$stage/verity"
+    source_iso=$candidate/prata-personal-$edition.iso
+    repack_phase "$edition: extração da ISO"
+    if [[ -n $previous && -d $previous/media/source-$edition &&
+          ! -L $previous/media/source-$edition &&
+          -s $previous/media/source-$edition/esp &&
+          -s $previous/media/source-$edition/squashfs &&
+          -s $previous/media/source-$edition/verity ]]; then
+        repack_phase "$edition: comparação da extração anterior com a ISO autenticada"
+        prata_reuse_iso_extraction "$source_iso" "$previous/media/source-$edition" "$stage" ||
+            fail "$edition: extração anterior incompleta ou divergente."
+        printf 'EXTRACAO_REUTILIZADA=%s\n' "$edition"
+    else
+        xorriso -osirrox on -indev "$source_iso" \
+            -extract /boot/efi.img "$stage/esp" -extract /LiveOS/squashfs.img "$stage/squashfs" \
+            -extract /LiveOS/squashfs.verity "$stage/verity"
+    fi
+    repack_phase "$edition: verificação EFI da UKI de origem"
     mcopy -i "$stage/esp" ::/EFI/BOOT/BOOTX64.EFI "$stage/uki"
     verify_efi "$cert" "$stage/uki"
+    repack_phase "$edition: extração das seções PE"
     prata_dump_uki_sections "$stage/uki" "$stage" \
         ".linux=$stage/kernel" ".cmdline=$stage/cmdline" ".osrel=$stage/os-release"
-    params=$(tr -d '\000' < "$stage/cmdline" | prata_read_live_parameters)
+    repack_phase "$edition: leitura da .cmdline autenticada"
+    params=$(prata_read_uki_live_parameters "$stage/cmdline") ||
+        fail "$edition: .cmdline inválida ou sem root/prata.verity válidos."
     read -r found_label hash <<< "$params"
-    [[ $found_label == "$label" ]]
+    [[ $found_label == "$label" ]] || fail "$edition: rótulo assinado não corresponde à edição."
+    repack_phase "$edition: autenticação dm-verity e extração do SquashFS"
     veritysetup verify "$stage/squashfs" "$stage/verity" "$hash"
     unsquashfs -processors 4 -d "$root" "$stage/squashfs"
     cmp "$stage/kernel" "$root/boot/vmlinuz-$(cat "$run/kernel/k0.release")"
+    repack_phase "$edition: configuração da raiz extraída"
     if [[ $edition == live ]]; then
         payload=$root/opt/prataos/payload
         bash installer/verify-payload.sh "$payload" "$run/inputs/release.gpg"
@@ -106,7 +147,9 @@ for edition in live recovery; do
         printf 'prataos-recovery\n' > "$root/etc/hostname"
     fi
     rm -- "$stage/squashfs" "$stage/verity"
+    repack_phase "$edition: geração da mídia assinada"
     bash build/secure-boot-media.sh "$edition" "$stage/os-release"
+    repack_phase "$edition: releitura e comparação dos artefatos"
     uki=$run/media/secure-$edition/BOOTX64.EFI
     prata_dump_uki_sections "$uki" "$stage" ".linux=$stage/new-kernel" ".osrel=$stage/new-os-release"
     cmp "$stage/new-kernel" "$stage/kernel"
@@ -120,6 +163,7 @@ for edition in live recovery; do
     cmp "$stage/readback.verity" "$run/media/$edition/LiveOS/squashfs.verity"
     rm -- "$stage/readback.squashfs" "$stage/readback.verity"
 done
+repack_phase 'assinatura e validação do manifesto'
 (
     cd "$run/output"
     find . -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum > "$run/SHA256SUMS"
@@ -128,6 +172,7 @@ done
     validate_release_signature
     sha256sum --strict -c SHA256SUMS
 )
+repack_phase 'validação estática final'
 bash build/check-personal-media.sh
 mv -T -- "$run/output" "$run/candidate"
 printf 'REPACK_INSTALADOR=OK CANDIDATE=%s\n' "$run/candidate"
