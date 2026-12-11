@@ -31,17 +31,23 @@ prata_read_live_parameters() {
     printf '%s %s\n' "$label" "$hash"
 }
 
+prata_check_media() {
+    local device=$1 label=$2 type found_label
+    # Probe the block device itself, including an ISO mapped by Ventoy.
+    type=$(blkid -p -s TYPE -o value -- "$device") || prata_error "não foi possível identificar $device."
+    found_label=$(blkid -p -s LABEL -o value -- "$device") || prata_error "volume sem label: $device"
+    [[ $type == iso9660 && $found_label == "$label" ]] ||
+        prata_error "esperado ISO9660 $label em $device; encontrado $type $found_label."
+}
+
 prata_main() {
-    local params label hash device type found_label source_dir data tree
+    local params label hash device source_dir data tree
     device=${1:-}
     params=$(prata_read_live_parameters < /proc/cmdline) ||
         prata_error 'label da mídia ou hash dm-verity inválido na linha de comando.'
     read -r label hash <<< "$params"
     [[ -b $device ]] || prata_error "dispositivo de mídia indisponível: $device"
-    type=$(blkid -s TYPE -o value -- "$device") || prata_error "não foi possível identificar $device."
-    found_label=$(blkid -s LABEL -o value -- "$device") || prata_error "volume sem label: $device"
-    [[ $type == iso9660 && $found_label == "$label" ]] ||
-        prata_error "esperado ISO9660 $label em $device; encontrado $type $found_label."
+    prata_check_media "$device" "$label"
 
     source_dir=/run/initramfs/prata-source
     mkdir -p "$source_dir"

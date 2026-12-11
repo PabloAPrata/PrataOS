@@ -70,16 +70,17 @@ free=$(df -B1 --output=avail "$destination" | tail -n1)
 (( free >= total + largest + 2 * 1024**3 )) || fail 'Sem espaço para as duas ISOs e a maior extração.'
 
 work=$(mktemp -d "$destination/prata-live-repack.XXXXXXXX")
-mkdir "$work/output"
+pending=$work/.pending
+mkdir "$pending"
 printf 'REPACK_ROOT=%s\n' "$work"
 exec > >(tee -a "$work/repack.log") 2>&1
 "${git_check[@]}" show "$old_commit:config/dracut/95prata-verity/prata-live-root.sh" > "$work/original-wrapper.sh"
 if cmp -s "$wrapper" "$work/original-wrapper.sh"; then fail 'O checkout não contém a correção.'; fi
-cp -- "$cert" "$work/output/secure-boot-db.pem"
+cp -- "$cert" "$pending/secure-boot-db.pem"
 {
     printf 'source_run=%s\nsource_commit=%s\nrepack_commit=%s\n' "$id" "$old_commit" "$new_commit"
     sha256sum -- "$candidate/SHA256SUMS" "$wrapper"
-} > "$work/output/proveniencia.txt"
+} > "$pending/proveniencia.txt"
 
 for edition in live recovery; do
     label=PRATA_${edition^^}
@@ -131,11 +132,13 @@ for edition in live recovery; do
     (
         cd "$tree/LiveOS"
         sha256sum squashfs.img squashfs.verity
-    ) > "$work/output/$edition-liveos.sha256"
-    output=$work/output/prata-personal-$edition.iso
+    ) > "$pending/$edition-liveos.sha256"
+    output=$pending/prata-personal-$edition.iso
     bash build/pack-secure-iso.sh "$tree" "$label" "$stage/fixed.efi" "$output"
     [[ $(blkid -p -s LABEL -o value "$output") == "$label" &&
         $(blkid -p -s TYPE -o value "$output") == iso9660 ]]
+    xorriso -indev "$output" -report_el_torito plain > "$stage/el-torito.log" 2>&1
+    grep -Eq 'El Torito boot img.*UEFI[[:space:]]+y' "$stage/el-torito.log"
     # Only discard the temporary extracted copies to check the ISO read-back.
     rm -- "$tree/LiveOS/squashfs.img" "$tree/LiveOS/squashfs.verity"
     xorriso -osirrox on -indev "$output" -extract /boot/efi.img "$stage/read-back.fat" \
@@ -144,12 +147,12 @@ for edition in live recovery; do
     mcopy -i "$stage/read-back.fat" ::/EFI/BOOT/BOOTX64.EFI "$stage/read-back.efi"
     cmp "$stage/fixed.efi" "$stage/read-back.efi"
     verify_efi "$cert" "$stage/read-back.efi"
-    (cd "$tree/LiveOS"; sha256sum --strict -c "$work/output/$edition-liveos.sha256")
+    (cd "$tree/LiveOS"; sha256sum --strict -c "$pending/$edition-liveos.sha256")
     veritysetup verify "$tree/LiveOS/squashfs.img" "$tree/LiveOS/squashfs.verity" "$hash"
     rm -- "$tree/LiveOS/squashfs.img" "$tree/LiveOS/squashfs.verity"
 done
 (
-    cd "$work/output"
+    cd "$pending"
     find . -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum > "$work/SHA256SUMS"
     mv -- "$work/SHA256SUMS" SHA256SUMS
     gpg --batch --homedir "$release_home" --local-user "$release_key" --detach-sign SHA256SUMS
@@ -157,4 +160,5 @@ done
         awk -v key="${release_key^^}" '$2=="VALIDSIG" && ($3==key || $NF==key) {ok=1} END {exit !ok}'
     sha256sum --strict -c SHA256SUMS
 )
+mv -T -- "$pending" "$work/output"
 printf 'REPACK_OK=%s\n' "$work/output"

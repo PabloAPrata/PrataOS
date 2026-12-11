@@ -21,6 +21,30 @@ for invalid in \
     fi
 done
 
+# The device selected by udev may be optical or a device mapper. Probe its
+# content, rather than trusting the path or a cached filesystem identity.
+blkid() {
+    [[ $# == 7 && $1 == -p && $2 == -s && $4 == -o && $5 == value && $6 == -- ]] || return 2
+    case "$3" in
+        TYPE) printf '%s\n' "$fixture_type" ;;
+        LABEL) printf '%s\n' "$fixture_label" ;;
+        *) return 2 ;;
+    esac
+}
+fixture_type=iso9660 fixture_label=PRATA_LIVE
+prata_check_media /dev/sr0 PRATA_LIVE
+prata_check_media /dev/mapper/ventoy PRATA_LIVE
+fixture_type=exfat fixture_label=Ventoy
+if (prata_check_media /dev/sdb1 PRATA_LIVE) 2>/dev/null; then
+    printf 'O wrapper aceitou a partição que contém o arquivo ISO.\n' >&2
+    exit 1
+fi
+fixture_type=iso9660 fixture_label=PRATA_RECOVERY
+if (prata_check_media /dev/mapper/ventoy PRATA_LIVE) 2>/dev/null; then
+    printf 'O wrapper aceitou o label da edição incorreta.\n' >&2
+    exit 1
+fi
+
 # The script must report a PrataOS validation failure with no media argument
 # even on a host without dracut-lib or dracut-getarg.
 status=0
