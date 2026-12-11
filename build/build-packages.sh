@@ -138,20 +138,43 @@ enter target /bin/bash -c '
 enter target emerge --pretend --depclean
 build_sources live live "${live_bin[@]}" --emptytree @world "${live[@]}"
 build_sources recovery recovery "${recovery_bin[@]}" --emptytree @world "${recovery[@]}"
-mkdir -p "$run/roots/replay/var/cache/binpkgs"
-cp -a --reflink=auto "$run/roots/target/var/cache/binpkgs/." "$run/roots/replay/var/cache/binpkgs/"
-# Reproduce every installed target CPV using this run's binpkgs.
-(
-    cd "$run/roots/target/var/db/pkg"
-    find . -name SLOT -printf '%h\n' | sed 's|^\./||' | sort
-) > "$run/replay-input.cpvs"
-
+# Pin Replay to the binary instances proven by the installed Target VDB.
+# Initialize any profile moves against an empty disposable cache first.
+enter replay bash -euo pipefail -c '
+    export PKGDIR
+    PKGDIR=$(mktemp -d /run/prata-replay-moves.XXXXXXXX)
+    emerge --pretend --oneshot --nodeps --usepkg=n --getbinpkg=n --jobs=1 --color=n sys-apps/portage
+' > "$run/logs/replay-package-moves.log" 2>&1
+manifest=$run/output/replay-binpkgs.tsv
+enter target python3 -c "$(cat build/replay-binpkgs.py)" > "$manifest" 2> "$run/logs/replay-selection.log" ||
+    { cat "$run/logs/replay-selection.log" >&2; exit 1; }
+replay_cache=/var/cache/prata-replay-binpkgs
+cache_root=$run/roots/replay$replay_cache
+mkdir "$cache_root"
+while IFS=$'\t' read -r digest path cpv; do
+    [[ $digest =~ ^[[:xdigit:]]{64}$ && $path =~ ^[[:alnum:]_.+/-]+\.gpkg\.tar$ &&
+        $path != /* && $path != ../* && $path != */../* ]]
+    install -d "$cache_root/${path%/*}"
+    cp --reflink=auto -- "$run/roots/target/var/cache/binpkgs/$path" "$cache_root/$path"
+done < "$manifest"
+check_replay_cache() {
+    (cd "$cache_root"; awk -F '\t' '{print $1 "  " $2}' "$manifest" | sha256sum --strict --quiet -c -)
+}
+check_replay_cache
+enter replay env PKGDIR="$replay_cache" emaint --fix binhost > "$run/logs/index-replay.log" 2>&1 ||
+    { cat "$run/logs/index-replay.log" >&2; exit 1; }
+awk -F '\t' '{print $3}' "$manifest" > "$run/replay-input.cpvs"
 mapfile -t replay_cpvs < "$run/replay-input.cpvs"
-[[ ${#replay_cpvs[@]} -gt 0 ]]
-
-bash build/personal-chroot.sh offline "$run/roots/replay" emerge "${opts[@]}" \
-    --usepkgonly --emptytree --oneshot --with-bdeps=n \
+[[ ${#replay_cpvs[@]} -gt 0 &&
+    $(awk '$1=="PACKAGES:" {print $2; exit}' "$cache_root/Packages") == "${#replay_cpvs[@]}" ]]
+replay_opts=(--ignore-default-opts --usepkgonly --binpkg-respect-use=y --binpkg-changed-deps=y --emptytree --oneshot --with-bdeps=n)
+enter replay env PKGDIR="$replay_cache" emerge "${opts[@]}" "${replay_opts[@]}" --pretend \
+    "${replay_cpvs[@]/#/=}" > "$run/logs/plan-replay-exact.log" 2>&1 ||
+    { cat "$run/logs/plan-replay-exact.log" >&2; exit 1; }
+check_replay_cache
+enter replay env PKGDIR="$replay_cache" emerge "${opts[@]}" "${replay_opts[@]}" \
     "${replay_cpvs[@]/#/=}"
+check_replay_cache
 
 cp -a "$run/roots/target/var/lib/portage/world" \
     "$run/roots/replay/var/lib/portage/world"
@@ -160,13 +183,15 @@ for tree in target replay; do
     (cd "$run/roots/$tree/var/db/pkg"; find . -name SLOT -printf '%h\n' | sort) > "$run/$tree.cpvs"
 done
 diff -u "$run/target.cpvs" "$run/replay.cpvs"
-for tree in target live recovery; do
+for tree in target replay live recovery; do
     (
         cd "$run/roots/$tree/var/db/pkg"
         while IFS= read -r -d '' slot; do
             pkg=${slot%/SLOT}
             printf '%s\t%s\t%s\t%s\n' "${pkg#./}" "$(cat "$slot")" \
-                "$(cat "$pkg/USE")" "$(cat "$pkg/ABI_X86" 2>/dev/null || true)"
+                "$(tr -s '[:space:]' '\n' < "$pkg/USE" | awk 'NF' | sort -u | paste -sd' ')" \
+                "$(if [[ -r $pkg/ABI_X86 ]]; then tr -s '[:space:]' '\n' < "$pkg/ABI_X86" | awk 'NF' | sort -u | paste -sd' '; fi)"
         done < <(find . -name SLOT -print0 | sort -z)
     ) > "$run/output/$tree-packages.tsv"
 done
+diff -u "$run/output/target-packages.tsv" "$run/output/replay-packages.tsv"
