@@ -6,3 +6,4 @@ python3 -m unittest discover -s tests/personal -p 'test_*.py'
 bash tests/personal/check-payload.sh
 bash tests/personal/check-build-recovery.sh
 bash tests/personal/check-input-archive.sh
+bash tests/personal/check-live-wrapper.sh

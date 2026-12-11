@@ -24,7 +24,9 @@ bash build/personal-dracut.sh "$root" --force --no-hostonly --no-hostonly-cmdlin
     --kver "$release" /boot/prata-secure-initramfs.img
 lsinitrd "$root/boot/prata-secure-initramfs.img" > "$work/initrd.list"
 grep -Eq '/(sbin|bin)/prata-dmsquash-original$' "$work/initrd.list"
-grep -Eq '/(sbin|bin)/dmsquash-live-root$' "$work/initrd.list"
+hook=$(awk '$NF ~ /^(usr\/)?s?bin\/dmsquash-live-root$/ {print $NF; ++n} END{exit n!=1}' "$work/initrd.list")
+lsinitrd -f "$hook" "$root/boot/prata-secure-initramfs.img" |
+    cmp - config/dracut/95prata-verity/prata-live-root.sh
 grep -Fq veritysetup "$work/initrd.list"
 cmdline="root=live:CDLABEL=$label rd.live.image rd.live.overlay.overlayfs=1 ro"
 cmdline+=" prata.verity=$hash module.sig_enforce=1 lockdown=integrity rd.shell=0 rd.emergency=halt"

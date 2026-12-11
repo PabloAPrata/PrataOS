@@ -60,6 +60,24 @@ Para girar a chave EFI, assine rEFInd, UKIs instaladas e ambas as mídias com a 
 
 ## Evidência e gates
 
+### Initqueue do primeiro candidato
+
+O candidato `fc47a513f623.RIUBwCTb` chegou ao kernel no VMware e no hardware via Ventoy, mas parou enquanto o Dracut esperava `/dev/root`. O wrapper histórico ativava `errexit` antes de carregar `dracut-lib.sh`. O Dracut 112 reproduziu a saída prematura com `RD_DEBUG=no`, antes da leitura de `prata.verity`. Com `rd.debug`, o resultado pode mudar. A correção lê exatamente um hash e um label de edição de `/proc/cmdline`, valida o tipo e o label da mídia e só entrega o mapper verificado ao `dmsquash-live`.
+
+No Ventoy, reconhecer o dispositivo USB físico não confirma que o Linux descobriu a ISO emulada. Registre a versão e o modo do Ventoy. O caminho esperado no modo Normal é um dispositivo que `blkid` reconheça como `TYPE=iso9660` e `LABEL=PRATA_LIVE`, com o symlink `/dev/disk/by-label/PRATA_LIVE`. Se houver mapper Ventoy, confira o tipo e o label dele. O volume que contém o arquivo da ISO não substitui a própria ISO. Se a descoberta falhar, compare com VMware óptico ou QEMU/OVMF AHCI usando a mesma imagem, antes de mudar o encaminhamento no initqueue. O modo GRUB2 do Ventoy requer uma configuração GRUB2, ausente na mídia assinada desta receita. [Modos de boot do Ventoy](https://ventoy.net/en/doc_grub2boot.html)
+
+### Reempacotamento do candidato histórico
+
+Em uma janela autorizada, use o checkout limpo da correção, a candidata original e o `PRIVATE_ENV` restaurado. Execute como root com `BUILD_ROOT` definido:
+
+```bash
+bash build/repack-live-verity.sh fc47a513f623.RIUBwCTb "$private_env"
+```
+
+O script verifica a assinatura GPG e os hashes das duas ISOs originais, verifica as UKIs e confirma que ambas embutem o wrapper histórico. Ao lado do initramfs original, escreve um CPIO contendo somente o wrapper corrigido. A nova UKI mantém o kernel, a linha de comando assinada, Secure Boot, lockdown e a imposição de assinaturas. As duas novas ISOs reaproveitam o SquashFS e a árvore dm-verity originais. O script relê cada ISO, valida de novo a UKI e o dm-verity e assina o manifesto do novo diretório indicado em `REPACK_OK`. A candidata original, seu RUN, a saída Stage4 e o K3 permanecem separados da nova saída.
+
+Repita as provas de boot no VMware, no QEMU/OVMF e no Ventoy antes de aprovar as mídias corrigidas. A confirmação de Secure Boot exige `SecureBoot=1` e `SetupMode=0` no guest. O teste de boot deve verificar também o mapper `prata-verified` e a identidade do SquashFS, além do boot e da instalação pelo Calamares.
+
 `make test-secure-boot OUT=/tmp/diretorio-novo` requer `OVMF_CODE` Secure Boot/SMM e `OVMF_VARS` autenticado vazio, ambos raw. O teste escreve apenas nas cópias descartáveis. Em QEMU 10.2.3 com OVMF do host, o controle sem PK e o aplicativo EFI assinado pela db executaram. Fora de Setup Mode, arquivos sem assinatura, de chave desconhecida, revogados na dbx e alterados foram recusados com Access Denied. O teste de artefatos verificou um hash dm-verity e rejeitou alteração de dados. Também verificou CMS em módulo comprimido e rejeitou alteração e chave diferente.
 
 O aplicativo EFI de teste executou também em ISO óptica e USB com a ESP híbrida. O Dracut do host montou um initramfs isolado, sem módulos de kernel, e a inspeção confirmou o wrapper e veritysetup. O teste de assinatura GPG aceitou o payload original e rejeitou sua adulteração. O teste de reuso aceitou uma entrada autenticada para a árvore correta e rejeitou a troca de árvore e um pacote adulterado.
