@@ -80,21 +80,17 @@ if [[ $secure == signed ]]; then
         "$inputs/sb-module.pem" > "$work/trust.config"
     fragments+=(config/kernel/personal-secure-boot.config "$work/trust.config")
 fi
+bash build/k3-kconfig-base.sh "$work/k2/config" > "$work/k3-base.config"
 KCONFIG_CONFIG="$obj/.config" "$src/scripts/kconfig/merge_config.sh" -m -O "$obj" \
-    "$work/k2/config" "${fragments[@]}"
+    "$work/k3-base.config" "${fragments[@]}"
 "${kbuild[@]}" olddefconfig
-for fragment in "${fragments[@]}"; do
-    while IFS= read -r request; do
-        [[ $request == CONFIG_*=* ]] || continue
-        if [[ $request == *=n ]]; then
-            ! grep -Eq "^${request%=n}=[ym]" "$obj/.config" || echo "$request"
-        elif ! grep -Fxq "$request" "$obj/.config"; then
-            printf 'solicitado %s, resolvido: ' "$request"
-            grep -E "^(# )?${request%%=*}[ =]" "$obj/.config" || echo ausente
-        fi
-    done < <(sed -E 's/^# (CONFIG_[A-Za-z0-9_]+) is not set$/\1=n/' "$fragment")
-done | tee "$work/unresolved"
-[[ ! -s $work/unresolved ]]
+bash build/check-kconfig.sh "$obj/.config" "${fragments[@]}" | tee "$work/unresolved"
+if grep -Fxq 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y' "$work/k2/config"; then
+    grep -Fxq 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=1' "$obj/.config" || {
+        echo 'O K3 perdeu a política de panic por soft lockup do K2.' >&2
+        exit 1
+    }
+fi
 [[ $(sed -n 's/^CONFIG_NR_CPUS=//p' "$obj/.config") -ge 16 ]]
 for variant in k0 k2; do
     "$src/scripts/diffconfig" "$work/$variant/config" "$obj/.config" > "$run/output/$variant-to-k3.diff"
