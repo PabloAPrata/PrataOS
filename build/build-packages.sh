@@ -125,7 +125,10 @@ enter target /bin/bash -c '
 enter target emerge "${opts[@]}" "${target_bin[@]}" --emptytree --pretend @world "${target[@]}"
 build_sources target target "${target_bin[@]}" --emptytree @world "${target[@]}"
 enter target /bin/bash -c '
-    set -euo pipefail
+    set -eo pipefail
+    # personal-chroot starts with a clean PATH. Gentoo exports LLVM paths here.
+    source /etc/profile
+    set -u
     clang --version
     clang -march=znver3 /tmp/prata-toolchain.c -o /tmp/prata-toolchain
     /tmp/prata-toolchain
