@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${run:?Execute make preflight}"
-for cmd in capsh unshare mount chroot gpg gpgv tar rsync zstd dracut lsinitrd gcc g++ ld make bc flex bison readelf pahole xz patch \
-    cpuid2cpuflags grub-script-check grub-mkrescue mksquashfs unsquashfs xorriso depmod modinfo glib-compile-schemas; do
+for cmd in capsh unshare mount chroot gpg gpgv tar rsync zstd lsinitrd gcc g++ ld make bc flex bison readelf pahole xz patch \
+    cpuid2cpuflags mksquashfs unsquashfs xorriso depmod modinfo modprobe glib-compile-schemas python3 openssl systemctl objcopy ldconfig; do
     command -v "$cmd" >/dev/null || { echo "Ferramenta ausente: $cmd"; exit 1; }
 done
+if [[ ${SECURE_BOOT:-off} == off ]]; then
+    for cmd in grub-script-check grub-mkrescue; do
+        command -v "$cmd" >/dev/null || { echo "Ferramenta ausente: $cmd"; exit 1; }
+    done
+    [[ -n $(find /usr/share/catalyst -path '*/support/create-iso.sh' -type f -print -quit) ]]
+fi
 unshare --mount --pid --fork --kill-child --propagation private true
 unshare --net true
 [[ $(df -B1 --output=avail "$base" | tail -1) -ge $((180 * 1024**3)) ]] || {
@@ -19,6 +25,8 @@ unshare --net true
 [[ -f ${STAGE3:?Informe STAGE3} && -f $STAGE3.asc && -f ${GENTOO_KEYRING:?Informe GENTOO_KEYRING} ]]
 [[ -d ${GENTOO_REPO:?Informe GENTOO_REPO} && -d ${KERNEL_ARCHIVES:?Informe KERNEL_ARCHIVES} ]]
 inputs=$run/inputs
+case "${PRATA_NETWORK_POLICY:-fetch}" in fetch|offline) ;; *) exit 2 ;; esac
+printf '%s\n' "${PRATA_NETWORK_POLICY:-fetch}" > "$inputs/network-policy"
 printf '%s\n' "$COMMIT" > "$run/commit"
 snapshot=$(sed -n 's/^snapshot_commit=\([0-9a-f]\{40\}\)$/\1/p' manifests/gentoo-repository.lock)
 [[ $snapshot =~ ^[0-9a-f]{40}$ ]]
@@ -50,9 +58,41 @@ for kernel in k0 k1 k2; do
     cp --reflink=auto -- "$KERNEL_ARCHIVES/$kernel.tar.zst" "$inputs/"
 done
 bash build/secure-boot-inputs.sh
+if [[ -n ${PRATA_BINPKG_TRUST:-} ]]; then
+    trust=$(realpath -e -- "$PRATA_BINPKG_TRUST")
+    mkdir "$inputs/binpkg-trust"
+    [[ -f $trust/trustdb.gpg && ( -f $trust/pubring.kbx || -f $trust/pubring.gpg ) ]]
+    for file in pubring.gpg pubring.kbx trustdb.gpg; do
+        [[ ! -L $trust/$file ]]
+        [[ ! -f $trust/$file ]] || install -m600 -- "$trust/$file" "$inputs/binpkg-trust/$file"
+    done
+    (cd "$inputs/binpkg-trust"; sha256sum -- * > ../binpkg-trust.sha256)
+fi
+if [[ -n ${PRATA_EXTRA_TARGET_ATOMS:-} ]]; then
+    # Exact additional CPVs resolved in the approved reconstruction plan.
+    awk 'NF!=1 || $1 !~ /^=[[:alnum:]_+-]+\/[[:alnum:]_.+-]+-[0-9][[:alnum:]_.+-]*$/ {exit 1}
+         {print $1}' "$PRATA_EXTRA_TARGET_ATOMS" > "$inputs/extra-target-atoms"
+fi
+if [[ -n ${PRATA_DISTFILES_BUNDLE:-} ]]; then
+    bash build/import-personal-distfiles.sh "$PRATA_DISTFILES_BUNDLE"
+fi
+if [[ -n ${PRATA_REFERENCE_CANDIDATE:-} ]]; then
+    bash build/check-reference-inputs.sh "$PRATA_REFERENCE_CANDIDATE"
+fi
+{
+    uname -smr
+    for tool in gcc ld pahole zstd mksquashfs; do "$tool" --version | sed -n '1p'; done
+} > "$inputs/host-tools.txt"
 (
     cd "$inputs"
     sed 's#  artifacts/kernels/#  #' "$project/manifests/fase-04-kernels-sha256.txt" | sha256sum --strict -c -
     sha256sum stage3 stage3.asc gentoo.gpg release.gpg release-key cpu-flags nvidia-policy k3-experiment repository.sha256 k?.tar.zst secure-boot > SHA256SUMS
     if [[ $(cat secure-boot) == signed ]]; then sha256sum sb-* >> SHA256SUMS; fi
+    sha256sum host-tools.txt network-policy >> SHA256SUMS
+    for file in binpkg-trust.sha256 extra-target-atoms; do
+        [[ ! -f $file ]] || sha256sum "$file" >> SHA256SUMS
+    done
+    for file in reference-*-packages.tsv reference-world; do
+        [[ ! -f $file ]] || sha256sum "$file" >> SHA256SUMS
+    done
 )

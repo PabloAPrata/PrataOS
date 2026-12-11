@@ -3,6 +3,7 @@
 
 import argparse
 from pathlib import Path
+import re
 import struct
 import subprocess
 import tempfile
@@ -13,6 +14,20 @@ FORMATS = {".gz": ("gzip", "-n"), ".xz": ("xz", "--check=crc32"), ".zst": ("zstd
 
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
+
+
+def require_sha256(signature):
+    structure = run("openssl", "cms", "-cmsout", "-inform", "DER",
+                    "-in", signature, "-print", capture_output=True).stdout
+    # The single digest in SignedData and the single signer's digest must
+    # both be SHA-256. The kernel trailer and modinfo do not encode this.
+    for section, limit in ((b"digestAlgorithms:", b"encapContentInfo:"),
+                           (b"signerInfos:", b"signedAttrs:")):
+        _, found, remainder = structure.partition(section)
+        field, end, _ = remainder.partition(limit)
+        algorithms = re.findall(rb"^\s*algorithm:\s*(\S+)\s*\(", field, re.MULTILINE)
+        if not found or not end or algorithms != [b"sha256"]:
+            raise ValueError("CMS sem SHA-256 no SignedData ou no SignerInfo")
 
 
 def split_signature(data):
@@ -61,6 +76,7 @@ def main():
                 parser.error(f"Módulo sem assinatura: {module}")
             cms = scratch / "signature"
             cms.write_bytes(signature)
+            require_sha256(cms)
             run("openssl", "cms", "-verify", "-binary", "-inform", "DER",
                 "-in", cms, "-content", unsigned, "-certfile", args.certificate,
                 "-nointern", "-noverify", "-out", "/dev/null",

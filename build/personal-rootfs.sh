@@ -3,12 +3,22 @@ set -euo pipefail
 profile=default/linux/amd64/23.0/desktop/gnome/systemd
 inputs=${run:?}/inputs
 (cd "$inputs"; sha256sum --strict -c SHA256SUMS)
+(cd "$inputs/gentoo"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) |
+    sha256sum | cmp - "$inputs/repository.sha256"
+if [[ -d $inputs/distfiles ]]; then
+    gpgv --keyring "$inputs/release.gpg" "$inputs/distfiles.sha256.sig" "$inputs/distfiles.sha256"
+    (cd "$inputs/distfiles"; sha256sum --strict --quiet -c ../distfiles.sha256)
+fi
 awk -v profile="$profile" '$1=="amd64" && $2==profile && $3=="stable" {found=1} END{exit !found}' "$inputs/gentoo/profiles/profiles.desc"
 mkdir "$run/roots"
 for tree in target live replay recovery; do
     root="$run/roots/$tree"
     mkdir "$root"
     tar --numeric-owner --xattrs --xattrs-include='*' -xpf "$inputs/stage3" -C "$root"
+    if [[ $tree != replay && -d $inputs/distfiles ]]; then
+        install -d "$root/var/cache/distfiles"
+        cp --reflink=auto -- "$inputs/distfiles/."/* "$root/var/cache/distfiles/"
+    fi
     mkdir -p "$root/var/db/repos/gentoo"
     cp -a --reflink=auto "$inputs/gentoo/." "$root/var/db/repos/gentoo/"
     ln -sfn "/var/db/repos/gentoo/profiles/$profile" "$root/etc/portage/make.profile"

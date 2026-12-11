@@ -9,7 +9,11 @@ install -Dm755 apps/prata-gaming-mode/prata-game "$target/usr/bin/prata-game"
 install -Dm644 config/systemd/user/prata-game.service "$target/usr/lib/systemd/user/prata-game.service"
 install -Dm644 config/dracut/10-prata.conf "$target/etc/dracut.conf.d/10-prata.conf"
 mkdir -p "$target/etc/default"
-cat config/boot/10-prata-grub.cfg >> "$target/etc/default/grub"
+grub=$target/etc/default/grub
+touch "$grub"
+if ! cmp -s config/boot/10-prata-grub.cfg <(tail -n "$(wc -l < config/boot/10-prata-grub.cfg)" "$grub"); then
+    cat config/boot/10-prata-grub.cfg >> "$grub"
+fi
 install -Dm644 config/network/NetworkManager.conf "$target/etc/NetworkManager/conf.d/10-resolved.conf"
 install -Dm644 config/systemd/journal.conf "$target/etc/systemd/journald.conf.d/10-limits.conf"
 install -Dm644 "$run/kernel/k0.release" "$target/usr/share/prata/k0.release"
@@ -31,7 +35,10 @@ for tree in target live recovery; do
     sed -i -E '/^[[:space:]]*#?[[:space:]]*pt_BR\.UTF-8[[:space:]]/d' "$root/etc/locale.gen"
     printf 'pt_BR.UTF-8 UTF-8\n' >> "$root/etc/locale.gen"
     ln -sfn /usr/share/zoneinfo/America/Sao_Paulo "$root/etc/localtime"
-    bash build/personal-chroot.sh offline "$root" locale-gen
+    bash build/personal-chroot.sh offline "$root" bash -s < build/stage4-localedef.sh
+done
+for tree in target live recovery; do
+    bash build/personal-chroot.sh offline "$run/roots/$tree" bash -s -- --verify < build/stage4-localedef.sh
 done
 for tree in target live; do
     root=$run/roots/$tree
@@ -63,7 +70,7 @@ bash build/personal-chroot.sh offline "$target" visudo -cf /etc/sudoers
 
 for name in k0 k3; do
     read -r release < "$run/kernel/$name.release"
-    bash build/personal-chroot.sh offline "$target" dracut --force --no-hostonly \
+    bash build/personal-dracut.sh "$target" --force --no-hostonly \
         --no-hostonly-cmdline --early-microcode --compress zstd --add btrfs \
         --kver "$release" "/boot/initramfs-$release.img"
     lsinitrd "$target/boot/initramfs-$release.img" > "$output/$name-initramfs.list"
@@ -82,7 +89,7 @@ tar -C "$run/kernel/payload" -cf - . | zstd -T2 -o "$output/k3.tar.zst"
 mv "$target/var/cache/binpkgs" "$output/binpkgs"
 for tree in target live recovery; do
     root=$run/roots/$tree
-    for path in var/cache/distfiles var/cache/binpkgs var/tmp/portage var/lib/portage/elog etc/portage/gnupg; do
+    for path in var/cache/distfiles var/cache/binpkgs var/cache/binhost var/cache/binpkgs-target var/tmp/portage var/lib/portage/elog etc/portage/gnupg; do
         [[ -d $root/$path ]] || continue
         [[ -d $run/package-cache/$tree ]] || mkdir -p "$run/package-cache/$tree"
         mv "$root/$path" "$run/package-cache/$tree/${path##*/}"
@@ -99,3 +106,7 @@ mksquashfs "$target" "$output/target.squashfs" -noappend -comp zstd -processors 
     cat "$target/etc/prata-profile" "$target/etc/portage/make.conf"
 } > "$output/build.txt"
 cp "$run/inputs/SHA256SUMS" "$output/inputs.sha256"
+install -m644 "$run/inputs/host-tools.txt" "$output/host-tools.txt"
+if [[ -f $run/inputs/distfiles.sha256 ]]; then
+    install -m644 "$run/inputs/distfiles.sha256" "$output/input-distfiles.sha256"
+fi

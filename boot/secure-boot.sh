@@ -17,11 +17,16 @@ verify_efi() {
     sbverify --cert "$1" "$2"
 }
 
-sign_efi() {
+sign_efi() (
     local cert=$1 key=$2 input=$3 output=$4
-    sbsign --cert "$cert" --key "$key" --output "$output" "$input"
-    verify_efi "$cert" "$output"
-}
+    local staged
+    staged=$(mktemp "${output%/*}/.prata-efi.XXXXXXXX")
+    trap 'rm -f -- "$staged"' EXIT
+    sbsign --cert "$cert" --key "$key" --output "$staged" "$input" || return
+    verify_efi "$cert" "$staged" || return
+    chmod 0644 "$staged"
+    mv -fT -- "$staged" "$output"
+)
 
 build_uki() {
     local stub=$1 kernel=$2 initrd=$3 release=$4 cmdline=$5 output=$6

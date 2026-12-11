@@ -18,7 +18,7 @@ hash=$(sed -n 's/^Root hash:[[:space:]]*//p' "$work/verity.txt")
 [[ $hash =~ ^[a-f0-9]{64}$ ]]
 veritysetup verify "$tree/LiveOS/squashfs.img" "$tree/LiveOS/squashfs.verity" "$hash"
 cp -a config/dracut/95prata-verity "$root/usr/lib/dracut/modules.d/"
-bash build/personal-chroot.sh offline "$root" dracut --force --no-hostonly --no-hostonly-cmdline \
+bash build/personal-dracut.sh "$root" --force --no-hostonly --no-hostonly-cmdline \
     --early-microcode --compress zstd --add 'prata-verity btrfs' \
     --add-drivers 'isofs squashfs loop overlay sr_mod ahci usb-storage uas xhci_pci' \
     --kver "$release" /boot/prata-secure-initramfs.img

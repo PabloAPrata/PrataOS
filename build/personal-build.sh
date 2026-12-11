@@ -33,6 +33,10 @@ else
     [[ $(cat "$run/commit") == "$COMMIT" ]] || die 'RUN pertence a outro COMMIT.'
 fi
 export run
+source build/phase-checkpoint.sh
+if [[ $action != preflight && -f $run/preflight.ok ]]; then
+    (cd "$run/inputs"; sha256sum --strict --quiet -c SHA256SUMS)
+fi
 case "$action" in
     release) phases=(preflight rootfs packages kernel stage4 iso test) ;;
     *) phases=("$action") ;;
@@ -49,10 +53,23 @@ for phase in "${phases[@]}"; do
     esac
     [[ ! -e $run/$phase.ok ]] || continue
     [[ -z $prerequisite || -e $run/$prerequisite.ok ]] || die "Execute $prerequisite primeiro."
-    [[ ! -e $run/logs/$phase.log ]] || die "Fase $phase interrompida. Preserve o log e inicie outra execução."
     if [[ $phase != preflight ]]; then
         [[ $(df -B1 --output=avail "$base" | tail -1) -ge $((40 * 1024**3)) ]] || die 'Margem de 40 GiB insuficiente.'
     fi
+    if [[ -e $run/logs/$phase.log ]]; then
+        [[ ${PRATA_RETRY_PHASE:-} == "$phase" ]] || die "Fase $phase interrompida. Consulte o log e o procedimento de retomada."
+        case "$phase" in
+            packages|kernel|test) ;;
+            stage4|iso) prata_checkpoint_restore "$phase" ;;
+            *) die "Retomada automática indisponível para $phase." ;;
+        esac
+        history=$(mktemp -d "$run/logs/$phase-attempt.XXXXXXXX")
+        mv -- "$run/logs/$phase.log" "$history/"
+    fi
+    case "$phase" in
+        stage4) prata_checkpoint_save stage4 roots/{target,live,recovery} kernel/payload output package-cache ;;
+        iso) prata_checkpoint_save iso roots/{live,recovery} output media ;;
+    esac
     args=()
     if [[ $phase == plan-packages ]]; then args=(--plan-only); fi
     bash "build/$script" "${args[@]}" 2>&1 | tee "$run/logs/$phase.log"

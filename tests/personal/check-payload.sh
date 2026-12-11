@@ -24,6 +24,8 @@ seed=$dir/live-seed
 test_run=$dir/run
 mkdir -p "$seed/binpkgs/fixtures" "$test_run/inputs" "$test_run/output" "$test_run/roots/live/etc/portage"
 cp "$dir/test.gpg" "$test_run/inputs/release.gpg"
+gpg --batch --homedir "$dir/keys" --with-colons --list-keys |
+    awk -F: '$1=="fpr" && !seen++ {print $10} END{exit !seen}' > "$test_run/inputs/release-key"
 printf 'signed\n' > "$test_run/inputs/secure-boot"
 snapshot=$(sed -n 's/^snapshot_commit=//p' manifests/gentoo-repository.lock)
 printf 'COMMON_FLAGS="-O2 -pipe"\n' > "$test_run/roots/live/etc/portage/make.conf"

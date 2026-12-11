@@ -33,9 +33,13 @@ if [[ $variant == k3 ]]; then
         args+=(--omit-drivers nouveau --force-drivers 'nvidia nvidia_modeset nvidia_drm nvidia_uvm')
     fi
 fi
-dracut --force --no-hostonly-cmdline --early-microcode --compress zstd --add 'btrfs systemd' \
+DRACUT_LDCONFIG=/usr/libexec/prata-ldconfig dracut \
+    --force --no-hostonly-cmdline --early-microcode --compress zstd --add 'btrfs systemd' \
     --install '/usr/lib/systemd/system-generators/systemd-gpt-auto-generator' \
-    --kver "$release" "${args[@]}" "$work/initrd"
+    --kver "$release" "${args[@]}" "$work/initrd" 2>&1 | tee "$work/dracut.log"
+if grep -Eq 'ldconfig exited ungracefully|ldconfig: need absolute file name' "$work/dracut.log"; then
+    die 'Dracut falhou ao preparar o cache de bibliotecas.'
+fi
 build_uki "$files/sb-stub.efi" "$kernel" "$work/initrd" "$release" "$(installed_cmdline "$variant")" "$work/unsigned.efi"
 sign_efi "$cert" "$key" "$work/unsigned.efi" "$work/signed.efi"
 current=$esp/EFI/PrataOS/$variant.efi

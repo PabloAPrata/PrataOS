@@ -56,7 +56,7 @@ for edition in live recovery; do
     tree=$run/media/$edition
     install -d "$tree/boot/grub" "$tree/LiveOS"
     install -m644 "$root/boot/vmlinuz-$release" "$tree/boot/vmlinuz"
-    bash build/personal-chroot.sh offline "$root" dracut --force --no-hostonly --no-hostonly-cmdline \
+    bash build/personal-dracut.sh "$root" --force --no-hostonly --no-hostonly-cmdline \
         --early-microcode --compress zstd --add 'dmsquash-live btrfs' \
         --add-drivers 'isofs squashfs loop overlay sr_mod ahci usb-storage uas xhci_pci' \
         --kver "$release" /boot/prata-live-initramfs.img

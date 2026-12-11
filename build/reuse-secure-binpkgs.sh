@@ -11,7 +11,9 @@ config=$run/roots/$tree/etc/portage/make.conf
 destination=$run/roots/$tree/var/cache/binpkgs
 {
     cd "$previous"
-    gpgv --keyring "$inputs/release.gpg" SHA256SUMS.sig SHA256SUMS
+    key=$(cat "$inputs/release-key")
+    gpgv --status-fd 1 --keyring "$inputs/release.gpg" SHA256SUMS.sig SHA256SUMS |
+        awk -v key="${key^^}" '$2=="VALIDSIG" && ($3==key || $NF==key) {ok=1} END {exit !ok}'
     awk '$2 == "./build.txt" {print; count++} END {exit count != 1}' SHA256SUMS |
         sha256sum --strict -c - >&2
     snapshot=$(sed -n 's/^snapshot_commit=//p' "$project/manifests/gentoo-repository.lock")
@@ -54,3 +56,6 @@ destination=$run/roots/$tree/var/cache/binpkgs
     done < SHA256SUMS
     [[ $found == 1 ]] || die "Nenhum GPKG autenticado no candidato anterior."
 } > "$run/output/reused-$tree-binpkgs.txt"
+cp -- "$previous/SHA256SUMS" "$run/output/reused-$tree-source.sha256"
+cp -- "$previous/SHA256SUMS.sig" "$run/output/reused-$tree-source.sha256.sig"
+cp -- "$previous/build.txt" "$run/output/reused-$tree-source-build.txt"

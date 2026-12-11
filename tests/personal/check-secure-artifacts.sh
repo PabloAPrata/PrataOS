@@ -42,6 +42,25 @@ if python3 boot/module-sign.py "$work/modules" "$work/foreign.pem" 2>/dev/null; 
     echo 'Verificador de módulos aceitou um certificado diferente.' >&2
     exit 1
 fi
+openssl cms -sign -binary -in "$work/module" -signer "$work/accepted.pem" -inkey "$work/accepted.key" \
+    -md sha512 -nocerts -noattr -outform DER -out "$work/other-digest"
+python3 - "$work" <<'PY'
+from pathlib import Path
+import gzip
+import struct
+import sys
+
+work = Path(sys.argv[1])
+signature = (work / "other-digest").read_bytes()
+trailer = struct.pack(">8sI", b"\0\0\x02" + b"\0" * 5, len(signature))
+(work / "modules/fixture.ko.gz").write_bytes(gzip.compress(
+    (work / "module").read_bytes() + signature + trailer + b"~Module signature appended~\n"
+))
+PY
+if python3 boot/module-sign.py "$work/modules" "$work/accepted.pem" 2>/dev/null; then
+    echo 'Verificador de módulos aceitou CMS sem SHA-256.' >&2
+    exit 1
+fi
 cp "$work/bad.ko.gz" "$work/modules/fixture.ko.gz"
 if python3 boot/module-sign.py "$work/modules" "$work/accepted.pem" 2>/dev/null; then
     echo 'Verificador de módulos aceitou um módulo alterado.' >&2

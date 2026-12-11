@@ -17,7 +17,9 @@ for type in EFI MODULE; do
     openssl x509 -in "${!cert_var:?Certificado PEM obrigatório}" -out "$cert"
     key=$(private_key "${!key_var:?Chave PEM obrigatória}" "$base")
     [[ $key != "$project/"* ]] || die "Chave dentro do checkout."
-    cmp <(openssl pkey -in "$key" -passin pass: -pubout) <(openssl x509 -in "$cert" -pubkey -noout)
+    key_pub=$(openssl pkey -in "$key" -passin pass: -pubout)
+    cert_pub=$(openssl x509 -in "$cert" -pubkey -noout)
+    [[ -n $key_pub && $key_pub == "$cert_pub" ]] || die "Chave e certificado não correspondem: $type"
 done
 if cmp -s <(openssl x509 -in "$inputs/sb-efi.pem" -pubkey -noout) \
     <(openssl x509 -in "$inputs/sb-module.pem" -pubkey -noout); then

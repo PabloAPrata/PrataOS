@@ -15,10 +15,15 @@
 *.vmss
 *.vmsn
 *.nvram
+*.qcow2
+*.fd
+*.efi
+*.squashfs
 *.lck
 
 # Pacotes binários e imagens Stage 4
 *.gpkg.tar
+*.tar.gpg
 *.tbz2
 *-stage4.tar.zst
 
@@ -53,6 +58,7 @@ __pycache__/
 *.bak
 *.pid
 .cache/
+.worktrees/
 .tmp/
 tmp/
 
@@ -60,6 +66,12 @@ tmp/
 .env
 .env.*
 !.env.example
+build.env
+signing.env
+prata-signing*/
+private-signing*/
+*.kbx
+trustdb.gpg
 *.key
 *.pem
 *.p12
@@ -82,8 +94,3 @@ Desktop.ini
 .DS_Store
 *~
 /PrataOS.zip
-
-# Local Secure Boot signing material belongs outside the checkout.
-*.key
-*.pfx
-*.p12

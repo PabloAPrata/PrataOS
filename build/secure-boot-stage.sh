@@ -11,6 +11,7 @@ install -d "$bootdir"
 install -m644 "$inputs"/sb-{efi,module}.pem "$inputs/sb-stub.efi" "$bootdir/"
 install -Dm644 boot/secure-boot.sh "$target/usr/lib/prata/secure-boot.sh"
 install -Dm755 boot/module-sign.py "$target/usr/libexec/prata-module-sign"
+install -Dm755 boot/prata-ldconfig.sh "$target/usr/libexec/prata-ldconfig"
 install -Dm755 boot/configure-windows.sh "$target/usr/sbin/prata-configure-windows"
 install -Dm644 boot/refind-windows.awk "$bootdir/refind-windows.awk"
 install -Dm755 boot/update-uki.sh "$target/usr/libexec/prata-update-uki"
@@ -23,7 +24,7 @@ for name in k0 k3; do
     if [[ $name == k3 && $(cat "$inputs/nvidia-policy") == private ]]; then
         drivers=(--omit-drivers nouveau --force-drivers 'nvidia nvidia_modeset nvidia_drm nvidia_uvm')
     fi
-    bash build/personal-chroot.sh offline "$target" dracut --force --no-hostonly --no-hostonly-cmdline \
+    bash build/personal-dracut.sh "$target" --force --no-hostonly --no-hostonly-cmdline \
         --early-microcode --compress zstd --add 'btrfs systemd' \
         --install '/usr/lib/systemd/system-generators/systemd-gpt-auto-generator' \
         --kver "$release" "${drivers[@]}" "${initrd#"$target"}"

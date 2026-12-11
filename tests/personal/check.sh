@@ -4,3 +4,4 @@ cd "$(dirname -- "$0")/../.."
 find boot build config/dracut installer tests/personal -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
 python3 -m unittest discover -s tests/personal -p 'test_*.py'
 bash tests/personal/check-payload.sh
+bash tests/personal/check-build-recovery.sh
