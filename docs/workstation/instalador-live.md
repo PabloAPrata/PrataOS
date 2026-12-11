@@ -24,7 +24,7 @@ O modo GRUB2 procura uma configuração antes de iniciar o kernel. A mídia assi
 
 ## Candidata derivada e homologação
 
-A partir do checkout limpo desta revisão, execute no terminal nativo como root **após autorização**, com as ferramentas EFI autenticadas no PATH e o ambiente privado original restaurado em tmpfs:
+Use o [procedimento nativo de homologação](qa-instalador-nativo.md) para restaurar temporariamente as chaves originais, reempacotar e preparar os ensaios. A partir do checkout limpo desta revisão, execute no terminal nativo como root **após autorização**, com as ferramentas EFI autenticadas no PATH e o ambiente privado original restaurado em tmpfs:
 
 ```bash
 export BUILD_ROOT=/mnt/prata-build

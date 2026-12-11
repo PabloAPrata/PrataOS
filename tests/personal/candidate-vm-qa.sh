@@ -2,15 +2,26 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/candidate-common.sh"
 check_destination
-mode=${1:?Use prepare, live, recovery, install, install-dual, check-dual, k3, k0, revoked, tampered, capture, record-console ou report}
+mode=${1:?Use prepare, live, recovery, install, install-dual, check-dual, ventoy-setup, ventoy-trust, ventoy, ventoy-tampered, verity-tampered, k3, k0, revoked, tampered, capture, record-console, record-negative ou report}
 shift
 ovmf=$(realpath -e -- "${OVMF_CODE:-/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.fd}")
 project=$(realpath -e -- "$ops/../..")
+corrupt_first_byte() {
+    python3 - "$1" <<'PYCODE'
+import sys
+with open(sys.argv[1], "r+b") as image:
+    first = image.read(1)
+    if not first:
+        raise SystemExit("Fixture vazia")
+    image.seek(0)
+    image.write(bytes([first[0] ^ 1]))
+PYCODE
+}
 if [[ $mode == prepare ]]; then
     [[ ( $# -ge 1 && $# -le 3 ) && $1 =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]] || fail 'Uso: candidate-vm-qa.sh prepare RUN [TOOLS_ROOT] [CANDIDATE]'
     id=$1
     sbverify=$(qa_sbverify "${2:-}")
-    for tool in qemu-system-x86_64 qemu-img xorriso mcopy veritysetup objcopy python3 unsquashfs; do
+    for tool in qemu-system-x86_64 qemu-img xorriso mcopy mmd mkfs.vfat veritysetup objcopy python3 unsquashfs; do
         command -v "$tool" >/dev/null || fail "Ferramenta ausente: $tool"
     done
     [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]] || fail 'KVM indisponível.'
@@ -26,6 +37,11 @@ if [[ $mode == prepare ]]; then
     cp "$ops/qa-guest.sh" "$qa/run" "$cert" "$helper/"
     mv "$helper/sb-efi.pem" "$helper/secure-boot-db.pem"
     cp "$run/kernel/"{k0,k3}.release "$helper/"
+    derived=no
+    if [[ $candidate != "$destination/candidates/$id" ]]; then
+        derived=yes
+        cp "$candidate/proveniencia.txt" "$helper/installer-revision"
+    fi
     for edition in live recovery; do
         work=$qa/extract/$edition
         mkdir "$work"
@@ -39,21 +55,44 @@ if [[ $mode == prepare ]]; then
         [[ $hash =~ ^[0-9a-f]{64}$ ]]
         printf '%s\n' "$hash" > "$helper/$edition.root-hash"
         veritysetup verify "$work/data" "$work/tree" "$hash"
+        if [[ $derived == yes && $edition == live ]]; then
+            payload=$work/payload
+            mkdir "$payload"
+            for file in SHA256SUMS SHA256SUMS.sig; do
+                unsquashfs -cat "$work/data" "opt/prataos/payload/$file" > "$payload/$file"
+            done
+            # The repackage step compared this exact Target to the nested payload.
+            cp --reflink=auto "$candidate/target.squashfs" "$payload/"
+            bash "$project/installer/verify-payload.sh" "$payload" "$run/inputs/release.gpg" \
+                > "$qa/payload-positive.log" 2>&1
+            corrupt_first_byte "$payload/target.squashfs"
+            if bash "$project/installer/verify-payload.sh" "$payload" "$run/inputs/release.gpg" \
+                > "$qa/payload-negative.log" 2>&1; then
+                fail 'Verificador aceitou o payload Target adulterado.'
+            fi
+            grep -Fx 'target.squashfs: FAILED' "$qa/payload-negative.log"
+            rm -- "$payload/target.squashfs"
+        fi
         # Corrupt one byte in a disposable extraction, then require a verity mismatch.
-        python3 - "$work/data" <<'PY'
-import sys
-with open(sys.argv[1], "r+b") as image:
-    first = image.read(1)
-    if not first:
-        raise SystemExit("empty dm-verity fixture")
-    image.seek(0)
-    image.write(bytes([first[0] ^ 1]))
-PY
+        corrupt_first_byte "$work/data"
         if LC_ALL=C veritysetup verify "$work/data" "$work/tree" "$hash" > "$qa/$edition-verity-negative.log" 2>&1; then
             fail "dm-verity aceitou $edition adulterado."
         fi
         grep -Eiq 'verification failed|verification of data area failed' "$qa/$edition-verity-negative.log"
-        rm -- "$work/data" "$work/tree" "$work/objcopy.efi"
+        if [[ $derived == yes && $edition == live ]]; then
+            # Keep the genuine signed UKI and the original verity tree on an
+            # ISO whose Live SquashFS has one changed byte.
+            mkdir -p "$work/negative/LiveOS"
+            mv -- "$work/data" "$work/negative/LiveOS/squashfs.img"
+            mv -- "$work/tree" "$work/negative/LiveOS/squashfs.verity"
+            bash "$project/build/pack-secure-iso.sh" "$work/negative" PRATA_LIVE \
+                "$work/BOOTX64.EFI" "$qa/verity-tampered.iso"
+            sha256sum -- "$qa/verity-tampered.iso" >> "$qa/inputs.sha256"
+            rm -- "$work/negative/LiveOS/"{squashfs.img,squashfs.verity}
+        else
+            rm -- "$work/data" "$work/tree"
+        fi
+        rm -- "$work/objcopy.efi"
     done
     # Create valid FAT media that differs only in signed .osrel content.
     work=$qa/extract/live
@@ -94,6 +133,15 @@ PY
     done
     (cd "$qa/esp"; sha256sum EFI/BOOT/BOOTX64.EFI EFI/PrataOS/{k0,k3}.efi) > "$helper/installed.sha256"
     xorriso -as mkisofs -quiet -V PRATA_QA_HELPER -R -o "$qa/helper.iso" "$helper"
+    if [[ $derived == yes ]]; then
+        # Replace only the ESP in a copy. Replaying the layout with xorriso
+        # can produce overlapping GPT partitions on this specific hybrid ISO.
+        bash "$ops/qa-replace-esp.sh" "$candidate/prata-personal-live.iso" \
+            "$qa/tampered.fat" "$qa/ventoy-tampered.iso"
+        xorriso -osirrox on -indev "$qa/ventoy-tampered.iso" -extract /boot/efi.img "$work/ventoy-readback.fat"
+        cmp "$qa/tampered.fat" "$work/ventoy-readback.fat"
+        sha256sum -- "$qa/ventoy-tampered.iso" >> "$qa/inputs.sha256"
+    fi
     sha256sum -- "$qa/"{helper.iso,tampered.fat,trusted-vars.fd,revoked-vars.fd} >> "$qa/inputs.sha256"
     printf '%s\n' "$ovmf" > "$qa/ovmf-code"
     touch "$qa/prepared.ok"
@@ -107,6 +155,28 @@ shift
     $(stat -c '%u:%a' "$qa") == 0:700 && -f $qa/prepared.ok ]] || fail 'QA_ROOT inválido.'
 id=$(cat "$qa/run")
 [[ $id =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]]
+if [[ $mode == ventoy-trust ]]; then
+    [[ $# == 1 && -s $qa/ventoy-setup/usb.sha256 && -f $1 ]]
+    exec 9>"$qa/vm.lock"
+    flock -xn 9 || fail 'Encerre a VM antes de preparar as variáveis.'
+    [[ ! -e $qa/ventoy-vars.fd ]]
+    cp -- "$1" "$qa/microsoft-uefi-ca-2023.cer"
+    ca=$qa/microsoft-uefi-ca-2023.cer
+    openssl x509 -inform DER -in "$ca" -noout -subject -nameopt RFC2253 |
+        grep -Eq '(^subject=|,)CN=Microsoft UEFI CA 2023(,|$)' ||
+        fail 'Informe o certificado DER oficial Microsoft UEFI CA 2023 para aplicações de terceiros.'
+    fingerprint=$(openssl x509 -inform DER -in "$ca" -noout -fingerprint -sha1)
+    [[ ${fingerprint#*=} == "B5:EE:B4:A6:70:60:48:07:3F:0E:D2:96:E7:F5:80:A7:90:B5:9E:AA" ]] ||
+        fail 'Fingerprint publicado pela Microsoft diverge.'
+    vars=${OVMF_VARS:-/usr/share/edk2/OvmfX64/OVMF_VARS.fd}
+    sha256sum --strict --quiet -c "$qa/inputs.sha256"
+    awk -v vars="$(realpath -e "$vars")" '$2==vars {found=1} END {exit !found}' "$qa/inputs.sha256"
+    python3 "$ops/ovmf-vars.py" "$vars" "$qa/ventoy-vars.fd" "$qa/platform.cer" \
+        "$qa/prata.cer" "$qa/revoked.cer" "$qa/microsoft-uefi-ca-2023.cer"
+    sha256sum -- "$qa/"{ventoy-vars.fd,microsoft-uefi-ca-2023.cer} >> "$qa/inputs.sha256"
+    printf 'Confiança adicional gravada somente no arquivo OVMF %s\n' "$qa/ventoy-vars.fd"
+    exit
+fi
 if [[ $mode == check-dual ]]; then
     [[ $# == 1 && ( $1 == unchanged || $1 == installed ) ]]
     exec 9>"$qa/vm.lock"
@@ -151,34 +221,81 @@ if [[ $mode == report ]]; then
                 fail "Evidência de armazenamento dual boot pendente: $proof"
         done
     fi
+    if [[ -f $qa/helper/installer-revision ]]; then
+        for case in verity-tampered ventoy-tampered; do
+            grep -Fx "PRATA_QA_REJEITADO $id $case" "$qa/$case/result"
+            sha256sum --strict -c "$qa/$case/console-review.sha256"
+        done
+        [[ -s $qa/install/summary.ppm && -s $qa/install-dual/summary.ppm &&
+            -s $qa/install-dual/calamares.ppm && -s $qa/k3/keyboard.ppm && -s $qa/ventoy/evidence.ppm ]]
+        for review in "$qa/k3/keyboard-review.sha256" "$qa/ventoy/console-review.sha256"; do
+            if [[ -s $review ]]; then sha256sum --strict -c "$review"; fi
+        done
+        grep -Fx 'PRATA QA OK KEYBOARD' "$qa/k3/keyboard.txt"
+        grep -Fx 'PRATA QA OK VENTOY' "$qa/ventoy/console.txt"
+        grep -Fx 'target.squashfs: FAILED' "$qa/payload-negative.log"
+        sha256sum --strict --quiet -c "$qa/inputs.sha256"
+    fi
     printf 'QA_VM_EVIDENCIAS=OK QA_ROOT=%s\n' "$qa"
     exit
 fi
+console_paths() {
+    local case=$1
+    console=''
+    case "$case" in
+        calamares) case_dir=$qa/install; screenshot=$case_dir/calamares.ppm ;;
+        summary) case_dir=$qa/install; screenshot=$case_dir/summary.ppm ;;
+        dual-summary) case_dir=$qa/install-dual; screenshot=$case_dir/summary.ppm ;;
+        dual-calamares) case_dir=$qa/install-dual; screenshot=$case_dir/calamares.ppm ;;
+        k0|k3) case_dir=$qa/$case; screenshot=$case_dir/refind.ppm ;;
+        keyboard)
+            case_dir=$qa/k3
+            screenshot=$case_dir/keyboard.ppm
+            console=$case_dir/keyboard
+            ;;
+        live|install|ventoy)
+            case_dir=$qa/$case
+            screenshot=$case_dir/evidence.ppm
+            console=$case_dir/console
+            ;;
+        revoked|tampered|verity-tampered|ventoy-tampered)
+            case_dir=$qa/$case
+            screenshot=$case_dir/rejection.ppm
+            ;;
+        *) fail "Captura inválida: $case" ;;
+    esac
+}
 if [[ $mode == record-console ]]; then
-    [[ $# == 1 && ( $1 == live || $1 == install ) && -t 0 ]]
-    case_dir=$qa/$1
-    [[ -s $case_dir/evidence.ppm ]] || fail 'Capture primeiro a tela do terminal da VM.'
+    [[ $# == 1 && -t 0 ]]
+    console_paths "$1"
+    [[ -n $console && -s $screenshot ]] || fail 'Capture primeiro a tela do terminal da VM.'
     expected="PRATA QA OK ${1^^}"
-    printf 'Confira o marcador na captura %s. Digite a linha exibida: ' "$case_dir/evidence.ppm"
+    printf 'Confira o marcador na captura %s. Digite a linha exibida: ' "$screenshot"
     IFS= read -r observed
     [[ $observed == "$expected" ]] || fail 'A captura ainda não foi aprovada.'
-    sha256sum -- "$case_dir/evidence.ppm" > "$case_dir/console-review.sha256"
-    printf '%s\n' "$observed" > "$case_dir/console.txt"
+    sha256sum -- "$screenshot" > "$console-review.sha256"
+    printf '%s\n' "$observed" > "$console.txt"
+    exit
+fi
+if [[ $mode == record-negative ]]; then
+    [[ $# == 1 && -t 0 ]]
+    console_paths "$1"
+    [[ $screenshot == */rejection.ppm && -s $screenshot ]] || fail 'Capture a rejeição na tela da VM.'
+    printf 'Transcreva a mensagem de rejeição exibida na captura %s: ' "$screenshot"
+    IFS= read -r observed
+    pattern='security violation|access denied|verification failed|bad shim signature'
+    if [[ $1 == verity-tampered ]]; then
+        pattern='dm[- ]verity.*(corrupt|fail)|device-mapper: verity.*(corrupt|fail)'
+    fi
+    grep -Eiq "$pattern" <<< "$observed" || fail 'A mensagem não comprova rejeição criptográfica.'
+    printf '%s\n' "$observed" > "$case_dir/rejection.txt"
+    sha256sum -- "$screenshot" "$case_dir/rejection.txt" > "$case_dir/console-review.sha256"
+    printf 'PRATA_QA_REJEITADO %s %s\n' "$id" "$1" | tee "$case_dir/result"
     exit
 fi
 if [[ $mode == capture ]]; then
-    [[ $# == 1 && ( $1 == k3 || $1 == k0 || $1 == live || $1 == install || $1 == calamares ) ]]
-    if [[ $1 == calamares ]]; then
-        case_dir=$qa/install
-    else
-        case_dir=$qa/$1
-    fi
-    screenshot=$case_dir/refind.ppm
-    if [[ $1 == live || $1 == install ]]; then
-        screenshot=$case_dir/evidence.ppm
-    elif [[ $1 == calamares ]]; then
-        screenshot=$case_dir/calamares.ppm
-    fi
+    [[ $# == 1 ]]
+    console_paths "$1"
     python3 - "$case_dir" "$screenshot" <<'PY'
 from pathlib import Path
 import json
@@ -207,20 +324,30 @@ with socket.socket(socket.AF_UNIX) as qmp:
                 if "return" in response:
                     break
 PY
-    if [[ $1 == live || $1 == install ]]; then
-        rm -f -- "$case_dir/console.txt" "$case_dir/console-review.sha256"
+    if [[ -n $console ]]; then
+        rm -f -- "$console.txt" "$console-review.sha256"
         if command -v tesseract >/dev/null &&
-            tesseract "$screenshot" "$case_dir/console" -l eng --psm 11 &&
-            grep -Fxi "PRATA QA OK ${1^^}" "$case_dir/console.txt"; then
+            tesseract "$screenshot" "$console" -l eng --psm 11 &&
+            grep -Fxi "PRATA QA OK ${1^^}" "$console.txt"; then
+            printf 'PRATA QA OK %s\n' "${1^^}" > "$console.txt"
             printf 'Marcador reconhecido por OCR.\n'
         else
-            rm -f -- "$case_dir/console.txt"
+            rm -f -- "$console.txt"
             printf 'Captura salva em %s. Confira-a com record-console.\n' "$screenshot"
         fi
     fi
     exit
 fi
-[[ $# == 1 ]] || fail 'Informe o diretório local para o console VNC.'
+ventoy_archive=''
+if [[ $mode == ventoy-setup ]]; then
+    [[ $# == 2 && -f $2 && -f $qa/ventoy-tampered.iso ]] ||
+        fail 'Uso: ventoy-setup QA_ROOT DIRETORIO_VNC VENTOY_LINUX_TAR'
+    ventoy_archive=$(realpath -e -- "$2")
+    printf '%s  %s\n' 7eaa775fc5ecaef75ee81b5f0e98c976560db8e1d4032190ea8d70144da1e4a9 \
+        "$ventoy_archive" | sha256sum --strict -c -
+else
+    [[ $# == 1 ]] || fail 'Informe o diretório local para o console VNC.'
+fi
 viewer=$(realpath -e -- "$1")
 [[ ${SUDO_UID:-} =~ ^[1-9][0-9]*$ && $viewer == /run/user/"$SUDO_UID"/prata-qa.* &&
     ${viewer#/run/user/"$SUDO_UID"/} != */* && $(stat -c '%u:%a' "$viewer") == "$SUDO_UID:700" ]] ||
@@ -242,9 +369,9 @@ template=trusted
 media=()
 disk=()
 case "$mode" in
-    live|recovery|install|install-dual|revoked)
+    live|recovery|install|install-dual|revoked|ventoy-setup)
         edition=$mode
-        [[ $mode == recovery ]] || edition=live
+        case "$mode" in recovery|ventoy-setup) edition=recovery ;; *) edition=live ;; esac
         iso=$candidate/prata-personal-$edition.iso
         (cd "$candidate"
             awk -v name="./prata-personal-$edition.iso" '$2==name {print; ++n} END{exit n!=1}' SHA256SUMS |
@@ -252,6 +379,19 @@ case "$mode" in
         media=(-drive "if=none,id=livecd,media=cdrom,format=raw,readonly=on,file=$iso"
             -device ide-cd,bus=qa-ahci.0,drive=livecd,bootindex=1)
         [[ $mode != revoked ]] || template=revoked
+        ;;
+    ventoy|ventoy-tampered)
+        sha256sum --strict --quiet -c "$qa/ventoy-setup/usb.sha256"
+        [[ -f $qa/ventoy-vars.fd ]]
+        template=ventoy
+        disk=(-device qemu-xhci,id=usb3
+            -drive "if=none,id=vtoy,format=qcow2,readonly=on,file=$qa/ventoy-setup/usb.qcow2"
+            -device usb-storage,bus=usb3.0,drive=vtoy,serial=PRATA_VENTOY_QA,bootindex=1)
+        ;;
+    verity-tampered)
+        [[ -f $qa/verity-tampered.iso ]]
+        media=(-drive "if=none,id=negative,media=cdrom,format=raw,readonly=on,file=$qa/verity-tampered.iso"
+            -device ide-cd,bus=qa-ahci.0,drive=negative,bootindex=1)
         ;;
     tampered)
         media=(-drive "if=none,id=negative,format=raw,readonly=on,file=$qa/tampered.fat"
@@ -273,6 +413,29 @@ else
     mkdir "$case_dir"
 fi
 case "$mode" in
+    ventoy-setup)
+        qemu-img create -f qcow2 "$case_dir/usb.qcow2" 32G
+        assets=$case_dir/setup
+        mkdir "$assets"
+        cp -- "$ops/qa-ventoy-guest.sh" "$assets/"
+        cp -- "$ventoy_archive" "$assets/ventoy-1.1.19-linux.tar.gz"
+        live_iso=$candidate/prata-personal-live.iso
+        # Both images are delivered as read-only virtual block drives, and
+        # the only writable guest disk is the USB QCOW2 just created above.
+        for variant in valid invalid; do
+            image=$live_iso
+            [[ $variant != invalid ]] || image=$qa/ventoy-tampered.iso
+            sha256sum -- "$image" | cut -d' ' -f1 > "$assets/$variant.sha256"
+            disk+=(-drive "if=none,id=$variant,format=raw,readonly=on,file=$image"
+                -device "virtio-blk-pci,drive=$variant,serial=PRATA_VTOY_$variant")
+        done
+        xorriso -as mkisofs -quiet -R -V PRATA_VTOY_SETUP -o "$case_dir/setup.iso" "$assets"
+        disk+=(-device qemu-xhci,id=usb3
+            -drive "if=none,id=vtoy,format=qcow2,file=$case_dir/usb.qcow2"
+            -device usb-storage,bus=usb3.0,drive=vtoy,serial=PRATA_VENTOY_QA
+            -drive "if=none,id=setup,format=raw,media=cdrom,readonly=on,file=$case_dir/setup.iso"
+            -device ide-cd,bus=qa-ahci.2,drive=setup)
+        ;;
     install-dual)
         [[ -f $case_dir/prata-dual.raw ]] || python3 "$ops/qa-dual-disk.py" create "$case_dir"
         disk=(-drive "if=none,id=prata,format=raw,file=$case_dir/prata-dual.raw"
@@ -287,11 +450,21 @@ if [[ -f $case_dir/prata.qcow2 ]]; then
     disk=(-drive "if=none,id=prata,format=qcow2,file=$case_dir/prata.qcow2"
         -device "virtio-blk-pci,drive=prata,serial=PRATA_QA$boot")
 fi
-cp "$qa/$template-vars.fd" "$case_dir/vars.fd"
-prefix=()
-if [[ $mode == revoked || $mode == tampered ]]; then
-    prefix=(timeout -k 5 75)
+if [[ $mode == ventoy-tampered ]]; then
+    [[ -s $qa/ventoy/console.txt && -f $qa/ventoy/vars.fd ]]
+    grep -Fx 'PRATA QA OK VENTOY' "$qa/ventoy/console.txt"
+    cp -- "$qa/ventoy/vars.fd" "$case_dir/vars.fd"
+else
+    cp -- "$qa/$template-vars.fd" "$case_dir/vars.fd"
 fi
+reboot=(-no-reboot)
+# MokManager may reboot once inside OVMF during the Ventoy positive control.
+if [[ $mode == ventoy ]]; then reboot=(); fi
+prefix=()
+case "$mode" in
+    revoked|tampered) prefix=(timeout -k 5 180) ;;
+    verity-tampered|ventoy-tampered) prefix=(timeout -k 5 360) ;;
+esac
 "${prefix[@]}" qemu-system-x86_64 -machine q35,smm=on,accel=kvm -cpu host -smp 4 -m 8192 -nic none \
     -global driver=cfi.pflash01,property=secure,value=on \
     -drive "if=pflash,format=raw,readonly=on,file=$ovmf" \
@@ -300,7 +473,7 @@ fi
     -drive "if=none,id=helper,media=cdrom,format=raw,readonly=on,file=$qa/helper.iso" \
     -device ide-cd,bus=qa-ahci.1,drive=helper -vnc "unix:$sock" \
     -qmp "unix:$case_dir/qmp.sock,server=on,wait=off" -monitor none \
-    -serial "file:$case_dir/serial.log" -no-reboot > "$case_dir/qemu.log" 2>&1 &
+    -serial "file:$case_dir/serial.log" "${reboot[@]}" > "$case_dir/qemu.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -f -- "$sock"' EXIT
 for ((i=0; i<100; ++i)); do
@@ -314,12 +487,23 @@ if [[ -S $sock ]]; then
 fi
 status=0
 wait "$pid" || status=$?
-if [[ $mode == revoked || $mode == tampered ]]; then
-    if [[ $status == 124 ]] && grep -Eiq 'security violation|access denied' "$case_dir/serial.log"; then
-        printf 'PRATA_QA_REJEITADO %s %s\n' "$id" "$mode" | tee "$case_dir/result"
-    else
-        fail "Rejeição de firmware não comprovada ($mode, QEMU=$status). Veja o console e os logs."
-    fi
-else
-    [[ $status == 0 ]] || fail "QEMU retornou $status; veja $case_dir/qemu.log"
-fi
+case "$mode" in
+    revoked|tampered|verity-tampered|ventoy-tampered)
+        if [[ -s $case_dir/result ]]; then
+            grep -Fx "PRATA_QA_REJEITADO $id $mode" "$case_dir/result"
+        elif [[ $mode == revoked || $mode == tampered ]] &&
+                grep -Eiq 'security violation|access denied' "$case_dir/serial.log"; then
+            printf 'PRATA_QA_REJEITADO %s %s\n' "$id" "$mode" | tee "$case_dir/result"
+        else
+            fail "Rejeição pendente ($mode, QEMU=$status). Use a captura e record-negative."
+        fi
+        ;;
+    ventoy-setup)
+        [[ $status == 0 ]]
+        tr -d '\r' < "$case_dir/serial.log" | grep -Fx 'PRATA_QA_VENTOY_USB=OK version=1.1.19 policy=1'
+        sha256sum -- "$case_dir/usb.qcow2" > "$case_dir/usb.sha256"
+        ;;
+    *)
+        [[ $status == 0 ]] || fail "QEMU retornou $status; veja $case_dir/qemu.log"
+        ;;
+esac

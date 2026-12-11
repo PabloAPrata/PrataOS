@@ -9,3 +9,4 @@ bash tests/personal/check-input-archive.sh
 bash tests/personal/check-live-wrapper.sh
 bash tests/personal/check-ventoy.sh
 bash tests/personal/check-uki-sections.sh
+bash tests/personal/check-qa-esp.sh

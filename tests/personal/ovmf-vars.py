@@ -29,7 +29,7 @@ def variable(name, vendor, data, attributes=0x27):
 
 
 def main():
-    template, output, platform, trusted, revoked = sys.argv[1:]
+    template, output, platform, trusted, revoked, *extra = sys.argv[1:]
     image = bytearray(Path(template).read_bytes())
     store = image.index(AUTH_STORE.bytes_le)
     size, = struct.unpack_from("<I", image, store + 16)
@@ -39,7 +39,7 @@ def main():
         raise ValueError("OVMF_VARS deve ser um template vazio em formato raw")
     payload = (variable("PK", GLOBAL, certificate_list(platform))
                + variable("KEK", GLOBAL, certificate_list(platform))
-               + variable("db", DATABASE, certificate_list(trusted) + certificate_list(revoked))
+               + variable("db", DATABASE, b"".join(map(certificate_list, [trusted, revoked, *extra])))
                + variable("dbx", DATABASE, certificate_list(revoked))
                + variable("SecureBootEnable", ENABLE, b"\x01", 3))
     if current + len(payload) > end:

@@ -2,7 +2,7 @@
 # The read-only QA CD carries the expected releases.
 set -euo pipefail
 export LC_ALL=C
-mode=${1:?Use live, recovery, install, k3 ou k0}
+mode=${1:?Use live, recovery, install, keyboard, ventoy, k3 ou k0}
 data=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 read -r run < "$data/run"
 [[ -d /sys/firmware/efi/efivars ]]
@@ -20,11 +20,33 @@ for spec in SecureBoot:1 SetupMode:0; do
     printf '%s=%s\n' "$var" "$value"
 done
 cat /proc/cmdline
+grep -Fqw 'module.sig_enforce=1' /proc/cmdline
 grep -Fq '[integrity]' /sys/kernel/security/lockdown
+verify_keyboard() {
+    local layout=$1 actual
+    [[ $EUID != 0 && ${XDG_SESSION_TYPE:-} == wayland && $layout =~ ^[A-Za-z0-9_-]+(\+[A-Za-z0-9_-]+)?$ ]]
+    actual=$(gsettings get org.gnome.desktop.input-sources sources)
+    [[ $actual == "[('xkb', '$layout')]" ]]
+    printf 'Teclado da sessão Wayland: %s\n' "$actual"
+}
+
+verify_live_policy() {
+    [[ $(id -un) == live && $(hostnamectl --static) == prataos-live ]]
+    case " $(id -Gn) " in
+        *" wheel "*|*" sudo "*|*" disk "*|*" root "*) return 1 ;;
+    esac
+    local result=0
+    pkexec --disable-internal-agent /usr/bin/id -u || result=$?
+    [[ $result == 126 || $result == 127 ]]
+    [[ -f /usr/share/applications/calamares.desktop &&
+        ! -e /usr/share/applications/gentoo-installer.desktop ]]
+    printf 'Conta Live sem grupos administrativos; pkexec genérico negado.\n'
+}
+
 case "$mode" in
-    live|recovery|install)
+    live|recovery|install|ventoy)
         edition=$mode
-        [[ $mode != install ]] || edition=live
+        case "$mode" in install|ventoy) edition=live ;; esac
         read -r release < "$data/k0.release"
         [[ $(uname -r) == "$release" ]]
         expected=$(cat "$data/$edition.root-hash")
@@ -48,12 +70,25 @@ case "$mode" in
             [[ -n $mapper && $(cat "$mapper/ro") == 1 ]]
             printf 'prata-verified somente leitura: %s\n' "${mapper##*/}"
         fi
+        if [[ -f $data/installer-revision && $mode == live ]]; then
+            verify_live_policy
+        fi
+        if [[ $mode == ventoy ]]; then
+            [[ -e /sys/firmware/efi/efivars/VentoyOsParam-77772020-2e77-6576-6e74-6f792e6e6574 ]]
+            grep -FH '/run/initramfs/prata-ventoy/usb/' /sys/class/block/loop*/loop/backing_file
+        fi
         if [[ $mode == install ]]; then
+            if [[ -f $data/installer-revision ]]; then verify_keyboard "${2:?Informe o XKB selecionado}"; fi
             [[ -b /dev/disk/by-id/virtio-PRATA_QA ]]
             lsblk -o NAME,SERIAL,FSTYPE,PARTTYPE /dev/disk/by-id/virtio-PRATA_QA
             lsblk -nr -o FSTYPE /dev/disk/by-id/virtio-PRATA_QA | grep -Fx btrfs
             lsblk -nr -o FSTYPE /dev/disk/by-id/virtio-PRATA_QA | grep -Fx vfat
         fi
+        ;;
+    keyboard)
+        read -r release < "$data/k3.release"
+        [[ $(uname -r) == "$release" && $(findmnt -no FSTYPE /) == btrfs ]]
+        verify_keyboard "${2:?Informe o XKB selecionado}"
         ;;
     k0|k3)
         read -r release < "$data/$mode.release"
