@@ -76,7 +76,10 @@ fi
 if [[ -n ${PRATA_DISTFILES_BUNDLE:-} ]]; then
     bash build/import-personal-distfiles.sh "$PRATA_DISTFILES_BUNDLE"
 fi
-if [[ -n ${PRATA_REFERENCE_CANDIDATE:-} ]]; then
+[[ -z ${PRATA_REFERENCE_ARCHIVE:-} || -z ${PRATA_REFERENCE_CANDIDATE:-} ]]
+if [[ -n ${PRATA_REFERENCE_ARCHIVE:-} ]]; then
+    bash build/check-reference-inputs.sh --archive "$PRATA_REFERENCE_ARCHIVE"
+elif [[ -n ${PRATA_REFERENCE_CANDIDATE:-} ]]; then
     bash build/check-reference-inputs.sh "$PRATA_REFERENCE_CANDIDATE"
 fi
 {

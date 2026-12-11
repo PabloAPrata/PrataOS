@@ -5,3 +5,4 @@ find boot build config/dracut installer tests/personal -type f -name '*.sh' -pri
 python3 -m unittest discover -s tests/personal -p 'test_*.py'
 bash tests/personal/check-payload.sh
 bash tests/personal/check-build-recovery.sh
+bash tests/personal/check-input-archive.sh

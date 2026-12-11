@@ -28,6 +28,28 @@ bash build/export-personal-seeds.sh "$RUN" "$PRATA_BINPKG_TRUST" "$RELEASE_GNUPG
 
 O exportador autentica a release, seleciona GPKGs pelas instâncias instaladas, valida assinaturas oficiais quando vêm de cache Gentoo e assina o manifesto local. Guarde `selection.log`, `inventory.tsv` e `sem-binario.txt`. Uma lacuna exige distfiles para a fila residual ou outro GPKG autenticado com os mesmos metadados. Não substitua variantes pelo mesmo CPV sem conferir USE, ABI e flags. Para distfiles offline, prepare um diretório com arquivos regulares, `SHA256SUMS` no formato `./nome`, e assinatura destacada feita pela chave de release. O Portage ainda verifica os Manifest do snapshot.
 
+### Arquivo autenticado para recuperação
+
+Execute no host nativo como root, com a chave GPG da release disponível só para assinar. Indique um destino externo privado root:0700 com espaço para a cópia. O comando usa os bundles GPKG já autenticados e o diretório de ferramentas EFI da preparação original:
+
+```bash
+export BUILD_ROOT=/caminho/privado/btrfs
+bash build/archive-personal-inputs.sh "$RUN" "$BACKUP_DIR" "$SEED_ROOT" \
+    "$TOOLS_ROOT" "$RELEASE_GNUPGHOME" "$DISTFILES_REQUIRED"
+```
+
+O último argumento é opcional. Passe a lista de distfiles obrigatórios da fila aprovada, um nome por linha, para que qualquer lacuna interrompa a publicação. Sem essa lista, o arquivo conserva os distfiles encontrados com SHA-512 nos Manifest do snapshot e do overlay do commit original, mas a cobertura da fila fica pendente. Leia `distfiles-audit.log` e `seeds/*/sem-binario.txt`. O procedimento não baixa fontes e não grava no RUN ou na candidata.
+
+A cópia inclui Stage 3 e sua assinatura, K0/K1/K2, certificados públicos, snapshot Gentoo, GPKGs das três árvores, distfiles com manifesto próprio e o pacote EFI com sua cadeia de evidência. O recibo das ferramentas EFI é local. Os binários rEFInd e systemd-stub são também comparados aos insumos da candidata assinada. As chaves privadas e o GNUPGHOME do assinador ficam fora do arquivo. O destino definitivo `prata-inputs-<RUN>` só é publicado após verificar a assinatura e todos os hashes da cópia.
+
+Em outro host, confirme a cópia com uma chave pública e um fingerprint obtidos fora do próprio arquivo:
+
+```bash
+bash build/verify-personal-archive.sh "$ARCHIVE" "$CHAVE_PUBLICA" "$FINGERPRINT"
+```
+
+Depois de `ARCHIVE_VERIFICADO`, extraia `gentoo.tar.zst` em um diretório novo e use-o como `GENTOO_REPO`. Use `inputs/stage3` como `STAGE3`, `inputs/` como `KERNEL_ARCHIVES`, `seeds/{target,live,recovery}` como bundles de reuso e `distfiles/` como `PRATA_DISTFILES_BUNDLE`. Acrescente `efi-tools/bin` ao PATH e aponte rEFInd e systemd-stub para os binários arquivados. Forneça o diretório autenticado como `PRATA_REFERENCE_ARCHIVE` em lugar de `PRATA_REFERENCE_CANDIDATE`. O arquivo mantém os inventários e o world autenticados da candidata sem copiar as ISOs. A base pública de confiança do Portage e o material privado de assinatura continuam insumos externos.
+
 ## Novo RUN e filas aprovadas
 
 No host Gentoo AMD64 nativo, use root, namespaces de montagem/IPC/PID/rede, Btrfs privado root:0700 e 180 GiB livres no preflight mais os limites de retenção dos pontos de retomada. A margem entre fases é 40 GiB. Para repetir a configuração da workstation, verifique a swap de 32 GiB, CPU Zen 3 e espaço para os reflinks. Use sessão tmux e a mesma política de licença. A lista mínima executável fica no preflight. O modo legado GRUB/Catalyst ainda depende do helper do Catalyst e das ferramentas GRUB correspondentes.

@@ -68,8 +68,9 @@ check_seed() {
 if [[ ${1:-} != --plan-only && -f $run/plan-packages.ok ]]; then
     (cd "$run/logs"; sha256sum --strict -c approved-plan.sha256)
     PRATA_APPROVED_PLAN_DIR=$run/logs
-elif [[ ${1:-} != --plan-only && -n ${SB_REUSE_CANDIDATE:-}${SB_REUSE_LIVE:-}${SB_REUSE_RECOVERY:-} ]]; then
-    echo 'Reuso exige make plan-packages no mesmo RUN e revisão da fila antes do merge.' >&2
+elif [[ ${1:-} != --plan-only && ( -n ${SB_REUSE_CANDIDATE:-}${SB_REUSE_LIVE:-}${SB_REUSE_RECOVERY:-} ||
+    -f $run/inputs/reference-target-packages.tsv ) ]]; then
+    echo 'Reuso ou reconstrução com referência exige make plan-packages no mesmo RUN antes do merge.' >&2
     exit 1
 fi
 source_atoms() {

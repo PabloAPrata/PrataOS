@@ -2,7 +2,15 @@
 # Compare input identities against an authenticated previous candidate.
 set -euo pipefail
 inputs=${run:?}/inputs
-reference=$(realpath -e -- "${1:?Informe a release candidata de referência}")
+from_archive=false
+if [[ ${1:-} == --archive ]]; then
+    archive=$(realpath -e -- "${2:?Informe o archive de referência}")
+    bash build/verify-personal-archive.sh "$archive" "$inputs/release.gpg" "$(cat "$inputs/release-key")"
+    reference=$archive/reference
+    from_archive=true
+else
+    reference=$(realpath -e -- "${1:?Informe a release candidata de referência}")
+fi
 cd "$reference"
 gpgv --keyring "$inputs/release.gpg" SHA256SUMS.sig SHA256SUMS
 awk '$2=="./inputs.sha256" {print; ++n} END{exit n!=1}' SHA256SUMS | sha256sum --strict -c -
@@ -23,7 +31,11 @@ for tree in target replay live recovery; do
         sha256sum --strict -c -
     install -m600 "$name" "$inputs/reference-$name"
 done
-awk '$2=="./target.squashfs" {print; ++n} END{exit n!=1}' SHA256SUMS |
-    sha256sum --strict -c -
-unsquashfs -cat target.squashfs var/lib/portage/world > "$inputs/reference-world"
+if [[ $from_archive == true ]]; then
+    install -m600 world "$inputs/reference-world"
+else
+    awk '$2=="./target.squashfs" {print; ++n} END{exit n!=1}' SHA256SUMS |
+        sha256sum --strict -c -
+    unsquashfs -cat target.squashfs var/lib/portage/world > "$inputs/reference-world"
+fi
 [[ -s $inputs/reference-world ]]

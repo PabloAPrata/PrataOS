@@ -27,7 +27,13 @@ printf 'STAGE4_BOOT_AUDIT=%s\n' "$evidence"
 exec > >(tee -a "$evidence/audit.log") 2>&1
 stat -c '%n %y' "$run/stage4.ok"
 if [[ -f $out/SHA256SUMS.sig ]]; then
-    (cd "$out"; gpgv --keyring "$inputs/release.gpg" SHA256SUMS.sig SHA256SUMS)
+    (
+        cd "$out"
+        gpgv --keyring "$inputs/release.gpg" SHA256SUMS.sig SHA256SUMS
+        awk '$2 ~ /^\.\/(target\.squashfs|target\.sha256|k3\.tar\.zst)$/ {
+            print; ++n[$2]; ++total
+        } END {exit length(n)!=3 || total!=3}' SHA256SUMS | sha256sum --strict -c -
+    )
 elif [[ -f $out/stage4-recovery.txt ]]; then
     receipt=$out/stage4-recovery.txt
     grep -Fxq "run=$id" "$receipt"
