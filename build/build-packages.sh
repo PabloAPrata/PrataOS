@@ -168,6 +168,7 @@ mapfile -t replay_cpvs < "$run/replay-input.cpvs"
 [[ ${#replay_cpvs[@]} -gt 0 &&
     $(awk '$1=="PACKAGES:" {print $2; exit}' "$cache_root/Packages") == "${#replay_cpvs[@]}" ]]
 replay_opts=(--ignore-default-opts --usepkgonly --binpkg-respect-use=y --binpkg-changed-deps=y --emptytree --oneshot --with-bdeps=n)
+bash build/replay-use.sh "$run/roots/target/var/db/pkg" > "$run/roots/replay/etc/portage/package.use/zz-prata-replay-target"
 enter replay env PKGDIR="$replay_cache" emerge "${opts[@]}" "${replay_opts[@]}" --pretend \
     "${replay_cpvs[@]/#/=}" > "$run/logs/plan-replay-exact.log" 2>&1 ||
     { cat "$run/logs/plan-replay-exact.log" >&2; exit 1; }
