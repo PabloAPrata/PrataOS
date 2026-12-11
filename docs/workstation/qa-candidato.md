@@ -50,7 +50,7 @@ As VMs negativas testam a ISO Live autêntica com o certificado em dbx (`revoked
 
 ## Calamares e primeiro boot
 
-1. Inicie `install`, abra o Calamares e conclua a instalação usando credenciais descartáveis de VM. Escolha **Disco vazio** e digite `virtio-PRATA_QA` nos dois campos de confirmação do disco.
+1. Inicie `install`, abra o Calamares e conclua a instalação usando credenciais descartáveis de VM. Na preparação gráfica, selecione o disco `virtio-PRATA_QA`, escolha o teclado e confira as operações. Digite o ID para aceitar o plano. Confirme a gravação no Resumo do Calamares.
 2. Na tela final do Calamares, capture no host com `sudo env "BUILD_ROOT=$BUILD_ROOT" bash "$ops/candidate-vm-qa.sh" capture "$qa" calamares`. Feche o instalador sem reiniciar, execute `bash /run/media/live/PRATA_QA_HELPER/qa-guest.sh install` e capture com `capture "$qa" install`. Encerre a VM pelo menu de desligamento.
 3. Inicie `k3` sem ISO de instalação. Quando o menu rEFInd aparecer, pressione uma seta para interromper o contador, capture com `capture "$qa" k3` no host e selecione **PrataOS K3** na VM. Entre com o usuário criado e use um shell root para montar o CD auxiliar e executar `bash /mnt/prata-qa/qa-guest.sh k3`. Desligue.
 4. Repita em `k0` e selecione **PrataOS K0 (Recovery)**. Monte o CD auxiliar e rode o verificador com argumento `k0`. Os dois casos verificam a release efetivamente iniciada, Btrfs, a ESP e as assinaturas e hashes das cópias EFI instaladas.
@@ -60,3 +60,19 @@ sudo env "BUILD_ROOT=$BUILD_ROOT" bash "$ops/candidate-vm-qa.sh" report "$qa"
 ```
 
 Confira as capturas da conclusão do Calamares e do menu rEFInd junto com a saída de `report`. O relatório reúne a evidência virtual. Os ensaios de TPM/BitLocker, Windows e NVIDIA no hardware continuam separados.
+
+## Preservação de um disco de dual boot virtual
+
+Use `install-dual` no mesmo formato de `install`. Ele cria um arquivo esparso de 64 GiB com GPT, uma ESP FAT32 sintética e uma partição de dados. Identifique o disco `virtio-PRATA_QA_DUAL` e escolha criar em espaço GPT livre. Na primeira sessão, cancele no Resumo e desligue a VM. Rode:
+
+```bash
+sudo env "BUILD_ROOT=$BUILD_ROOT" bash "$ops/candidate-vm-qa.sh" check-dual "$qa" unchanged
+```
+
+Abra `install-dual` novamente e conclua a instalação, confirmando o plano de setores e as duas formatações. Feche a VM e rode:
+
+```bash
+sudo env "BUILD_ROOT=$BUILD_ROOT" bash "$ops/candidate-vm-qa.sh" check-dual "$qa" installed
+```
+
+O verificador compara os metadados das partições anteriores e o SHA-256 de todo o conteúdo de cada uma. Exige GPT idêntica fora das novas entradas e prova que as duas partições novas têm os filesystems previstos. Guarde o resumo e as telas finais com o relatório. A ESP sintética permite comprovar a preservação dos dados. O boot Windows e o BitLocker exigem evidência separada.

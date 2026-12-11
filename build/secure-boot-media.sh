@@ -27,11 +27,16 @@ grep -Eq '/(sbin|bin)/prata-dmsquash-original$' "$work/initrd.list"
 hook=$(awk '$NF ~ /^(usr\/)?s?bin\/dmsquash-live-root$/ {print $NF; ++n} END{exit n!=1}' "$work/initrd.list")
 lsinitrd -f "$hook" "$root/boot/prata-secure-initramfs.img" |
     cmp - config/dracut/95prata-verity/prata-live-root.sh
+ventoy=$(awk '$NF ~ /^(usr\/)?s?bin\/prata-ventoy$/ {print $NF; ++n} END{exit n!=1}' "$work/initrd.list")
+lsinitrd -f "$ventoy" "$root/boot/prata-secure-initramfs.img" |
+    cmp - config/dracut/95prata-verity/prata-ventoy.sh
+grep -Eq '/hooks/initqueue/settled/90-prata-ventoy-settled.sh$' "$work/initrd.list"
 grep -Fq veritysetup "$work/initrd.list"
 cmdline="root=live:CDLABEL=$label rd.live.image rd.live.overlay.overlayfs=1 ro"
 cmdline+=" prata.verity=$hash module.sig_enforce=1 lockdown=integrity rd.shell=0 rd.emergency=halt"
 build_uki "$inputs/sb-stub.efi" "$root/boot/vmlinuz-$release" "$root/boot/prata-secure-initramfs.img" \
-    "$release" "$cmdline" "$work/unsigned.efi"
+    "$release" "$cmdline" "$work/unsigned.efi" "${2:-}"
 sign_efi "$inputs/sb-efi.pem" "$key" "$work/unsigned.efi" "$work/BOOTX64.EFI"
+printf 'PrataOS ISO discovery uses the Ventoy EFI parameters.\n' > "$tree/ventoy.dat"
 bash build/pack-secure-iso.sh "$tree" "$label" "$work/BOOTX64.EFI" \
     "$run/output/prata-personal-$edition.iso"

@@ -1,6 +1,7 @@
 import importlib.machinery
 import importlib.util
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ def load(name, path):
 
 
 storage = load("storage", Path("installer/calamares/prata-storage/main.py"))
+keyboard = load("keyboard", Path("installer/calamares/prata-keyboard/main.py"))
 game = load("game", Path("apps/prata-gaming-mode/prata-game"))
 bench = load("bench", Path("benchmarks/compare.py"))
 
@@ -77,6 +79,84 @@ class StorageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Setup Mode"):
             storage.require_secure_boot()
 
+
+
+    def test_free_extents_respect_existing_partitions_and_alignment(self):
+        sector = 4096
+        table = {"sectorsize": sector, "firstlba": 6, "lastlba": 100 * storage.GIB // sector - 6,
+                 "partitions": [{"start": 256, "size": 1000},
+                                {"start": 50 * storage.GIB // sector, "size": 4096}]}
+        self.assertEqual(list(storage.free_extents(table)),
+                         [(1280, 50 * storage.GIB // sector),
+                          (50 * storage.GIB // sector + 4096, (table["lastlba"] + 1) // 256 * 256)])
+        table["partitions"][1]["start"] = 1000
+        with self.assertRaisesRegex(ValueError, "sobreposição"):
+            list(storage.free_extents(table))
+
+    @patch.object(storage, "command")
+    @patch.object(storage, "check_target")
+    @patch.object(storage, "verify_payload")
+    @patch.object(storage, "require_install_mode")
+    def test_storage_changes_after_confirmation_prevent_any_write(self, mode, payload, check, command):
+        plan = {"mode": "empty", "disk_id": "virtio-TEST", "part_ids": [],
+                "disk": dict(self.disk, diskseq="19"), "partitions": [], "gpt": None}
+        check.return_value = dict(self.disk, diskseq="20"), []
+        with self.assertRaisesRegex(ValueError, "mudou"):
+            storage.apply_storage(plan)
+        payload.assert_called_once()
+        command.assert_not_called()
+
+    @unittest.skipUnless(shutil.which("sfdisk"), "sfdisk ausente para GPT em arquivo")
+    def test_append_to_gpt_preserves_existing_partition_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "disk.raw")
+            with path.open("wb") as disk:
+                disk.truncate(50 * storage.GIB)
+            storage.command("sfdisk", "--quiet", str(path),
+                            input='label: gpt\nsize=40MiB,type=U,name="EFI Windows"\nsize=12MiB,type=linux\n')
+            storage.require_protective_mbr(path)
+            device = {"path": str(path)}
+            table = storage.read_gpt(device)
+            marker = b"Windows fixture"
+            with path.open("r+b") as disk:
+                for part in table["partitions"]:
+                    disk.seek(part["start"] * 512)
+                    disk.write(marker)
+            start, stop = next(storage.free_extents(table))
+            shapes = storage.partition_shapes(table, start, stop)
+            ids = ["22000000-0000-0000-0000-000000000003", "22000000-0000-0000-0000-000000000004"]
+            spec = "".join(f"start={first},size={size},type={kind},uuid={part_id}\n"
+                           for (first, size, kind), part_id in zip(shapes, ids))
+            storage.command("sfdisk", "--append", "--wipe", "never", "--wipe-partitions", "never",
+                            str(path), input=spec)
+            after = storage.read_gpt(device)
+            storage.verify_appended(table, after, ids, shapes)
+            with path.open("r+b") as disk:
+                for part in table["partitions"]:
+                    disk.seek(part["start"] * 512)
+                    self.assertEqual(disk.read(len(marker)), marker)
+                disk.seek(466)
+                disk.write(b"\x07")
+            with self.assertRaisesRegex(ValueError, "híbrido"):
+                storage.require_protective_mbr(path)
+            after["partitions"][0]["name"] = "modified"
+            with self.assertRaisesRegex(ValueError, "diverge"):
+                storage.verify_appended(table, after, ids, shapes)
+
+
+class KeyboardTests(unittest.TestCase):
+    def test_persistence_config_handles_br_and_international(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xorg = root / "etc/X11/xorg.conf.d"
+            xorg.mkdir(parents=True)
+            for selected, variant in (("br", ""), ("us+intl", "intl")):
+                keyboard.write_keyboard(root, selected)
+                config = (xorg / "00-keyboard.conf").read_text()
+                self.assertIn(f'Option "XkbLayout" "{selected.partition("+")[0]}"', config)
+                self.assertIn(f'Option "XkbVariant" "{variant}"', config)
+            with self.assertRaisesRegex(ValueError, "XKB"):
+                keyboard.write_keyboard(root, 'us+intl"')
 
 
 class RefindTests(unittest.TestCase):

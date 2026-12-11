@@ -2,22 +2,22 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/candidate-common.sh"
 check_destination
-mode=${1:?Use prepare, live, recovery, install, k3, k0, revoked, tampered, capture, record-console ou report}
+mode=${1:?Use prepare, live, recovery, install, install-dual, check-dual, k3, k0, revoked, tampered, capture, record-console ou report}
 shift
 ovmf=$(realpath -e -- "${OVMF_CODE:-/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.fd}")
 project=$(realpath -e -- "$ops/../..")
 if [[ $mode == prepare ]]; then
-    [[ ( $# == 1 || $# == 2 ) && $1 =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]] || fail 'Uso: candidate-vm-qa.sh prepare RUN TOOLS_ROOT'
+    [[ ( $# -ge 1 && $# -le 3 ) && $1 =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]] || fail 'Uso: candidate-vm-qa.sh prepare RUN [TOOLS_ROOT] [CANDIDATE]'
     id=$1
     sbverify=$(qa_sbverify "${2:-}")
     for tool in qemu-system-x86_64 qemu-img xorriso mcopy veritysetup objcopy python3 unsquashfs; do
         command -v "$tool" >/dev/null || fail "Ferramenta ausente: $tool"
     done
     [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]] || fail 'KVM indisponível.'
-    prep=$(bash "$ops/prepare-candidate-qa.sh" "$id")
+    prep=$(bash "$ops/prepare-candidate-qa.sh" "$id" "${3:-}")
     printf '%s\n' "$prep"
     qa=$(sed -n 's/^QA_ROOT=//p' <<< "$prep")
-    candidate=$destination/candidates/$id
+    candidate=$(cat "$qa/candidate")
     run=$destination/runs/$id
     cert=$run/inputs/sb-efi.pem
     cmp "$cert" "$candidate/secure-boot-db.pem"
@@ -107,6 +107,13 @@ shift
     $(stat -c '%u:%a' "$qa") == 0:700 && -f $qa/prepared.ok ]] || fail 'QA_ROOT inválido.'
 id=$(cat "$qa/run")
 [[ $id =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]]
+if [[ $mode == check-dual ]]; then
+    [[ $# == 1 && ( $1 == unchanged || $1 == installed ) ]]
+    exec 9>"$qa/vm.lock"
+    flock -xn 9 || fail 'Encerre a VM antes de verificar o disco.'
+    python3 "$ops/qa-dual-disk.py" "$1" "$qa/install-dual" | tee "$qa/install-dual/$1.log"
+    exit
+fi
 if [[ $mode == report ]]; then
     for case in live recovery install k3 k0 revoked tampered; do
         if [[ $case == live || $case == install ]]; then
@@ -138,6 +145,12 @@ if [[ $mode == report ]]; then
             fail "Evidência pendente: $case"
         fi
     done
+    if [[ -f $qa/candidate && $(cat "$qa/candidate") != "$destination/candidates/$id" ]]; then
+        for proof in unchanged installed; do
+            grep -Fx "GPT_DUAL_QA=OK $proof" "$qa/install-dual/$proof.log" ||
+                fail "Evidência de armazenamento dual boot pendente: $proof"
+        done
+    fi
     printf 'QA_VM_EVIDENCIAS=OK QA_ROOT=%s\n' "$qa"
     exit
 fi
@@ -218,12 +231,18 @@ sock=$viewer/$mode.sock
 ovmf=$(cat "$qa/ovmf-code")
 sha256sum --strict --quiet -c "$qa/inputs.sha256"
 candidate=$destination/candidates/$id
+if [[ -f $qa/candidate ]]; then
+    configured_candidate=$(cat "$qa/candidate")
+    if [[ $configured_candidate != "$candidate" ]]; then
+        candidate=$(qa_candidate "$id" "$configured_candidate")
+    fi
+fi
 case_dir=$qa/$mode
 template=trusted
 media=()
 disk=()
 case "$mode" in
-    live|recovery|install|revoked)
+    live|recovery|install|install-dual|revoked)
         edition=$mode
         [[ $mode == recovery ]] || edition=live
         iso=$candidate/prata-personal-$edition.iso
@@ -247,8 +266,18 @@ case "$mode" in
 esac
 exec 9>"$qa/vm.lock"
 flock -xn 9 || fail 'Uma VM já está rodando neste QA_ROOT.'
-mkdir "$case_dir"
+if [[ $mode == install-dual && -f $case_dir/prata-dual.raw ]]; then
+    [[ -s $case_dir/unchanged.log && ! -s $case_dir/installed.log ]]
+    python3 "$ops/qa-dual-disk.py" unchanged "$case_dir"
+else
+    mkdir "$case_dir"
+fi
 case "$mode" in
+    install-dual)
+        [[ -f $case_dir/prata-dual.raw ]] || python3 "$ops/qa-dual-disk.py" create "$case_dir"
+        disk=(-drive "if=none,id=prata,format=raw,file=$case_dir/prata-dual.raw"
+            -device "virtio-blk-pci,drive=prata,serial=PRATA_QA_DUAL")
+        ;;
     install) qemu-img create -f qcow2 "$case_dir/prata.qcow2" 100G ;;
     k0|k3) qemu-img create -f qcow2 -F qcow2 -b "$qa/install/prata.qcow2" "$case_dir/prata.qcow2" ;;
 esac

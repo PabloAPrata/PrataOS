@@ -23,3 +23,17 @@ qa_sbverify() {
         printf '%s\n' "$tools/bin/sbverify"
     fi
 }
+
+qa_candidate() {
+    local candidate
+    if [[ -z ${2:-} ]]; then
+        printf '%s\n' "$destination/candidates/$1"
+        return
+    fi
+    candidate=$(realpath -e -- "$2")
+    [[ $candidate =~ ^"$destination"/prata-installer-repack\.[[:alnum:]]{8}/candidate$ &&
+        $(stat -c '%u:%a' "$candidate/..") == 0:700 && -d $candidate ]] ||
+        fail 'Candidata derivada fora da área privada de reempacotamento.'
+    grep -Fqx "source_run=$1" "$candidate/proveniencia.txt"
+    printf '%s\n' "$candidate"
+}

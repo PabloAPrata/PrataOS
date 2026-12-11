@@ -30,7 +30,9 @@ sign_efi() (
 
 build_uki() {
     local stub=$1 kernel=$2 initrd=$3 release=$4 cmdline=$5 output=$6
-    ukify build --config=/dev/null --stub="$stub" --linux="$kernel" --initrd="$initrd" \
+    local -a os_release_args=()
+    if [[ -n ${7:-} ]]; then os_release_args=(--os-release="@$7"); fi
+    ukify build --config=/dev/null --stub="$stub" --linux="$kernel" --initrd="$initrd" "${os_release_args[@]}" \
         --uname="$release" --cmdline="$cmdline" --output="$output"
 }
 

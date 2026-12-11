@@ -13,6 +13,7 @@ if [[ $secure == off ]]; then
     [[ -f $creator ]] || { echo 'Helper create-iso.sh do Catalyst ausente'; exit 1; }
 fi
 
+printf 'prataos-recovery\n' > "$rescue/etc/hostname"
 install -d "$live/opt/prataos/payload"
 payload=$live/opt/prataos/payload
 cp --reflink=auto "$out/target.squashfs" "$payload/"
@@ -21,20 +22,7 @@ gpg --batch --homedir "$RELEASE_GNUPGHOME" --local-user "$key" --detach-sign \
     -o "$payload/SHA256SUMS.sig" "$payload/SHA256SUMS"
 install -Dm644 "$run/inputs/release.gpg" "$live/usr/share/prata/release.gpg"
 bash installer/verify-payload.sh "$payload" "$live/usr/share/prata/release.gpg"
-install -Dm755 installer/verify-target.sh "$live/usr/libexec/prata-verify-target"
-install -Dm755 installer/verify-payload.sh "$live/usr/libexec/prata-verify-payload"
-install -Dm755 installer/live-installer.sh "$live/usr/local/sbin/prata-live-installer"
-install -Dm644 config/calamares/live/gdm.conf "$live/etc/gdm/custom.conf"
-install -Dm644 config/calamares/live/prata-installer.desktop "$live/usr/share/applications/calamares.desktop"
-install -Dm644 config/calamares/live/org.prataos.live.installer.policy "$live/usr/share/polkit-1/actions/org.prataos.live.installer.policy"
-install -Dm644 config/calamares/live/00-prata-live-installer.rules "$live/etc/polkit-1/rules.d/00-prata-live-installer.rules"
-install -Dm644 config/calamares/settings.conf "$live/etc/calamares/settings.conf"
-install -m644 config/calamares/modules/*.conf "$live/etc/calamares/modules/"
-install -d "$live/usr/lib/prata-calamares"
-cp -a installer/calamares/prata-storage "$live/usr/lib/prata-calamares/"
-[[ -f $live/usr/lib64/calamares/modules/unpackfsc/module.desc ]]
-bash build/personal-chroot.sh offline "$live" useradd -m -s /bin/bash live
-bash build/personal-chroot.sh offline "$live" passwd -l live
+bash build/apply-live-installer.sh "$live"
 systemctl --root="$rescue" set-default multi-user.target
 install -d "$rescue/etc/systemd/system/getty@tty1.service.d"
 cat > "$rescue/etc/systemd/system/getty@tty1.service.d/rescue.conf" <<'CONF'

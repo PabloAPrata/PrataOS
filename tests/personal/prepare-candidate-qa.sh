@@ -2,10 +2,10 @@
 # Verify the actual release candidate and create disposable OVMF variable stores.
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/candidate-common.sh"
-[[ $# == 1 && $1 =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]] || fail 'Uso: prepare-candidate-qa.sh RUN'
+[[ ( $# == 1 || $# == 2 ) && $1 =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]] || fail 'Uso: prepare-candidate-qa.sh RUN [CANDIDATE]'
 check_destination
 id=$1
-candidate=$destination/candidates/$id
+candidate=$(qa_candidate "$id" "${2:-}")
 inputs=$destination/runs/$id/inputs
 [[ -f $destination/runs/$id/test.ok && $(cat "$inputs/secure-boot") == signed ]]
 project=$(realpath -e -- "$ops/../..")
@@ -26,6 +26,7 @@ printf 'QA_ROOT=%s\n' "$qa"
     sha256sum SHA256SUMS
 } 2>&1 | tee "$qa/candidate-verification.log"
 printf '%s\n' "$id" > "$qa/run"
+printf '%s\n' "$candidate" > "$qa/candidate"
 sha256sum -- "$candidate/SHA256SUMS" "$code" "$vars" \
     > "$qa/inputs.sha256"
 [[ $(findmnt -T /run -nro FSTYPE) == tmpfs ]] || fail '/run deve ser tmpfs.'

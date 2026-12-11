@@ -13,6 +13,7 @@ for edition in live recovery; do
     if [[ $(cat "$run/inputs/secure-boot") == signed ]]; then
         work=$run/media/secure-$edition
         xorriso -osirrox on -indev "$iso" -extract /boot/efi.img "$work/extracted-esp.img"
+        xorriso -indev "$iso" -find /ventoy.dat -exec lsdl | grep -F ventoy.dat
         mcopy -i "$work/extracted-esp.img" ::/EFI/BOOT/BOOTX64.EFI "$work/extracted.efi"
         sbverify --cert "$run/inputs/sb-efi.pem" "$work/extracted.efi"
         cmp "$work/extracted.efi" "$work/BOOTX64.EFI"
@@ -23,12 +24,32 @@ for edition in live recovery; do
     xorriso -indev "$iso" -find /LiveOS/squashfs.img -exec lsdl | grep 'squashfs.img'
 done
 live_image="$run/media/live/LiveOS/squashfs.img"
+unsquashfs -cat "$live_image" etc/hostname | grep -Fx prataos-live
+for path in calamares.desktop gentoo-installer.desktop; do
+    if [[ $path == calamares.desktop ]]; then
+        unsquashfs -cat "$live_image" "usr/share/applications/$path" |
+            cmp - config/calamares/live/prata-installer.desktop
+    else
+        if unsquashfs -cat "$live_image" "usr/share/applications/$path" >/dev/null 2>&1; then
+            echo 'Atalho duplicado do instalador encontrado.' >&2
+            exit 1
+        fi
+    fi
+done
+unsquashfs -cat "$live_image" etc/calamares/branding/prataos/branding.desc |
+    cmp - config/calamares/branding/prataos/branding.desc
+for hook in configure-gnome-keyboard configure-boot; do
+    unsquashfs -cat "$out/target.squashfs" "usr/libexec/prata-$hook" | cmp - "installer/$hook.sh"
+done
 unsquashfs -cat "$live_image" etc/locale.conf | cmp - config/locale/locale.conf
 unsquashfs -cat "$live_image" usr/share/qt6/translations/qtbase_pt_BR.qm >/dev/null
 unsquashfs -cat "$live_image" opt/firefox/browser/defaults/preferences/prata-spelling.js |
     cmp - config/locale/mozilla-spelling.js
 unsquashfs -ll "$out/target.squashfs" > "$run/logs/target-list.txt"
 list="$run/logs/target-list.txt"
+for hook in configure-gnome-keyboard configure-boot; do
+    grep -Eq "^-rwx[^[:space:]]*[[:space:]].*squashfs-root/usr/libexec/prata-$hook$" "$list"
+done
 mouse=90-prata-mouse.gschema.override
 for image in "$live_image" "$out/target.squashfs"; do
     unsquashfs -cat "$image" "usr/share/glib-2.0/schemas/$mouse" | cmp - "config/desktop/$mouse"

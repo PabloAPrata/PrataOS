@@ -1,0 +1,20 @@
+---
+componentName: prataos
+welcomeStyleCalamares: false
+strings:
+  productName: PrataOS Personal Performance
+  shortProductName: PrataOS
+  version: Personal Performance
+  shortVersion: Personal Performance
+  versionedName: PrataOS Personal Performance
+  shortVersionedName: PrataOS Personal Performance
+  bootloaderEntryName: PrataOS
+images:
+  productIcon: prataos.svg
+  productLogo: prataos.svg
+  productWelcome: prataos.svg
+style:
+  SidebarBackground: "#202831"
+  SidebarText: "#dfe6ed"
+  SidebarBackgroundCurrent: "#44576a"
+  SidebarTextCurrent: "#ffffff"

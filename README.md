@@ -1,6 +1,6 @@
 # PrataOS Personal Performance
 
-Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. A receita parte do GNOME Minimal da linha `gnome-calamares`. O Target e o Replay usam Zen 3; as mídias mantêm o perfil genérico. Com `SECURE_BOOT=signed`, Live e Recovery usam um K0 com UKI assinada e dm-verity; o Calamares instala o rEFInd e as UKIs K0/K3 em ESP dedicada.
+Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. A receita parte do GNOME Minimal da linha `gnome-calamares`. O Target e o Replay usam Zen 3; as mídias mantêm o perfil genérico. Com `SECURE_BOOT=signed`, Live e Recovery usam um K0 com UKI assinada e dm-verity; o Calamares instala o rEFInd e as UKIs K0/K3 em ESP dedicada. Consulte o [instalador da Live](docs/workstation/instalador-live.md) para particionamento gráfico, teclado e compatibilidade com Ventoy.
 
 `make check` roda os testes locais sem formatar discos. `make inventory OUT=/caminho/novo` registra a coleta em um diretório privado. O inventário inclui identificadores de dispositivos e deve ficar fora do Git.
 

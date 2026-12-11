@@ -1,8 +1,15 @@
 polkit.addRule(function(action, subject) {
-    if (action.id === "org.prataos.live.installer" &&
-        action.lookup("program") === "/usr/local/sbin/prata-live-installer" &&
-        action.lookup("user") === "root" && subject.user === "live" &&
-        subject.local && subject.active) {
-        return polkit.Result.YES;
+    if (subject.user !== "live") {
+        return;
+    }
+    if (action.id === "org.freedesktop.policykit.exec") {
+        return polkit.Result.NO;
+    }
+    if (action.id === "org.prataos.live.installer") {
+        if (action.lookup("program") === "/usr/local/sbin/prata-live-installer" &&
+            action.lookup("user") === "root" && subject.local && subject.active) {
+            return polkit.Result.YES;
+        }
+        return polkit.Result.NO;
     }
 });
