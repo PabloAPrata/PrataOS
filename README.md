@@ -1,6 +1,6 @@
 # PrataOS Personal Performance
 
-Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. A receita usa o GNOME Minimal da linha `gnome-calamares` e constrói em árvores isoladas no próprio Gentoo. O RUN de 09–10/12/2026 adotou binários oficiais genéricos com compilação residual nas mídias, preservando a compilação personalizada do target. A automação versionada ainda prevê reconstrução integral; consulte o diário antes de retomar. A Live usa K0 e Calamares. O destino recebe K0 e K3, Btrfs e GRUB em ESP dedicada.
+Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. A receita parte do GNOME Minimal da linha `gnome-calamares`. O Target e o Replay usam Zen 3; as mídias mantêm o perfil genérico. Com `SECURE_BOOT=signed`, Live e Recovery usam um K0 com UKI assinada e dm-verity; o Calamares instala o rEFInd e as UKIs K0/K3 em ESP dedicada.
 
 `make check` roda os testes locais sem formatar discos. `make inventory OUT=/caminho/novo` registra a coleta em um diretório privado. O inventário inclui identificadores de dispositivos e deve ficar fora do Git.
 
@@ -29,18 +29,13 @@ Execute em sessão Gentoo nativa com um checkout limpo do commit a construir. O 
 | `NVIDIA_LICENSE` | `none` por padrão. Use `private` somente após autorização de instalação local e inclusão na mídia privada |
 | `K3_EXPERIMENT` | `baseline` por padrão. `hz1000`, `preempt` e `generic` geram variantes de ensaio |
 
-Instale no host as ferramentas indicadas pelo preflight, incluindo Catalyst, squashfs-tools, pahole e GRUB com BIOS/UEFI. O ambiente que executa o build precisa do namespace de montagem e de acesso ao agente de assinatura.
+O preflight lista as ferramentas nativas obrigatórias. O fluxo assinado requer ukify, sbsign, sbverify, veritysetup, xorriso e ferramentas FAT; o fluxo legado depende de GRUB/Catalyst. Configure o acesso ao agente GPG e chaves externas conforme [Secure Boot](docs/workstation/secure-boot.md).
 
-```bash
-make preflight
-make release
-```
-
-`make release` inicia uma execução nova e roda preflight, rootfs, packages, kernel, Stage 4, ISO e verificações estáticas. Para inspecionar saída entre fases, inicie com `make preflight`, guarde o valor de `RUN` e execute `make rootfs packages kernel stage4 iso test RUN=<RUN>` sem paralelismo. `make release RUN=<RUN>` continua uma execução que já passou pelo preflight. O build conserva logs de falhas e insumos usados. Cada release candidata inclui Stage 4, índice e binpkgs, K3, mídia Live, mídia de recuperação, hashes e assinatura. `make promote` exige `QA_REPORT` e sua assinatura vinculadas ao candidato. Siga o roteiro de homologação antes de promover ou autorizar gravação em disco físico. [QA e recuperação](docs/workstation/qa.md)
+Para uma candidata equivalente, use o [procedimento de reconstrução](docs/workstation/reprodutibilidade.md). Ele orienta o backup de insumos, a importação autenticada e a aprovação de `make plan-packages` antes de `make packages`. Use `make release RUN=<RUN>` após as fases; `make promote` exige QA assinado. Em uma interrupção, consulte o log e os pontos de retomada em vez de alterar marcadores.
 
 ## Estado
 
-A workstation roda a RC1 GNOME com K0/Nouveau. Em 10/12/2026, target (950/950) e Live (850/850) concluíram; Recovery está em construção, sem confirmação de término. Replay, K3 oficial, Stage 4, ISOs e QA permanecem pendentes. [Diário e retomada do RUN](docs/workstation/build-2026-12-09-10.md) · [Plano rEFInd pós-instalação](docs/workstation/dual-boot-refind.md). [Arquitetura e inventário](ARCHITECTURE.md) · [Roadmap e retomada para outra LLM](ROADMAP.md) · [Proveniência](docs/workstation/proveniencia.md)
+A workstation de referência roda RC1 GNOME com K0/Nouveau. O RUN `fc47a513f623.RIUBwCTb` produziu candidata Secure Boot e passou nos testes estáticos segundo o operador. A [proveniência](docs/workstation/proveniencia.md) descreve as intervenções e os resultados. [QA virtual](docs/workstation/qa-candidato.md), QA físico e a segunda construção limpa exigem evidências próprias. [Arquitetura](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Dual boot](docs/workstation/dual-boot-refind.md)
 
 ## UEFI Secure Boot
 

@@ -1,6 +1,6 @@
 # Migração da construção de dezembro para UEFI Secure Boot
 
-O RUN de origem `7e17b46db77f.4xAiVe7Q` usa o commit `7e17b46db77ffad6854d11322a8a1330508d5e79` e o snapshot Gentoo `c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c`. O diário registra target (950/950) e Live (850/850) concluídos. O término do Recovery, replay e candidato assinado ainda precisam de confirmação. A área física do RUN é privada. Os números de reaproveitamento só ficam disponíveis depois de inventariar os GPKGs e simular o resolvedor. [Diário do RUN](build-2026-12-09-10.md)
+O RUN de origem `7e17b46db77f.4xAiVe7Q` usa o commit `7e17b46db77ffad6854d11322a8a1330508d5e79` e o snapshot Gentoo `c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c`. O diário registra target (950/950) e Live (850/850) concluídos. A migração produziu o candidato Secure Boot do RUN `fc47a513f623.RIUBwCTb`. Consulte a [proveniência](proveniencia.md) para as correções efetivamente feitas e o [roteiro de reconstrução](reprodutibilidade.md) para um RUN novo. A área física do RUN é privada. Os números de reaproveitamento só ficam disponíveis depois de inventariar os GPKGs e simular o resolvedor. [Diário do RUN](build-2026-12-09-10.md)
 
 ## 1. Preservar e inventariar a origem
 
@@ -26,7 +26,7 @@ Após autorização para a rodada de build, use checkout limpo da receita integr
 
 Depois de `make preflight` e `make rootfs RUN=<novo RUN>`, execute `make plan-packages RUN=<novo RUN>`. Esse alvo autentica e importa os insumos, recria o índice local com `emaint --fix binhost` e roda o resolvedor offline. Ele exige que a quantidade indexada corresponda aos GPKGs importados e grava planos separados para toolchain, target, Live e Recovery. Veja `logs/index-<árvore>.log` para PKGDIR, FEATURES e diagnósticos de assinatura. Um plano com entrada de reuso e zero binários selecionados termina com erro. Um item via ebuild precisa de inspeção para distinguir compilação de empacotamento de binário ou dados. A primeira projeção do target usa a Stage 3 antes do bootstrap. Compare com a fila efetiva depois da toolchain, caso seja aprovada sua instalação.
 
-Antes da fase que compila, simule em chroot isolado de cada árvore nova com seu conjunto de GPKGs autenticados e `--pretend --emptytree --usepkg=y --getbinpkg=n --binpkg-respect-use=y --binpkg-changed-deps=y`. Registre CPV, build ID, pacote aceito, motivo de rejeição e itens de fonte. Compare também arquitetura, perfil, USE, ABI, flags e política NVIDIA. Caso o resolvedor rejeite grande parte de uma fila, corrija as entradas ou a política de compatibilidade antes de autorizar a execução. Reaproveite todo GPKG autenticado que o Portage aceitar sob essa política.
+Antes da fase que compila, confira a simulação versionada em chroot isolado de cada árvore nova com seu conjunto de GPKGs autenticados e `--pretend --emptytree --usepkg=y --getbinpkg=n --binpkg-respect-use=y --binpkg-changed-deps=y`. Registre CPV, build ID, pacote aceito, motivo de rejeição e itens de fonte. Compare também arquitetura, perfil, USE, ABI, flags e política NVIDIA. Caso o resolvedor rejeite grande parte de uma fila, corrija as entradas ou a política de compatibilidade antes de autorizar a execução. Reaproveite todo GPKG autenticado que o Portage aceitar sob essa política.
 
 | Componente | Ação esperada |
 | --- | --- |

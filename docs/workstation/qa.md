@@ -8,6 +8,8 @@ Valide no hardware com a mídia de recuperação e um alvo descartável autoriza
 
 ## Calamares offline
 
+Para candidatas assinadas, use a [matriz QEMU/KVM e OVMF versionada](qa-candidato.md), com logs e capturas vinculados ao candidato. O procedimento GRUB abaixo descreve a rota legada. A validação física de Secure Boot continua específica da workstation, Windows, TPM e BitLocker.
+
 A prioridade do operador é validar nesta máquina física. Faça ensaios de gravação em dispositivo ou área Linux descartável autorizada, com a recuperação já verificada. Para ensaio virtual opcional, `tests/personal/boot-vm.sh bios ISO NOVO_DIRETÓRIO` abre uma VM sem rede e com disco descartável. Use `uefi` com `OVMF_CODE` e `OVMF_VARS` para instalar. O caso de ESP Windows demanda disco separado e comparação de hashes antes/depois em destino seguro.
 
 O candidato oferece GPT em disco vazio ou usa duas partições GPT preparadas sem filesystem, com ESP dedicada. A confirmação final exige digitar o identificador por `/dev/disk/by-id`. O modo preparado recebe PARTUUID, confirma que ambas são do disco escolhido e formata somente essas duas partições. LUKS2 ainda exige integração e ensaio próprios. O hook GRUB grava o caminho de boot de fallback na ESP recém-formatada e mantém a NVRAM sob controle do operador.
