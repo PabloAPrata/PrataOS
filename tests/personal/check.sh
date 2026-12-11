@@ -7,3 +7,4 @@ bash tests/personal/check-payload.sh
 bash tests/personal/check-build-recovery.sh
 bash tests/personal/check-input-archive.sh
 bash tests/personal/check-live-wrapper.sh
+bash tests/personal/check-uki-sections.sh

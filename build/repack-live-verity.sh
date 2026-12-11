@@ -9,6 +9,7 @@ check_destination
 project=$(realpath -e -- "$ops/../..")
 cd "$project"
 source boot/secure-boot.sh
+source build/uki-sections.sh
 wrapper=$project/config/dracut/95prata-verity/prata-live-root.sh
 source "$wrapper"
 id=$1
@@ -91,9 +92,9 @@ for edition in live recovery; do
         -extract /LiveOS/squashfs.verity "$tree/LiveOS/squashfs.verity"
     mcopy -i "$stage/original.fat" ::/EFI/BOOT/BOOTX64.EFI "$stage/original.efi"
     verify_efi "$cert" "$stage/original.efi"
-    objcopy --dump-section ".linux=$stage/kernel" --dump-section ".initrd=$stage/initrd" \
-        --dump-section ".cmdline=$stage/cmdline" --dump-section ".uname=$stage/uname" \
-        --dump-section ".osrel=$stage/os-release" "$stage/original.efi" /dev/null
+    prata_dump_uki_sections "$stage/original.efi" "$stage" \
+        ".linux=$stage/kernel" ".initrd=$stage/initrd" ".cmdline=$stage/cmdline" \
+        ".uname=$stage/uname" ".osrel=$stage/os-release"
     release=$(tr -d '\000' < "$stage/uname")
     [[ $release == "$(cat "$run/kernel/k0.release")" ]]
     cmdline=$(tr -d '\000' < "$stage/cmdline")
@@ -120,8 +121,8 @@ for edition in live recovery; do
     ukify build --config=/dev/null --stub="$stub" --linux="$stage/kernel" --initrd="$stage/fixed.initrd" \
         --uname="$release" --os-release="@$stage/os-release" --cmdline="$cmdline" --output="$stage/unsigned.efi"
     sign_efi "$cert" "$key" "$stage/unsigned.efi" "$stage/fixed.efi"
-    objcopy --dump-section ".linux=$stage/signed.kernel" --dump-section ".initrd=$stage/signed.initrd" \
-        --dump-section ".cmdline=$stage/signed.cmdline" "$stage/fixed.efi" /dev/null
+    prata_dump_uki_sections "$stage/fixed.efi" "$stage" \
+        ".linux=$stage/signed.kernel" ".initrd=$stage/signed.initrd" ".cmdline=$stage/signed.cmdline"
     cmp "$stage/kernel" "$stage/signed.kernel"
     cmp "$stage/cmdline" "$stage/signed.cmdline"
     cmp "$stage/fixed.initrd" "$stage/signed.initrd"
