@@ -8,14 +8,17 @@ export LC_ALL=C
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 [[ $EUID == 0 && -t 0 && $# == 3 && $3 =~ ^[a-z0-9][a-z0-9._-]*$ ]] ||
     fail 'Uso como root em terminal: preformat-tree-backup.sh ORIGEM DIRETÓRIO_TOSHIBA NOME'
-source "$(dirname -- "${BASH_SOURCE[0]}")/preformat-archive-tar.sh"
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$script_dir/preformat-archive-tar.sh"
+source "$script_dir/preformat-source.sh"
 tree=$(realpath -e -- "$1")
 dest=$(realpath -e -- "$2")
 name=$3
 [[ -d $tree && -d $dest && $tree != / ]] ||
     fail 'Informe uma montagem da origem feita offline e um diretório de backup existente.'
 options=$(findmnt -T "$tree" -n -o OPTIONS)
-[[ ,$options, == *,ro,* ]] || fail 'A origem precisa estar montada somente leitura.'
+fstype=$(findmnt -T "$tree" -n -o FSTYPE)
+prata_require_readonly_source "$fstype" "$options"
 origin=$(findmnt -T "$tree" -n -o SOURCE)
 origin=${origin%%\[*}
 origin_parent=$(lsblk -dn -o PKNAME -- "$origin" | xargs)

@@ -8,9 +8,12 @@ export LC_ALL=C
     printf 'Uso como root: %s DISCO_FANXIANG MONTAGEM_TOSHIBA\n' "$0" >&2
     exit 2
 }
-exec unshare --mount --propagation private bash -s -- "$@" <<'SCRIPT'
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+exec unshare --mount --propagation private bash -s -- "$script_dir/preformat-source.sh" "$@" <<'SCRIPT'
 set -euo pipefail
 umask 077
+source "$1"
+shift
 trim() { sed -E 's/^[[:space:]]+|[[:space:]]+$//g'; }
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 fanxiang=$(realpath -e -- "$1")
@@ -43,18 +46,7 @@ printf '%s\n' '=== Discos confirmados e espaço livre em bytes ==='
 lsblk -b -o PATH,SIZE,FSTYPE,LABEL,MOUNTPOINTS -- "$fanxiang" "/dev/$parent"
 df -B1 -T -- "$toshiba"
 printf '\n=== NTFS Jogos: clusters alocados e bytes ===\n'
-if info=$(ntfsinfo -m "$jogos"); then
-    awk -F: '
-        /Cluster Size/ && !/Allocated/ {size=$2+0}
-        /Volume Size in Clusters/ {total=$2+0}
-        /Free Clusters/ && !/Percent/ {free=$2+0; seen=1}
-        END {
-            if (!size || !total || !seen || free>total) exit 1
-            printf "JOGOS_BYTES_ALOCADOS=%.0f\nJOGOS_BYTES_TOTAL=%.0f\n", (total-free)*size, total*size
-        }' <<< "$info" || printf 'JOGOS_BYTES_ALOCADOS=INDETERMINADO\n'
-else
-    printf 'JOGOS_BYTES_ALOCADOS=INDETERMINADO\n'
-fi
+prata_probe_jogos "$jogos"
 
 [[ $(findmnt -T /run -nro FSTYPE) == tmpfs ]] || fail '/run precisa estar em tmpfs.'
 scratch=$(mktemp -d /run/prata-backup-audit.XXXXXXXX)
@@ -64,7 +56,7 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$scratch/build"
-mount -t btrfs -o ro,nologreplay,nosuid,nodev,noexec,subvolid=5 -- "$build_partition" "$scratch/build"
+prata_mount_btrfs_inventory "$build_partition" "$scratch/build"
 printf '\n=== Btrfs: alocação reportada pelo filesystem ===\n'
 df -B1 -T -- / "$scratch/build" /boot/efi
 printf '\n=== Subvolumes no BUILD_ROOT ===\n'
