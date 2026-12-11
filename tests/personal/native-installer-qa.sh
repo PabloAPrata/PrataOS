@@ -17,7 +17,9 @@ git_check=(git -c "safe.directory=$project")
 [[ -z $("${git_check[@]}" status --porcelain --untracked-files=normal) ]] ||
     fail 'Use o checkout limpo.'
 "${git_check[@]}" diff --quiet 6a014ee HEAD -- boot build config installer \
-    ':(exclude)build/repack-live-installer.sh' ':(exclude)build/repack-installer-source.sh' ||
+    ':(exclude)build/repack-live-installer.sh' ':(exclude)build/repack-installer-source.sh' \
+    ':(exclude)build/repack-verify-live-root.sh' ':(exclude)build/secure-boot-media.sh' \
+    ':(exclude)build/personal-dracut.sh' ':(exclude)build/repack-compare-live-files.py' ||
     fail 'A receita em HEAD diverge de 6a014ee; revise a proveniência antes do reempacotamento.'
 [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]] || fail 'KVM indisponível.'
 swap=$(swapon --show=SIZE --bytes --noheadings | awk '{sum += $1} END {printf "%.0f", sum}')

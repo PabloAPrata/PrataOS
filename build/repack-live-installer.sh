@@ -92,7 +92,7 @@ repack_phase 'cópia dos insumos autenticados'
 for file in secure-boot release.gpg sb-efi.pem sb-stub.efi; do
     cp -- "$source_inputs/$file" "$run/inputs/"
 done
-cp -- "$original/kernel/k0.release" "$run/kernel/"
+cp -- "$original/kernel/"{k0,k3}.release "$run/kernel/"
 cp --reflink=auto -- "$candidate/target.squashfs" "$run/output/"
 cp -- "$cert" "$run/output/secure-boot-db.pem"
 {
@@ -101,6 +101,17 @@ cp -- "$cert" "$run/output/secure-boot-db.pem"
     if [[ -n $previous ]]; then printf 'previous_attempt=%s\n' "${previous##*/}"; fi
 } > "$run/output/proveniencia.txt"
 
+if [[ -n $previous && -d $previous/roots/live && ! -L $previous/roots && ! -L $previous/roots/live ]]; then
+    if command -v rsync >/dev/null; then
+        reuse_live="$previous/roots/live"
+    else
+        printf 'RAIZ_LIVE_REUTILIZACAO=indisponível (rsync ausente)\n'
+        reuse_live=''
+    fi
+else
+    reuse_live=''
+fi
+
 for edition in live recovery; do
     stage=$run/media/source-$edition
     root=$run/roots/$edition
@@ -108,13 +119,18 @@ for edition in live recovery; do
     mkdir "$stage"
     source_iso=$candidate/prata-personal-$edition.iso
     repack_phase "$edition: extração da ISO"
-    if [[ -n $previous && -d $previous/media/source-$edition &&
-          ! -L $previous/media/source-$edition &&
-          -s $previous/media/source-$edition/esp &&
-          -s $previous/media/source-$edition/squashfs &&
-          -s $previous/media/source-$edition/verity ]]; then
+    prior_stage=$previous/media/source-$edition
+    if [[ $edition == live && -n $reuse_live ]]; then
+        if [[ -d $prior_stage && ! -L $prior_stage && -f $prior_stage/esp && ! -L $prior_stage/esp ]]; then
+            prata_reuse_iso_esp "$source_iso" "$prior_stage" "$stage" ||
+                fail 'Live: a ESP anterior diverge da ISO autenticada.'
+        else
+            xorriso -osirrox on -indev "$source_iso" -extract /boot/efi.img "$stage/esp"
+        fi
+    elif [[ -n $previous && -d $prior_stage && ! -L $prior_stage &&
+            -s $prior_stage/esp && -s $prior_stage/squashfs && -s $prior_stage/verity ]]; then
         repack_phase "$edition: comparação da extração anterior com a ISO autenticada"
-        prata_reuse_iso_extraction "$source_iso" "$previous/media/source-$edition" "$stage" ||
+        prata_reuse_iso_extraction "$source_iso" "$prior_stage" "$stage" ||
             fail "$edition: extração anterior incompleta ou divergente."
         printf 'EXTRACAO_REUTILIZADA=%s\n' "$edition"
     else
@@ -133,20 +149,41 @@ for edition in live recovery; do
         fail "$edition: .cmdline inválida ou sem root/prata.verity válidos."
     read -r found_label hash <<< "$params"
     [[ $found_label == "$label" ]] || fail "$edition: rótulo assinado não corresponde à edição."
-    repack_phase "$edition: autenticação dm-verity e extração do SquashFS"
-    veritysetup verify "$stage/squashfs" "$stage/verity" "$hash"
-    unsquashfs -processors 4 -d "$root" "$stage/squashfs"
+    root_reused=no
+    if [[ $edition == live && -n $reuse_live ]]; then
+        repack_phase 'live: validação integral da raiz anterior'
+        cp -a --reflink=auto --one-file-system -- "$reuse_live" "$root"
+        validation=0
+        unshare --mount --propagation private bash build/repack-verify-live-root.sh \
+            "$source_iso" "$hash" "$root" || validation=$?
+        case "$validation" in
+            0) root_reused=yes; printf 'RAIZ_LIVE_REUTILIZADA=OK\n' ;;
+            42)
+                mv -T -- "$root" "$run/roots/.live-rejeitada"
+                printf 'RAIZ_LIVE_REUTILIZADA=RECUSADA; extraindo novamente da ISO autenticada.\n'
+                xorriso -osirrox on -indev "$source_iso" \
+                    -extract /LiveOS/squashfs.img "$stage/squashfs" \
+                    -extract /LiveOS/squashfs.verity "$stage/verity"
+                ;;
+            *) fail 'Falha ao validar a raiz Live; confira o log. Retome pela extração autenticada se a comparação estiver indisponível.' ;;
+        esac
+    fi
+    if [[ $root_reused == no ]]; then
+        repack_phase "$edition: autenticação dm-verity e extração do SquashFS"
+        veritysetup verify "$stage/squashfs" "$stage/verity" "$hash"
+        unsquashfs -processors 4 -d "$root" "$stage/squashfs"
+    fi
     cmp "$stage/kernel" "$root/boot/vmlinuz-$(cat "$run/kernel/k0.release")"
-    repack_phase "$edition: configuração da raiz extraída"
+    repack_phase "$edition: verificação do payload e configuração"
     if [[ $edition == live ]]; then
         payload=$root/opt/prataos/payload
         bash installer/verify-payload.sh "$payload" "$run/inputs/release.gpg"
         cmp "$payload/target.squashfs" "$run/output/target.squashfs"
-        bash build/apply-live-installer.sh "$root"
+        if [[ $root_reused == no ]]; then bash build/apply-live-installer.sh "$root"; fi
     else
         printf 'prataos-recovery\n' > "$root/etc/hostname"
     fi
-    rm -- "$stage/squashfs" "$stage/verity"
+    if [[ $root_reused == no ]]; then rm -- "$stage/squashfs" "$stage/verity"; fi
     repack_phase "$edition: geração da mídia assinada"
     bash build/secure-boot-media.sh "$edition" "$stage/os-release"
     repack_phase "$edition: releitura e comparação dos artefatos"

@@ -2,6 +2,7 @@
 # Use the root's Dracut and glibc. Normalize include paths only in its initdir.
 set -euo pipefail
 root=${1:?Informe a raiz}
+: "${run:?Informe o diretório do RUN para registrar o Dracut}"
 shift
 shim=$(mktemp "$root/var/tmp/prata-ldconfig.XXXXXXXX")
 log=$(mktemp "$run/logs/prata-dracut.XXXXXXXX")

@@ -31,7 +31,7 @@ Se usar o PATH de root, omita o último argumento ou deixe em branco. O procedim
 
 A nova candidata fica em área privada de reempacotamento. Sua geração reutiliza o kernel K0 e o Target autenticado com K3/K0, rEFInd e módulos assinados. As ISOs são reconstruídas com novos SquashFS, árvores dm-verity, initramfs e UKIs. O reempacotamento não chama o Portage, nem constrói kernels ou módulos. Reserve 15 a 30 minutos para essa fase, de 45 a 90 minutos para a matriz geral e mais 15 a 30 minutos para o Ventoy, conforme I/O e interação.
 
-## Auditoria e retomada da tentativa de 1ce2f47
+## Auditoria e retomada do reempacotamento
 
 A interrupção após a verificação EFI foi reproduzida na instrução `params=...`, linha 94 de `build/repack-live-installer.sh` em `1ce2f47`. A seção PE `.cmdline` não precisa terminar em newline. O pipeline removia o NUL e repassava a linha sem delimitador ao `read`, que retornava 1 no EOF. O leitor corrigido aceita o terminador PE, entrega uma linha completa ao parser existente e rejeita dados após o primeiro NUL. O wrapper Dracut e a linha de comando assinada da mídia continuam iguais.
 
@@ -52,7 +52,17 @@ sudo env "BUILD_ROOT=$BUILD_ROOT" "PRATA_REUSE_REPACK=$previous" \
     "$release_home" "${tools:-}"
 ```
 
-A retomada cria uma área nova e mantém a tentativa interrompida intacta. Confere o vínculo do manifesto e compara a ESP, o SquashFS e a árvore dm-verity já extraídos com as respectivas extensões da ISO autenticada, inclusive quando um arquivo ocupa múltiplos trechos. O log emite `EXTRACAO_REUTILIZADA=live` se a reaplicação puder prosseguir sem extrair a ISO Live novamente. A assinatura EFI, o hash assinado e o dm-verity são revalidados. A extração da raiz SquashFS, a preparação do instalador, a Recovery e as novas assinaturas ainda precisam ser feitas se a tentativa anterior parou na leitura da UKI Live. A verificação ou a rejeição do reaproveitamento não compila componentes.
+A retomada cria uma área nova e mantém as tentativas interrompidas intactas. Use o `REPACK_ROOT` da tentativa que chegou à fase de geração da mídia assinada. Se a retomada partiu de `4548f46`, o log confirma que o ambiente temporário de assinatura foi removido com `CHAVES_TEMPORARIAS_REMOVIDAS=OK`.
+
+A falha seguinte em `secure-boot-media.sh:13` ocorreu porque o build normal exporta `base` a partir de `personal-build.sh` e o reempacotador chama o gerador diretamente. O gerador agora resolve `BUILD_ROOT` e o caminho do RUN no próprio processo, exige que o RUN esteja dentro do build e recusa uma chave localizada nessa árvore. A passagem de `run` ao Dracut também tem validação explícita. As opções de K0, K3, assinatura e dm-verity permanecem iguais.
+
+Se a tentativa registrou uma raiz Live, a retomada faz uma cópia CoW para o novo diretório. Em um namespace de montagem privado, monta a ISO autenticada e o SquashFS em somente leitura, verifica dm-verity e aplica somente os ajustes do instalador em um overlay descartável. Compara a raiz copiada com essa referência, incluindo conteúdo byte a byte, tipo, modo, propriedade, links, ACLs e atributos estendidos. Os horários dos arquivos ficam fora da comparação. Antes de assinar, confere novamente o kernel e o payload Target.
+
+- `RAIZ_LIVE_REUTILIZADA=OK` indica que a raiz configurada foi aceita. A extração e a aplicação das configurações nessa raiz são dispensadas.
+- `RAIZ_LIVE_REUTILIZADA=RECUSADA` guarda a cópia divergente para auditoria e reconstrói somente a raiz Live a partir da ISO autenticada. Consulte `logs/live-root-diff.txt`.
+- Com `rsync` ausente, a retomada pode reutilizar a extração da ISO anterior, se completa e byte a byte idêntica ao original. Erros de montagem ou de validação encerram a tentativa com diagnóstico. Após revisar o erro, deixe de informar `PRATA_REUSE_REPACK` para seguir o caminho de extração autenticada.
+
+A montagem comparativa requer OverlayFS no host e acesso aos dispositivos de loop para o namespace privado. Os testes locais cobrem o contrato do ambiente e a comparação em arquivos descartáveis. A montagem da ISO real e o reaproveitamento da raiz anterior ainda precisam ser confirmados na execução nativa.
 
 ## Matriz principal
 

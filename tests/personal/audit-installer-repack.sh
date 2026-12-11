@@ -56,6 +56,9 @@ for file in esp uki kernel cmdline os-release squashfs verity; do
         printf 'LIVE_ARTEFATO=%s ausente\n' "$file"
     fi
 done
+if [[ -d $repack/roots/live && ! -L $repack/roots/live ]]; then
+    printf 'RAIZ_LIVE_ANTERIOR=PRESENTE (requer validação na retomada)\n'
+fi
 if [[ -s $stage/cmdline && -s $stage/kernel && -s $stage/os-release && ! -d $repack/roots/live ]]; then
     old_status=0
     tr -d '\000' < "$stage/cmdline" | prata_read_live_parameters >/dev/null || old_status=$?

@@ -52,3 +52,31 @@ prata_reuse_iso_extraction() {
         }
     done
 }
+
+prata_compare_live_trees() {
+    local expected=$1 actual=$2 report=$3 status=0
+    # Ignore times: the SquashFS extraction and the ephemeral overlay perform
+    # the same installer writes in different invocations.
+    if ! rsync -aHAXn --numeric-ids --size-only --delete --no-times --itemize-changes \
+        --out-format='%i %n%L' -- "$expected/" "$actual/" > "$report"; then
+        printf 'Falha ao comparar a raiz Live. Consulte %s.\n' "$report" >&2
+        return 1
+    fi
+    if [[ -s $report ]]; then
+        status=42
+    else
+        python3 build/repack-compare-live-files.py "$expected" "$actual" >> "$report" 2>&1 || status=$?
+    fi
+    case "$status" in
+        0) return 0 ;;
+        42) printf 'Raiz Live anterior divergente. Consulte %s.\n' "$report" >&2; return 42 ;;
+        *) printf 'Falha na comparação dos arquivos. Consulte %s.\n' "$report" >&2; return 1 ;;
+    esac
+}
+
+prata_reuse_iso_esp() {
+    local iso=$1 previous=$2 stage=$3
+    [[ -f $previous/esp && ! -L $previous/esp && -s $previous/esp ]] || return 1
+    cp --reflink=auto -- "$previous/esp" "$stage/esp" || return
+    prata_compare_iso_member "$iso" /boot/efi.img "$stage/esp"
+}

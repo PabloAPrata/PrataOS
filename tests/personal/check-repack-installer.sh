@@ -26,6 +26,57 @@ printf '%s\n' "root=live:CDLABEL=PRATA_LIVE" > "$work/cmdline"
 if prata_read_uki_live_parameters "$work/cmdline"; then exit 1; fi
 printf 'CMDLINE_UKI_SEM_NEWLINE=OK\n'
 
+# The generator must work without the parent build's internal base variable.
+mkdir -p "$work/build/run" "$work/elsewhere"
+touch "$work/build/key"
+if env -u base -u BUILD_ROOT run="$work/build/run" SB_EFI_KEY="$work/build/key" \
+    bash build/secure-boot-media.sh live > "$work/media.log" 2>&1; then exit 1; fi
+grep -Fq 'Informe BUILD_ROOT para validar a chave EFI' "$work/media.log"
+for environment in absent inherited; do
+    args=(-u base)
+    if [[ $environment == inherited ]]; then args=("base=$work/elsewhere"); fi
+    if env "${args[@]}" BUILD_ROOT="$work/build" run="$work/build/run" SB_EFI_KEY="$work/build/key" \
+        bash build/secure-boot-media.sh live > "$work/media.log" 2>&1; then exit 1; fi
+    grep -Fxq 'Chave dentro da árvore de saída.' "$work/media.log"
+    [[ ! -e $work/build/run/media ]]
+done
+if env -u run bash build/personal-dracut.sh "$work/build/run" > "$work/media.log" 2>&1; then exit 1; fi
+grep -Fq 'Informe o diretório do RUN para registrar o Dracut' "$work/media.log"
+printf 'AMBIENTE_MIDIA_NOUNSET=OK\n'
+
+if command -v rsync >/dev/null; then
+    mkdir "$work/reference"
+    printf 'abc\n' > "$work/reference/config"
+    ln "$work/reference/config" "$work/reference/alias"
+    ln -s config "$work/reference/link"
+    cp -a -- "$work/reference" "$work/copy"
+    prata_compare_live_trees "$work/reference" "$work/copy" "$work/diff"
+    printf 'xyz\n' > "$work/copy/config"
+    status=0
+    prata_compare_live_trees "$work/reference" "$work/copy" "$work/diff" || status=$?
+    [[ $status == 42 ]]
+    grep -Fq 'Conteúdo divergente:' "$work/diff"
+    printf 'abc\n' > "$work/copy/config"
+    chmod 700 "$work/copy/config"
+    ln -snf outro "$work/copy/link"
+    touch "$work/copy/adicionado"
+    status=0
+    prata_compare_live_trees "$work/reference" "$work/copy" "$work/diff" || status=$?
+    [[ $status == 42 ]]
+    grep -Fq 'config' "$work/diff"
+    grep -Fq 'link' "$work/diff"
+    grep -Fq 'adicionado' "$work/diff"
+    cp -a -- "$work/reference" "$work/links-expected"
+    cp -- "$work/links-expected/config" "$work/links-expected/independente"
+    cp -a -- "$work/links-expected" "$work/links-actual"
+    ln -f "$work/links-actual/config" "$work/links-actual/independente"
+    status=0
+    prata_compare_live_trees "$work/links-expected" "$work/links-actual" "$work/diff" || status=$?
+    [[ $status == 42 ]]
+    grep -Fq 'Hardlink divergente:' "$work/diff"
+    printf 'RAIZ_LIVE_VERIFICACAO=OK\n'
+fi
+
 if ! command -v xorriso >/dev/null; then
     printf 'Fixture de extração anterior não executada: xorriso ausente.\n'
     exit 0

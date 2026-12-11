@@ -3,14 +3,19 @@ set -euo pipefail
 source boot/secure-boot.sh
 edition=${1:?}
 case "$edition" in live|recovery) ;; *) exit 2 ;; esac
-root=${run:?}/roots/$edition
+run=$(realpath -e -- "${run:?Informe o diretório do RUN para gerar a mídia}")
+export run
+build_root=$(realpath -e -- "${BUILD_ROOT:?Informe BUILD_ROOT para validar a chave EFI}")
+[[ $build_root != / && $run == "$build_root/"* ]] ||
+    die 'O RUN precisa estar dentro de BUILD_ROOT.'
+key=$(private_key "${SB_EFI_KEY:?Informe SB_EFI_KEY}" "$build_root")
+root=$run/roots/$edition
 inputs=$run/inputs
 label=PRATA_${edition^^}
 tree=$run/media/$edition
 work=$run/media/secure-$edition
 mkdir -p "$tree/LiveOS" "$work"
 release=$(cat "$run/kernel/k0.release")
-key=$(private_key "${SB_EFI_KEY:?Informe SB_EFI_KEY}" "$base")
 # Finalize the signed root hash before placing it in the UKI command line.
 mksquashfs "$root" "$tree/LiveOS/squashfs.img" -noappend -comp zstd -processors 4
 veritysetup format "$tree/LiveOS/squashfs.img" "$tree/LiveOS/squashfs.verity" > "$work/verity.txt"
