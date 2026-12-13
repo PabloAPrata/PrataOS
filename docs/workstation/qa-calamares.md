@@ -29,3 +29,16 @@ uefi.secureBoot.dbDefault.append = "TRUE"
 ```
 
 O ensaio de preparação no Workstation 26.0.1 verificou na NVRAM que a `db` continha os seis certificados padrão mais o certificado autorizado para a candidata. Durante a homologação, confirme `SecureBoot=1` e `SetupMode=0` dentro da Live, da Recovery e do ambiente instalado. Monte ISOs e discos virtuais descartáveis em cada cenário. [Configuração da base de confiança virtual](https://community.broadcom.com/vmware-cloud-foundation/discussion/how-to-replace-default-certificate-for-secure-boot-virtual-machine)
+
+Ao iniciar a Live no VMware, use o menu de boot da VM para escolher a mídia uma vez. Retire qualquer configuração do hipervisor que imponha `bios.bootOrder` antes da instalação, para que o ensaio possa avaliar a ordem gravada pelo Calamares. Na primeira partida sem a ISO, registre o menu do rEFInd, `BootCurrent` e `BootOrder`. A entrada `PrataOS (rEFInd)` precisa ocupar a primeira posição. Um boot pelo caminho UEFI de fallback também pode mostrar o menu.
+
+## Verificação do disco Windows virtual
+
+Use uma sobreposição descartável com a imagem da instalação Windows de referência como base direta. Antes da instalação, verifique a sobreposição vazia com `pristine`. Desligue a VM após instalar o PrataOS e confira com `shared` para um disco compartilhado ou `pristine` para discos separados. Faça essa comparação antes de iniciar o Windows na sobreposição.
+
+```bash
+python3 tests/personal/qa-windows-overlay.py qemu-img "$WINDOWS_BASE" "$WINDOWS_OVERLAY" pristine
+python3 tests/personal/qa-windows-overlay.py qemu-img "$WINDOWS_BASE" "$WINDOWS_OVERLAY" shared
+```
+
+O verificador exige imagens virtuais regulares, GPTs primária e de backup correspondentes e as quatro partições do Windows. Ele compara as entradas GPT e os bytes das partições Windows nos intervalos gravados na sobreposição. Os demais intervalos são lidos da própria base autenticada. No cenário compartilhado também exige a ESP FAT32 e a raiz Btrfs adicionadas. Registre o SHA-256 da base uma vez e proteja-a contra escrita durante todos os casos.
