@@ -16,3 +16,16 @@ Use [QEMU/KVM](qa-instalador-nativo.md) com OVMF Secure Boot, TPM 2.0, discos vi
 | Hardware | Registrar firmware, BitLocker e carregamento e estabilidade dos módulos NVIDIA na RTX sob autorização própria |
 
 A fixture `install-dual` comprova preservação da partição sintética. Os dois ensaios Windows exigem um Windows 11 instalado. A promoção exige os cenários individuais e uma reconstrução limpa equivalente. [Critérios de promoção](qa.md)
+
+## VMware Workstation
+
+Crie uma VM descartável com UEFI, Secure Boot ativo e NVRAM nova para cada cenário. Converta somente o certificado público da candidata para DER com `openssl x509 -in secure-boot-db.pem -outform DER -out prata-efi.cer`. Coloque o DER ao lado do `.vmx` antes da primeira inicialização:
+
+```ini
+firmware = "efi"
+uefi.secureBoot.enabled = "TRUE"
+uefi.secureBoot.dbDefault.file0 = "prata-efi.cer"
+uefi.secureBoot.dbDefault.append = "TRUE"
+```
+
+O ensaio de preparação no Workstation 26.0.1 verificou na NVRAM que a `db` continha os seis certificados padrão mais o certificado autorizado para a candidata. Durante a homologação, confirme `SecureBoot=1` e `SetupMode=0` dentro da Live, da Recovery e do ambiente instalado. Monte ISOs e discos virtuais descartáveis em cada cenário. [Configuração da base de confiança virtual](https://community.broadcom.com/vmware-cloud-foundation/discussion/how-to-replace-default-certificate-for-secure-boot-virtual-machine)
