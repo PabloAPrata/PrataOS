@@ -46,6 +46,7 @@ unshare --mount --net --propagation private bash -euo pipefail -c '
     [[ $label == PRATA_LIVE ]]
     veritysetup open "$run/iso/LiveOS/squashfs.img" "$mapper" "$run/iso/LiveOS/squashfs.verity" "$hash"
     mount -t squashfs -o ro "/dev/mapper/$mapper" "$run/lower"
+    chmod --reference="$run/lower" "$run/upper"
     mount -t overlay overlay -o "lowerdir=$run/lower,upperdir=$run/upper,workdir=$run/work" "$root"
     mkdir -p "$root/mnt/prata-inputs" "$root/mnt/prata-out"
     mount --bind "$PRATA_BUILD_SOURCE/portage-insumos" "$root/mnt/prata-inputs"

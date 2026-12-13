@@ -72,7 +72,13 @@ cleanup() {
     gpgconf --homedir "$home" --kill gpg-agent || true
     gpgconf --homedir "$decrypt_home" --kill gpg-agent || true
     if [[ $mounted == yes ]]; then
-        umount -- "$work" || return 1
+        find "$work" -xdev -depth -mindepth 1 -delete || return 1
+        if ! umount -- "$work" 2>/dev/null; then
+            # The stopped agent can briefly retain a reference to the tmpfs.
+            # Its remaining contents were removed before detaching the mount.
+            umount --lazy -- "$work" || return 1
+            status 'PROVA_TMPFS_DESANEXADO_APOS_LIMPEZA'
+        fi
         rmdir -- "$work"
     else
         rm -rf -- "$work"

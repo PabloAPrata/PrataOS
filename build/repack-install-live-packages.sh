@@ -6,6 +6,9 @@ root=${run:?}/roots/live
 seed=${PRATA_INSTALLER_LIVE_SEED:?Informe o bundle assinado com o Calamares r2 e dependências da Live}
 install -d "$root/var/db/repos"
 cp -a overlays/prata-desktop "$root/var/db/repos/"
+# Portage reads the public overlay with reduced privileges, even when the
+# repository was cloned with a private umask on the signing station.
+chmod -R a+rX,go-w -- "$root/var/db/repos/prata-desktop"
 install -Dm644 config/portage/prata-desktop.conf "$root/etc/portage/repos.conf/prata-desktop.conf"
 bash build/reuse-secure-binpkgs.sh live "$seed"
 verify_home=''
