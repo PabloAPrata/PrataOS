@@ -27,11 +27,12 @@ prata_repack_signed_live_config() {
     run=$(mktemp -d "$destination/prata-installer-repack.XXXXXXXX")
     export run
     printf 'REPACK_ROOT=%s\n' "$run"
-    mkdir -p "$run"/{inputs,logs,output,roots/live,media/live/LiveOS,media/secure-live,media/secure-recovery}
+    mkdir -p "$run"/{inputs,kernel,logs,output,roots/live,media/live/LiveOS,media/secure-live,media/secure-recovery}
     exec > >(tee -a "$run/repack.log") 2>&1
     for path in "${retained[@]}"; do
         cp --reflink=auto -- "$previous/$path" "$run/output/"
     done
+    cp -- "$run/output/"{k0,k3}.release "$run/kernel/"
     install -m644 "$cert" "$run/inputs/sb-efi.pem"
     install -m644 "$source_inputs/release.gpg" "$run/inputs/release.gpg"
     printf 'signed\n' > "$run/inputs/secure-boot"

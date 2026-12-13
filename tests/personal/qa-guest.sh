@@ -24,10 +24,16 @@ grep -Fqw 'module.sig_enforce=1' /proc/cmdline
 grep -Fq '[integrity]' /sys/kernel/security/lockdown
 [[ -d /sys/class/tpm/tpm0 && $(cat /sys/class/tpm/tpm0/tpm_version_major) == 2 ]]
 if [[ $EUID == 0 ]]; then
-    [[ -s /sys/kernel/security/tpm0/binary_bios_measurements ||
-        -n $(head -c 1 /sys/kernel/security/tpm0/binary_bios_measurements | od -An -tx1) ]]
+    event_log=/sys/kernel/security/tpm0/binary_bios_measurements
+    [[ -n $(head -c 1 "$event_log" | od -An -tx1) ]]
     printf 'TPM 2.0 e log de medições UEFI presentes.\n'
+    sha256sum "$event_log"
 fi
+for pcr in 0 4 7 11; do
+    read -r value < "/sys/class/tpm/tpm0/pcr-sha256/$pcr"
+    [[ $value =~ ^[[:xdigit:]]{64}$ ]]
+    printf 'PCR-SHA256-%s=%s\n' "$pcr" "$value"
+done
 verify_keyboard() {
     local layout=$1 actual
     [[ $EUID != 0 && ${XDG_SESSION_TYPE:-} == wayland && $layout =~ ^[A-Za-z0-9_-]+(\+[A-Za-z0-9_-]+)?$ ]]

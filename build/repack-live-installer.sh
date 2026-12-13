@@ -70,7 +70,11 @@ release_home=$(realpath -e -- "${RELEASE_GNUPGHOME:?Informe o GNUPGHOME da relea
 if [[ -t 0 ]]; then GPG_TTY=$(tty); export GPG_TTY; fi
 sign_release_manifest() {
     local -a mode=(--batch)
-    if [[ -t 0 && -n ${GPG_TTY:-} ]]; then mode=(--pinentry-mode default); fi
+    if [[ -t 0 && -n ${GPG_TTY:-} ]]; then
+        printf 'REPACK_FASE=Pinentry do manifesto final\n'
+        gpg-connect-agent --homedir "$release_home" UPDATESTARTUPTTY /bye >/dev/null
+        mode=(--pinentry-mode default)
+    fi
     gpg "${mode[@]}" --homedir "$release_home" --local-user "$release_key" --detach-sign SHA256SUMS
 }
 validate_release_signature() {

@@ -14,6 +14,14 @@ Use esta rota se a candidata recuperada já passou pela validação estática e 
 
 Na sessão privada de assinatura, configure `PRATA_RECOVERED_ISOS` e o `PRIVATE_ENV` como na reconstrução inicial. A variável `PRATA_SIGNED_LIVE_CONFIG_SOURCE` aponta para a pasta `candidate` de um reempacotamento anterior no mesmo `BUILD_ROOT`. Deixe `PRATA_INSTALLER_LIVE_SEED` sem valor e execute o reempacotador para o mesmo RUN. A receita verifica o manifesto anterior com a chave original, monta a raiz Live autenticada por dm-verity e aplica os arquivos do instalador num overlay local. A Recovery, o Target e os comprovantes de preservação são reaproveitados byte a byte. A nova UKI Live conserva o K0 e o initramfs e incorpora o hash dm-verity atualizado. Assine o manifesto novo e repita os ensaios da Live e do instalador com a nova mídia.
 
+Se a sessão for interrompida depois de `REPACK_FASE=assinatura e validação do manifesto`, preserve a pasta de `REPACK_ROOT`. A partir da raiz da mesma revisão da receita, na sessão privada com `BUILD_ROOT` e `RELEASE_GNUPGHOME` definidos, retome a validação e a assinatura do manifesto com o seguinte comando.
+
+```bash
+bash build/finalize-signed-live-config.sh "$RUN" "$PRATA_SIGNED_LIVE_CONFIG_SOURCE" "$REPACK_ROOT"
+```
+
+A retomada verifica os hashes dos arquivos reaproveitados e da Live, a UKI e a raiz dm-verity. O Pinentry pede a senha da chave GPG original se o manifesto ainda estiver sem assinatura. Depois da validação estática, a saída fica em `REPACK_ROOT/candidate`.
+
 ## Evidência de assinatura GPG
 
 Em 12/12/2026 às 23h48 (Brasília), a prova local validou o SHA-256 e a descriptografia autenticada do backup, a assinatura histórica e uma assinatura nova sobre um desafio descartável. O fingerprint da chave primária foi `B1255EF273E6A0F233F08B7EC0030E9C3EC07340`. O recibo local de etapas terminou em `PROVA_ASSINATURA_VERIFICADA` e tem SHA-256 `bae9fe1785e3994324dd47678f0d984c28339a6f236ce4ab0091dfcdc6532d87`. A sessão usou um Linux temporário sem acesso aos SSDs físicos e descartou a cópia de trabalho da chave ao encerrar.
