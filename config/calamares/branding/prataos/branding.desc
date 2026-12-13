@@ -1,6 +1,8 @@
 ---
 componentName: prataos
 welcomeStyleCalamares: false
+slideshow: [logo-prataos.svg]
+uploadServer: {type: none}
 strings:
   productName: PrataOS Personal Performance
   shortProductName: PrataOS

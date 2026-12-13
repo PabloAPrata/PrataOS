@@ -20,6 +20,7 @@ source build/uki-sections.sh
 source config/dracut/95prata-verity/prata-live-root.sh
 source build/repack-installer-source.sh
 source build/repack-recovered-target.sh
+source build/repack-signed-live-config.sh
 
 id=$1
 original=$destination/runs/$id
@@ -31,6 +32,7 @@ envfile=$(realpath -e -- "$2")
 source "$envfile"
 source_inputs=$original/inputs
 recovered=${PRATA_RECOVERED_ISOS:-}
+signed_source=${PRATA_SIGNED_LIVE_CONFIG_SOURCE:-}
 git_check=(git -c "safe.directory=$project")
 commit=$("${git_check[@]}" rev-parse HEAD)
 [[ -z $("${git_check[@]}" status --porcelain --untracked-files=normal) ]] ||
@@ -75,6 +77,12 @@ validate_release_signature() {
     gpgv --status-fd 1 --keyring "${1:-$run/inputs/release.gpg}" SHA256SUMS.sig SHA256SUMS |
         awk -v key="${release_key^^}" '$2=="VALIDSIG" && ($3==key || $NF==key) {ok=1} END {exit !ok}'
 }
+if [[ -n $signed_source ]]; then
+    [[ -n $recovered && -z ${PRATA_INSTALLER_LIVE_SEED:-} ]] ||
+        fail 'A atualização de configuração usa uma candidata recuperada assinada e seu Calamares já instalado.'
+    prata_repack_signed_live_config "$signed_source"
+    exit
+fi
 if [[ -z $recovered ]]; then
     (
         cd "$candidate"
