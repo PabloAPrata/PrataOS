@@ -36,6 +36,12 @@ for tool in /usr/bin/{python3,gsettings}; do
 done
 [[ -s $live/usr/share/xkeyboard-config-2/rules/evdev.xml || -s $live/usr/share/X11/xkb/rules/evdev.xml ]]
 bash build/personal-chroot.sh offline "$live" bash -ec 'for tool in lsblk sfdisk wipefs dmsetup efibootmgr; do command -v "$tool"; done'
+if ! bash build/personal-chroot.sh offline "$live" \
+    env PATH=/usr/libexec/prata-installer-tools:/usr/sbin:/usr/bin:/sbin:/bin \
+    unsquashfs -processors 1 -cat /opt/prataos/payload/target.squashfs etc/locale.gen >/dev/null; then
+    echo 'A Live não conseguiu ler o Target com o unsquashfs usado pelo Calamares.' >&2
+    exit 1
+fi
 
 groups=$(bash build/personal-chroot.sh offline "$live" id -Gn live)
 case " $groups " in

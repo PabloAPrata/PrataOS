@@ -29,6 +29,9 @@ for tree in target live replay recovery; do
     done
     printf '[DEFAULT]\nmain-repo = gentoo\n[gentoo]\nlocation = /var/db/repos/gentoo\nauto-sync = no\n' > "$root/etc/portage/repos.conf/prata.conf"
     install -m644 config/portage/package.use/base "$root/etc/portage/package.use/prata-base"
+    if [[ $tree == live ]]; then
+        printf 'sys-fs/squashfs-tools zstd\n' > "$root/etc/portage/package.use/prata-live"
+    fi
     if [[ $tree == target || $tree == replay || $tree == live ]]; then
         cp -a overlays/prata-desktop "$root/var/db/repos/"
         chmod -R a+rX,go-w -- "$root/var/db/repos/prata-desktop"

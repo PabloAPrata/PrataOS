@@ -1,6 +1,25 @@
 #!/usr/bin/env bash
 # Helpers for reusing source ISO extractions, after authenticating the ISO.
 
+prata_check_squashfs_zstd() (
+    local work
+    work=$(mktemp -d) || return 1
+    trap 'rm -rf -- "$work"' EXIT
+    mkdir "$work/input" || return 1
+    printf '%s\n' 'PrataOS SquashFS check' > "$work/input/probe" || return 1
+    mksquashfs "$work/input" "$work/probe.sqfs" -noappend -comp zstd -processors 1 >/dev/null || return 1
+    unsquashfs -processors 1 -cat "$work/probe.sqfs" probe | cmp "$work/input/probe" -
+)
+
+prata_install_recovered_unsquashfs() {
+    local binary=$1 live=$2
+    # Ubuntu Noble amd64 squashfs-tools 1:4.6.1-1build1 from its signed archive.
+    local sha256=b305985eb764b6d0ef757571e3e44044ebf71c827c4263efe576e9e14b4abcfb
+    [[ -f $binary ]] || return 1
+    printf '%s  %s\n' "$sha256" "$binary" | sha256sum --strict -c - || return 1
+    install -Dm755 -- "$binary" "$live/usr/libexec/prata-installer-tools/unsquashfs"
+}
+
 prata_read_uki_live_parameters() {
     local raw=''
     [[ -s $1 ]] || return 1

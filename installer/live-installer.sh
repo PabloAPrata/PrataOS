@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH=/usr/libexec/prata-installer-tools:/usr/sbin:/usr/bin:/sbin:/bin
 trap 'rc=$?; logger -t prata-installer "Falha no launcher do Calamares (status $rc)."' ERR
 [[ $# == 0 && $EUID == 0 && ${PKEXEC_UID:-} == "$(id -u live)" ]]
 export PRATA_LIVE_UID=$PKEXEC_UID

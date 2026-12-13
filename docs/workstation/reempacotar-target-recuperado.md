@@ -2,6 +2,12 @@
 
 A rota principal preserva o userspace Zen 3, K3, K0 e NVIDIA da candidata `fc47a513f623.RIUBwCTb`. A Live histórica contém o `target.squashfs`, acompanhado do manifesto e assinatura da chave GPG da release. O alvo usa K3 `7.3.7-gentoo-prata-k3-baseline-fc47a513f623-RIUBwCTb` e cinco módulos NVIDIA `620.85.02` com CMS e vermagic conferidos. A receita aplica os hooks atuais de boot e teclado ao Target autenticado e mantém o conteúdo de `/boot` e `/usr/lib/modules`. A Live requer a revisão r2 do Calamares.
 
+## Suporte a SquashFS Zstd
+
+O host precisa de `mksquashfs` e `unsquashfs` com Zstd. O preflight cria uma imagem de prova e compara o arquivo extraído com o original. A Live também precisa ler o Target com Zstd porque o módulo nativo `unpackfsc` do Calamares chama `unsquashfs`. Builds comuns habilitam `sys-fs/squashfs-tools zstd` no perfil genérico da Live.
+
+A Live histórica contém uma versão que só lê gzip. Na recuperação, disponibilize as duas ferramentas no host e informe em `PRATA_RECOVERED_UNSQUASHFS` o caminho absoluto do `usr/bin/unsquashfs` extraído do pacote Ubuntu Noble amd64 `squashfs-tools 1:4.6.1-1build1`. Confira a assinatura do `InRelease`, o SHA-256 do índice `Packages.xz` e o SHA-256 do `.deb` antes de extrair. O pacote autorizado tem SHA-256 `87fae263846bab255d4a51ad9fc623685497ad830db60758dde39589c9fdadcb`. A receita confere o SHA-256 do executável e o instala no diretório privado do instalador da Live. O teste final em chroot offline usa o mesmo PATH do Calamares para ler um arquivo do Target. [Verificação do arquivo Ubuntu](https://documentation.ubuntu.com/security/software-integrity/archive-verification/)
+
 ## Evidência de assinatura GPG
 
 Em 12/12/2026 às 23h48 (Brasília), a prova local validou o SHA-256 e a descriptografia autenticada do backup, a assinatura histórica e uma assinatura nova sobre um desafio descartável. O fingerprint da chave primária foi `B1255EF273E6A0F233F08B7EC0030E9C3EC07340`. O recibo local de etapas terminou em `PROVA_ASSINATURA_VERIFICADA` e tem SHA-256 `bae9fe1785e3994324dd47678f0d984c28339a6f236ce4ab0091dfcdc6532d87`. A sessão usou um Linux temporário sem acesso aos SSDs físicos e descartou a cópia de trabalho da chave ao encerrar.

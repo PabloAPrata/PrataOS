@@ -39,6 +39,7 @@ for tool in xorriso mcopy mkfs.vfat ukify sbverify sbsign gpg gpgv objcopy opens
     veritysetup blkid unsquashfs mksquashfs; do
     command -v "$tool" >/dev/null || fail "Ferramenta ausente: $tool"
 done
+prata_check_squashfs_zstd || fail 'Use mksquashfs e unsquashfs com suporte funcional a zstd.'
 if [[ -n $recovered ]]; then
     [[ $# == 2 ]] || fail 'A recuperação por ISO exige uma tentativa nova.'
     candidate=$(realpath -e -- "$recovered")
@@ -227,6 +228,10 @@ for edition in live recovery; do
         if [[ $root_reused == no ]]; then
             if [[ ! -f $root/var/db/pkg/app-admin/calamares-3.4.2-r2/SLOT ]]; then
                 bash build/repack-install-live-packages.sh
+            fi
+            if [[ -n $recovered && -n ${PRATA_RECOVERED_UNSQUASHFS:-} ]]; then
+                prata_install_recovered_unsquashfs "$PRATA_RECOVERED_UNSQUASHFS" "$root" ||
+                    fail 'O unsquashfs de recuperação diverge do binário autenticado.'
             fi
             bash build/apply-live-installer.sh "$root"
         fi

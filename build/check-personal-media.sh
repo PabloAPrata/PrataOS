@@ -39,6 +39,7 @@ done
 unsquashfs -cat "$live_image" etc/calamares/branding/prataos/branding.desc |
     cmp - config/calamares/branding/prataos/branding.desc
 unsquashfs -cat "$live_image" etc/calamares/settings.conf | cmp - config/calamares/settings.conf
+unsquashfs -cat "$live_image" usr/local/sbin/prata-live-installer | cmp - installer/live-installer.sh
 unsquashfs -cat "$live_image" var/db/pkg/app-admin/calamares-3.4.2-r2/repository | grep -Fx prata-desktop
 for helper in check-partition-plan configure-installed-boot; do
     unsquashfs -cat "$live_image" "usr/libexec/prata-$helper" | cmp - "installer/$helper.py"
