@@ -2,6 +2,7 @@
 set -euo pipefail
 source config/dracut/95prata-verity/prata-live-root.sh
 source build/repack-installer-source.sh
+source build/repack-recovered-target.sh
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 hash=$(printf '%064d' 0)
@@ -25,6 +26,39 @@ if prata_read_uki_live_parameters "$work/cmdline"; then exit 1; fi
 printf '%s\n' "root=live:CDLABEL=PRATA_LIVE" > "$work/cmdline"
 if prata_read_uki_live_parameters "$work/cmdline"; then exit 1; fi
 printf 'CMDLINE_UKI_SEM_NEWLINE=OK\n'
+
+# Model a PE with two signers, as in the recovered rEFInd. The opaque payload
+# must survive removal of both certificates, including a retry in a new file.
+(
+    fail() { printf '%s\n' "$*" >&2; exit 1; }
+    objdump() {
+        local count
+        read -r count < "$3"
+        printf 'Entry 4 %016d %08d Security Directory\n' "$count" "$count"
+    }
+    sbattach() {
+        local count payload
+        { read -r count; read -r payload; } < "$2"
+        [[ $count != 0 && $count != 9 ]] || return 1
+        printf '%s\n%s\n' "$((count - 1))" "$payload" > "$2"
+    }
+    sign_efi() {
+        local count payload
+        { read -r count; read -r payload; } < "$3"
+        [[ $count == 0 ]]
+        printf '1\n%s\n' "$payload" > "$4"
+    }
+    printf '2\npayload\n' > "$work/signed.efi"
+    prata_replace_efi_signature "$work/signed.efi" cert key "$work/resigned.efi"
+    cmp "$work/signed.efi" <(printf '2\npayload\n')
+    cmp "$work/resigned.efi" <(printf '1\npayload\n')
+    printf '9\ninvalid\n' > "$work/rejected.efi"
+    if prata_replace_efi_signature "$work/rejected.efi" cert key "$work/untrusted.efi"; then
+        exit 1
+    fi
+    [[ ! -e $work/untrusted.efi ]]
+)
+printf 'ROTACAO_EFI_PRESERVA_PAYLOAD=OK\n'
 
 # The generator must work without the parent build's internal base variable.
 mkdir -p "$work/build/run" "$work/elsewhere"

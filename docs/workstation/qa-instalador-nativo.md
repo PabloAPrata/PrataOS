@@ -1,35 +1,36 @@
 # Execução nativa da homologação do instalador
 
-Use o checkout limpo da branch `codex/live-installer-qa`. A revisão de receita autorizada é `6a014ee`. O lançador aceita descendentes com mudanças na homologação e verifica que a receita de mídia e instalação permanece igual. Ele registra o commit efetivo no log.
+Use um checkout limpo da receita revisada e forneça seu SHA completo em `PRATA_QA_COMMIT`. O lançador registra o commit efetivo no log. A [matriz do Calamares](qa-calamares.md) inclui os casos de Windows real, que exigem imagens próprias.
 
 ## Reempacotamento e preparação
 
-No terminal nativo do operador, confira a swap. Se estiver inativa, reative apenas o arquivo existente apontado pelo [diário do RUN](build-2026-12-09-10.md). A verificação nativa de 11 de dezembro de 2026 encontrou o BUILD_ROOT gravável, `/dev/kvm` disponível para root e swap inativa. A autenticação `sudo` exige o terminal do operador.
+No novo host Gentoo, confira a swap e o espaço disponível para a sessão. O lançador exige 32 GiB de swap ativa. A configuração local do host integra o procedimento aprovado de [retomada](recuperar-ambiente.md).
 
 ```bash
 swapon --show
-# Execute apenas se a swap anterior estiver inativa e o arquivo existir.
-sudo test -f /var/tmp/prata-swap/swapfile && sudo swapon /var/tmp/prata-swap/swapfile
-swapon --show
+df -h -- "$BUILD_ROOT"
 ```
 
 Inicie uma sessão tmux. Use o diretório GnuPG original da release e o bundle EFI autenticado se `ukify`, `sbverify` e `sbsign` estiverem fora do PATH de root.
 
 ```bash
 tmux new -s prata-iso-qa
-cd /home/pabloap/Projects/PrataOS/.cache/live-installer-qa
-export BUILD_ROOT=/mnt/prata-build
+cd "$CHECKOUT"
+export BUILD_ROOT
 ops="$PWD/tests/personal"
-run=fc47a513f623.RIUBwCTb
+commit=$(git rev-parse HEAD)
+read -er -p 'Identificador do RUN autenticado: ' run
+read -er -p 'Diretório do backup de assinatura: ' signing_backup
+read -er -p 'Bundle Live assinado com Calamares r2: ' installer_seed
 read -er -p 'Diretório GnuPG original da release: ' release_home
 read -er -p 'TOOLS_ROOT autenticado (vazio se as ferramentas autenticadas estão no PATH de root): ' tools
-sudo env "BUILD_ROOT=$BUILD_ROOT" bash "$ops/native-installer-qa.sh" \
-    "$run" /root/prata-signing-backup.npEIymkC "$release_home" "${tools:-}"
+sudo env "BUILD_ROOT=$BUILD_ROOT" "PRATA_QA_COMMIT=$commit" "PRATA_INSTALLER_LIVE_SEED=$installer_seed" \
+    bash "$ops/native-installer-qa.sh" "$run" "$signing_backup" "$release_home" "${tools:-}"
 ```
 
 Se usar o PATH de root, omita o último argumento ou deixe em branco. O procedimento requer BUILD_ROOT Btrfs privado em modo leitura e gravação, swap de 32 GiB já ativa, KVM e arquivos OVMF compatíveis. Com caminhos OVMF personalizados, passe `OVMF_CODE=/caminho/arquivo` e `OVMF_VARS=/caminho/arquivo` no `sudo env` em todas as chamadas. Confira com `swapon --show` antes de iniciar. Se a swap não estiver ativa, restaure a configuração de 32 GiB já autorizada no host antes de rodar o lançador. O lançador usa o GnuPG com o terminal interativo e limpa a cópia restaurada das chaves em `/run` ao sair. O backup cifrado e o chaveiro original ficam sob o controle do operador. Guarde o caminho `NATIVE_QA`, `REPACK_INSTALADOR=OK CANDIDATE=...` e o `QA_ROOT` de `QA_PREPARADO=OK`.
 
-A nova candidata fica em área privada de reempacotamento. Sua geração reutiliza o kernel K0 e o Target autenticado com K3/K0, rEFInd e módulos assinados. As ISOs são reconstruídas com novos SquashFS, árvores dm-verity, initramfs e UKIs. O reempacotamento não chama o Portage, nem constrói kernels ou módulos. Reserve 15 a 30 minutos para essa fase, de 45 a 90 minutos para a matriz geral e mais 15 a 30 minutos para o Ventoy, conforme I/O e interação.
+A nova candidata reaproveita o kernel K0 e o Target autenticado com K3/K0, rEFInd e módulos assinados. A Live anterior recebe o bundle autenticado com Portage em modo exclusivamente binário. As ISOs são reconstruídas com novos SquashFS, árvores dm-verity, initramfs e UKIs. Atualize a estimativa da antiga rodada após a auditoria e antes de solicitar a janela para reconstrução.
 
 ## Auditoria e retomada do reempacotamento
 
@@ -47,8 +48,9 @@ Procure `CAUSA_CONFIRMADA=...` e `CHAVES_TEMPORARIAS_AUSENTES=OK`. O segundo mar
 
 ```bash
 read -er -p 'REPACK_ROOT da tentativa interrompida: ' previous
-sudo env "BUILD_ROOT=$BUILD_ROOT" "PRATA_REUSE_REPACK=$previous" \
-    bash "$ops/native-installer-qa.sh" "$run" /root/prata-signing-backup.npEIymkC \
+sudo env "BUILD_ROOT=$BUILD_ROOT" "PRATA_REUSE_REPACK=$previous" "PRATA_QA_COMMIT=$commit" \
+    "PRATA_INSTALLER_LIVE_SEED=$installer_seed" \
+    bash "$ops/native-installer-qa.sh" "$run" "$signing_backup" \
     "$release_home" "${tools:-}"
 ```
 
@@ -56,7 +58,7 @@ A retomada cria uma área nova e mantém as tentativas interrompidas intactas. U
 
 A falha seguinte em `secure-boot-media.sh:13` ocorreu porque o build normal exporta `base` a partir de `personal-build.sh` e o reempacotador chama o gerador diretamente. O gerador agora resolve `BUILD_ROOT` e o caminho do RUN no próprio processo, exige que o RUN esteja dentro do build e recusa uma chave localizada nessa árvore. A passagem de `run` ao Dracut também tem validação explícita. As opções de K0, K3, assinatura e dm-verity permanecem iguais.
 
-Se a tentativa registrou uma raiz Live, a retomada faz uma cópia CoW para o novo diretório. Em um namespace de montagem privado, monta a ISO autenticada e o SquashFS em somente leitura, verifica dm-verity e aplica somente os ajustes do instalador em um overlay descartável. Compara a raiz copiada com essa referência, incluindo conteúdo byte a byte, tipo, modo, propriedade, links, ACLs e atributos estendidos. Os horários dos arquivos ficam fora da comparação. Antes de assinar, confere novamente o kernel e o payload Target.
+Com o bundle Live informado, a retomada reaproveita somente a extração conferida da ISO-base. Quando a ISO-base já tem r2 e dispensa o bundle, a comparação pode reaproveitar a raiz Live. A verificação usa montagem privada, dm-verity e comparação de conteúdo e metadados. Antes de assinar, o procedimento confere novamente o kernel e o payload Target.
 
 - `RAIZ_LIVE_REUTILIZADA=OK` indica que a raiz configurada foi aceita. A extração e a aplicação das configurações nessa raiz são dispensadas.
 - `RAIZ_LIVE_REUTILIZADA=RECUSADA` guarda a cópia divergente para auditoria e reconstrói somente a raiz Live a partir da ISO autenticada. Consulte `logs/live-root-diff.txt`.

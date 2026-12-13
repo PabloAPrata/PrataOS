@@ -7,7 +7,18 @@ check_destination
 id=$1
 candidate=$(qa_candidate "$id" "${2:-}")
 inputs=$destination/runs/$id/inputs
-[[ -f $destination/runs/$id/test.ok && $(cat "$inputs/secure-boot") == signed ]]
+recovered=no
+if qa_recovered_candidate "$id" "$candidate"; then
+    recovered=yes
+    key=B1255EF273E6A0F233F08B7EC0030E9C3EC07340
+    ring=$candidate/release.gpg
+    cert=$candidate/secure-boot-db.pem
+else
+    [[ -f $destination/runs/$id/test.ok && $(cat "$inputs/secure-boot") == signed ]]
+    key=$(cat "$inputs/release-key")
+    ring=$inputs/release.gpg
+    cert=$inputs/sb-efi.pem
+fi
 project=$(realpath -e -- "$ops/../..")
 code=$(realpath -e -- "${OVMF_CODE:-/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.fd}")
 vars=$(realpath -e -- "${OVMF_VARS:-/usr/share/edk2/OvmfX64/OVMF_VARS.fd}")
@@ -16,13 +27,18 @@ qa=$(mktemp -d "$destination/secure-boot-qa.XXXXXXXX")
 printf 'QA_ROOT=%s\n' "$qa"
 {
     cd "$candidate"
-    key=$(cat "$inputs/release-key")
-    gpgv --status-fd 1 --keyring "$inputs/release.gpg" SHA256SUMS.sig SHA256SUMS |
+    gpgv --status-fd 1 --keyring "$ring" SHA256SUMS.sig SHA256SUMS |
         awk -v key="${key^^}" '$2=="VALIDSIG" && ($3==key || $NF==key) {ok=1} END {exit !ok}'
     find . -maxdepth 1 -type f -name 'prata-personal-*.iso' -print
     awk '$2 ~ /^\.\/prata-personal-(live|recovery)\.iso$/ {++n[$2]; ++total}
          END {exit length(n)!=2 || total!=2}' SHA256SUMS
     sha256sum --strict -c SHA256SUMS
+    if [[ $recovered == yes ]]; then
+        for file in release.gpg secure-boot-db.pem k0.release k3.release proveniencia.txt target.squashfs; do
+            [[ -f $file && ! -L $file ]]
+            awk -v file="./$file" '$2==file {++n} END{exit n!=1}' SHA256SUMS
+        done
+    fi
     sha256sum SHA256SUMS
 } 2>&1 | tee "$qa/candidate-verification.log"
 printf '%s\n' "$id" > "$qa/run"
@@ -37,7 +53,7 @@ for purpose in platform revoked; do
         -subj "/CN=PrataOS OVMF QA $purpose" -keyout "$temporary/$purpose.key" \
         -out "$qa/$purpose.cer" 2> "$qa/openssl-$purpose.log"
 done
-openssl x509 -in "$inputs/sb-efi.pem" -outform DER -out "$qa/prata.cer"
+openssl x509 -in "$cert" -outform DER -out "$qa/prata.cer"
 python3 "$project/tests/personal/ovmf-vars.py" "$vars" "$qa/trusted-vars.fd" \
     "$qa/platform.cer" "$qa/prata.cer" "$qa/revoked.cer"
 # A valid signature from the candidate's own certificate must fail on this copy.

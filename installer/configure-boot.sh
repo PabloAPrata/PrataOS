@@ -21,7 +21,7 @@ for release in "$k0" "$k3"; do
         --filesystems 'btrfs vfat' --add btrfs --kver "$release" "/boot/initramfs-$release.img"
     lsinitrd "/boot/initramfs-$release.img" > "/var/log/prata-initramfs-$release.list"
 done
-# The dedicated ESP was formatted by prata-storage. NVRAM stays operator-managed.
+# This path is used only by the historical unsigned GRUB edition.
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=PrataOS --no-nvram --removable
 grub-mkconfig -o /boot/grub/grub.cfg
 grub-script-check /boot/grub/grub.cfg

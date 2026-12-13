@@ -1,7 +1,8 @@
 import importlib.machinery
 import importlib.util
+import os
 from pathlib import Path
-import shutil
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -12,151 +13,101 @@ def load(name, path):
     loader = importlib.machinery.SourceFileLoader(name, str(path))
     spec = importlib.util.spec_from_loader(name, loader)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     loader.exec_module(module)
     return module
 
 
-storage = load("storage", Path("installer/calamares/prata-storage/main.py"))
-keyboard = load("keyboard", Path("installer/calamares/prata-keyboard/main.py"))
-game = load("game", Path("apps/prata-gaming-mode/prata-game"))
+storage = load("storage", Path("installer/check-partition-plan.py"))
+boot = load("installed_boot", Path("installer/configure-installed-boot.py"))
+game = load("game", Path("apps/prata-gaming-mode/prata-game")) if os.name == "posix" else None
 bench = load("bench", Path("benchmarks/compare.py"))
 
 
 class StorageTests(unittest.TestCase):
     def setUp(self):
-        self.disk = {"type": "disk", "path": "/dev/sdb", "size": 40 * 1024**3,
-                     "mountpoints": [None], "pttype": None, "maj:min": "8:16"}
+        self.plan = {"disk": "/dev/vdb", "diskseq": "19", "original": [], "edits": [], "reset": False}
 
-    @patch.object(storage, "signature_free")
-    @patch.object(storage, "device")
-    def test_rejects_source_disk(self, device, signature_free):
-        self.disk["children"] = [{"type": "part", "path": "/dev/sdb1",
-                                  "mountpoints": ["/run/initramfs/live"]}]
-        device.return_value = self.disk
-        with self.assertRaisesRegex(ValueError, "em uso"):
-            storage.check_target("ata-test", [])
-        signature_free.assert_not_called()
+    @patch.object(storage, "current_disk")
+    @patch.object(Path, "read_text", return_value="20")
+    def test_storage_changes_after_confirmation_fail_before_device_access(self, read, current_disk):
+        with self.assertRaisesRegex(ValueError, "substitu"):
+            storage.validate(self.plan)
+        current_disk.assert_not_called()
 
-    @patch.object(storage, "signature_free")
-    @patch.object(storage, "device")
+    @patch.object(storage, "validate_gpt")
+    @patch.object(storage, "current_disk")
     @patch.object(Path, "read_text", return_value="19")
-    def test_prepared_does_not_accept_partition_from_another_disk(self, sysfs, device, signature_free):
-        self.disk["pttype"] = "gpt"
-        esp = {"type": "part", "path": "/dev/sda1", "parttype": storage.ESP_TYPE,
-               "size": 1024**3}
-        root = {"type": "part", "path": "/dev/sdb1", "parttype": storage.LINUX_TYPE,
-                "size": 32 * 1024**3}
-        self.disk["children"] = [root]
-        device.side_effect = [self.disk, esp, root]
-        with self.assertRaisesRegex(ValueError, "fora do disco"):
-            storage.check_target("ata-test", ["esp", "root"])
-        signature_free.assert_not_called()
+    def test_protected_esp_and_windows_partitions_are_preserved(self, read, current_disk, validate_gpt):
+        parts = [{"path": "/dev/vdb1", "parttype": storage.EFI, "fstype": "vfat"},
+                 {"path": "/dev/vdb2", "parttype": storage.BASIC_DATA, "fstype": "ntfs"}]
+        current_disk.return_value = ({"pttype": "gpt"}, parts)
+        storage.validate(self.plan)
+        for part in parts:
+            self.plan["edits"] = [{"path": part["path"], "resize": False}]
+            with self.assertRaisesRegex(ValueError, "protegida"):
+                storage.validate(self.plan)
 
-    @patch.object(storage, "SECURE_INSTALL")
-    @patch.object(storage, "signature_free")
-    @patch.object(storage, "device")
+    @patch.object(storage, "validate_gpt")
+    @patch.object(storage, "current_disk")
     @patch.object(Path, "read_text", return_value="19")
-    def test_secure_storage_requires_unique_discoverable_root(self, sysfs, device, signature_free, marker):
-        marker.exists.return_value = True
-        self.disk["pttype"] = "gpt"
-        esp = {"type": "part", "path": "/dev/sdb1", "parttype": storage.ESP_TYPE,
-               "size": 1024**3}
-        root = {"type": "part", "path": "/dev/sdb2", "parttype": storage.SECURE_LINUX_TYPE,
-                "size": 32 * 1024**3}
-        self.disk["children"] = [esp, root]
-        device.side_effect = [self.disk, esp, root]
-        self.assertEqual(storage.check_target("ata-test", ["esp", "root"]), (self.disk, [esp, root]))
-        self.disk["children"].append(dict(root, path="/dev/sdb3"))
-        device.side_effect = [self.disk, esp, root]
-        with self.assertRaisesRegex(ValueError, "outra partição"):
-            storage.check_target("ata-test", ["esp", "root"])
-
-    @patch.object(Path, "read_bytes")
-    def test_secure_live_requires_enforcement(self, read):
-        read.side_effect = [b"\x06\0\0\0\x01", b"\x06\0\0\0\0"]
-        storage.require_secure_boot()
-        read.side_effect = [b"\x06\0\0\0\x01", b"\x06\0\0\0\x01"]
-        with self.assertRaisesRegex(ValueError, "Setup Mode"):
-            storage.require_secure_boot()
+    def test_unsupported_resize_is_not_hidden_by_format_job(self, read, current_disk, validate_gpt):
+        current_disk.return_value = ({"pttype": "gpt"}, [
+            {"path": "/dev/vdb1", "parttype": "", "fstype": "xfs"},
+        ])
+        self.plan["edits"] = [{"path": "/dev/vdb1", "resize": True}, {"path": "/dev/vdb1", "resize": False}]
+        with self.assertRaisesRegex(ValueError, "Redimensionamento"):
+            storage.validate(self.plan)
 
 
+class FirmwareTests(unittest.TestCase):
+    def setUp(self):
+        self.uuid = "11111111-0000-0000-0000-000000000000"
+        self.windows = boot.Entry(True, "22222222-0000-0000-0000-000000000000", boot.WINDOWS_LOADER.lower())
+        self.refind = boot.Entry(True, self.uuid, boot.REFIND_LOADER.lower())
+        self.original = boot.Firmware(("0001",), "", {"0001": self.windows})
+        self.created = boot.Firmware(("0001",), "", {"0001": self.windows, "0002": self.refind})
 
-    def test_free_extents_respect_existing_partitions_and_alignment(self):
-        sector = 4096
-        table = {"sectorsize": sector, "firstlba": 6, "lastlba": 100 * storage.GIB // sector - 6,
-                 "partitions": [{"start": 256, "size": 1000},
-                                {"start": 50 * storage.GIB // sector, "size": 4096}]}
-        self.assertEqual(list(storage.free_extents(table)),
-                         [(1280, 50 * storage.GIB // sector),
-                          (50 * storage.GIB // sector + 4096, (table["lastlba"] + 1) // 256 * 256)])
-        table["partitions"][1]["start"] = 1000
-        with self.assertRaisesRegex(ValueError, "sobreposição"):
-            list(storage.free_extents(table))
-
-    @patch.object(storage, "command")
-    @patch.object(storage, "check_target")
-    @patch.object(storage, "verify_payload")
-    @patch.object(storage, "require_install_mode")
-    def test_storage_changes_after_confirmation_prevent_any_write(self, mode, payload, check, command):
-        plan = {"mode": "empty", "disk_id": "virtio-TEST", "part_ids": [],
-                "disk": dict(self.disk, diskseq="19"), "partitions": [], "gpt": None}
-        check.return_value = dict(self.disk, diskseq="20"), []
-        with self.assertRaisesRegex(ValueError, "mudou"):
-            storage.apply_storage(plan)
-        payload.assert_called_once()
+    @patch.object(boot.Firmware, "read")
+    @patch.object(boot, "command")
+    def test_installs_refind_first_and_reuses_matching_entry(self, command, firmware):
+        verified = boot.Firmware(("0002", "0001"), "", self.created.entries)
+        firmware.side_effect = [self.original, self.created, verified, verified, verified]
+        boot.configure_firmware("/dev/vdb", 1, self.uuid)
+        self.assertIn("--create-only", command.call_args_list[0].args)
+        command.assert_called_with("efibootmgr", "--bootorder", "0002,0001")
+        command.reset_mock()
+        boot.configure_firmware("/dev/vdb", 1, self.uuid)
         command.assert_not_called()
 
-    @unittest.skipUnless(shutil.which("sfdisk"), "sfdisk ausente para GPT em arquivo")
-    def test_append_to_gpt_preserves_existing_partition_bytes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp, "disk.raw")
-            with path.open("wb") as disk:
-                disk.truncate(50 * storage.GIB)
-            storage.command("sfdisk", "--quiet", str(path),
-                            input='label: gpt\nsize=40MiB,type=U,name="EFI Windows"\nsize=12MiB,type=linux\n')
-            storage.require_protective_mbr(path)
-            device = {"path": str(path)}
-            table = storage.read_gpt(device)
-            marker = b"Windows fixture"
-            with path.open("r+b") as disk:
-                for part in table["partitions"]:
-                    disk.seek(part["start"] * 512)
-                    disk.write(marker)
-            start, stop = next(storage.free_extents(table))
-            shapes = storage.partition_shapes(table, start, stop)
-            ids = ["22000000-0000-0000-0000-000000000003", "22000000-0000-0000-0000-000000000004"]
-            spec = "".join(f"start={first},size={size},type={kind},uuid={part_id}\n"
-                           for (first, size, kind), part_id in zip(shapes, ids))
-            storage.command("sfdisk", "--append", "--wipe", "never", "--wipe-partitions", "never",
-                            str(path), input=spec)
-            after = storage.read_gpt(device)
-            storage.verify_appended(table, after, ids, shapes)
-            with path.open("r+b") as disk:
-                for part in table["partitions"]:
-                    disk.seek(part["start"] * 512)
-                    self.assertEqual(disk.read(len(marker)), marker)
-                disk.seek(466)
-                disk.write(b"\x07")
-            with self.assertRaisesRegex(ValueError, "híbrido"):
-                storage.require_protective_mbr(path)
-            after["partitions"][0]["name"] = "modified"
-            with self.assertRaisesRegex(ValueError, "diverge"):
-                storage.verify_appended(table, after, ids, shapes)
+    @patch.object(boot.Firmware, "read")
+    @patch.object(boot, "command")
+    def test_rolls_back_failed_boot_order_verification(self, command, firmware):
+        firmware.side_effect = [self.original, self.created, self.created, self.original]
+        with self.assertRaisesRegex(ValueError, "confirmou"):
+            boot.configure_firmware("/dev/vdb", 1, self.uuid)
+        self.assertEqual(command.call_args_list[-2].args, ("efibootmgr", "--bootorder", "0001"))
+        command.assert_called_with("efibootmgr", "--bootnum", "0002", "--delete-bootnum")
 
+    @patch.object(boot.Firmware, "read")
+    @patch.object(boot, "command")
+    def test_removes_only_the_entry_left_by_a_failed_creation(self, command, firmware):
+        firmware.side_effect = [self.original, self.created, self.original]
+        command.side_effect = [subprocess.CalledProcessError(1, "efibootmgr"), ""]
+        with self.assertRaises(subprocess.CalledProcessError):
+            boot.configure_firmware("/dev/vdb", 1, self.uuid)
+        command.assert_called_with("efibootmgr", "--bootnum", "0002", "--delete-bootnum")
 
-class KeyboardTests(unittest.TestCase):
-    def test_persistence_config_handles_br_and_international(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            xorg = root / "etc/X11/xorg.conf.d"
-            xorg.mkdir(parents=True)
-            for selected, variant in (("br", ""), ("us+intl", "intl")):
-                keyboard.write_keyboard(root, selected)
-                config = (xorg / "00-keyboard.conf").read_text()
-                self.assertIn(f'Option "XkbLayout" "{selected.partition("+")[0]}"', config)
-                self.assertIn(f'Option "XkbVariant" "{variant}"', config)
-            with self.assertRaisesRegex(ValueError, "XKB"):
-                keyboard.write_keyboard(root, 'us+intl"')
+    @patch.object(boot, "command")
+    def test_parses_gpt_loader_and_preserves_non_disk_entry(self, command):
+        command.return_value = (
+            "BootOrder: 0002,0003\n"
+            f"Boot0002* PrataOS HD(1,GPT,{self.uuid},0x800,0x4000)/File({boot.REFIND_LOADER})\n"
+            "Boot0003* UEFI Shell PciRoot(0x0)\n"
+        )
+        result = boot.Firmware.read()
+        self.assertEqual(result.exact(self.uuid, boot.REFIND_LOADER), ["0002"])
+        self.assertEqual(result.entries["0003"], boot.Entry(True, "", ""))
 
 
 class RefindTests(unittest.TestCase):
@@ -184,6 +135,7 @@ class RefindTests(unittest.TestCase):
         self.assertNotIn("11111111", second)
 
 
+@unittest.skipIf(game is None, "O Gaming Mode exige fcntl e sockets do Linux")
 class LeaseTests(unittest.TestCase):
     @patch.object(game, "scope_populated", side_effect=[True, True, False, True, False])
     def test_disable_and_reconcile_multiple_scopes(self, populated):

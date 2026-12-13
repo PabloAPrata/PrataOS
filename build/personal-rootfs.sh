@@ -29,10 +29,12 @@ for tree in target live replay recovery; do
     done
     printf '[DEFAULT]\nmain-repo = gentoo\n[gentoo]\nlocation = /var/db/repos/gentoo\nauto-sync = no\n' > "$root/etc/portage/repos.conf/prata.conf"
     install -m644 config/portage/package.use/base "$root/etc/portage/package.use/prata-base"
+    if [[ $tree == target || $tree == replay || $tree == live ]]; then
+        cp -a overlays/prata-desktop "$root/var/db/repos/"
+        install -m644 config/portage/prata-desktop.conf "$root/etc/portage/repos.conf/"
+    fi
     case "$tree" in
         target|replay)
-            cp -a overlays/prata-desktop "$root/var/db/repos/"
-            install -m644 config/portage/prata-desktop.conf "$root/etc/portage/repos.conf/"
             install -m644 config/portage/make.zen3.conf "$root/etc/portage/make.conf"
             printf '\nCPU_FLAGS_X86="%s"\n' "$(cat "$inputs/cpu-flags")" >> "$root/etc/portage/make.conf"
             cp config/portage/package.use/{graphics,nvidia-personal,firefox-personal,personal-apps} "$root/etc/portage/package.use/"

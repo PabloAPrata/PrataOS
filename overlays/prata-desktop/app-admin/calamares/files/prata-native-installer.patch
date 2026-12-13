@@ -1,0 +1,899 @@
+diff --git a/src/modules/keyboard/Config.cpp b/src/modules/keyboard/Config.cpp
+index a7c8160..6adea15 100644
+--- a/src/modules/keyboard/Config.cpp
++++ b/src/modules/keyboard/Config.cpp
+@@ -393,7 +393,13 @@ concatLayoutAndVariant( const QString& layout, const QString& variant )
+ void
+ applyGnome( const BasicLayoutInfo& settings, AdditionalLayoutInfo& extra )
+ {
+-    static constexpr int expectedUID = 1000;  // Assume this is the live-cd user-id
++    bool valid = false;
++    const auto expectedUID = qEnvironmentVariableIntValue( "PRATA_LIVE_UID", &valid );
++    if ( !valid || expectedUID < 1000 )
++    {
++        cWarning() << "PrataOS Live user was not authenticated.";
++        return;
++    }
+     const QString sudoUser
+         = QStringLiteral( "#%1" ).arg( expectedUID );  // GNU sudo can use '-u #nnn' with a literal '#' and numeric UID
+     const QString dbusPath = QStringLiteral( "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%1/bus" ).arg( expectedUID );
+diff --git a/src/modules/keyboard/SetKeyboardLayoutJob.cpp b/src/modules/keyboard/SetKeyboardLayoutJob.cpp
+index 81eba13..459790f 100644
+--- a/src/modules/keyboard/SetKeyboardLayoutJob.cpp
++++ b/src/modules/keyboard/SetKeyboardLayoutJob.cpp
+@@ -279,8 +279,11 @@ SetKeyboardLayoutJob::writeX11Data( const QString& keyboardConfPath ) const
+               "        MatchIsKeyboard \"on\"\n";
+ 
+ 
+-    const QStringList layouts = removeEmpty( { m_additionalLayoutInfo.additionalLayout, m_layout } );
+-    const QStringList variants = removeEmpty( { m_additionalLayoutInfo.additionalVariant, m_variant } );
++    const bool additional = !m_additionalLayoutInfo.additionalLayout.isEmpty();
++    const QStringList layouts = additional ? QStringList { m_layout, m_additionalLayoutInfo.additionalLayout }
++                                           : QStringList { m_layout };
++    const QStringList variants = additional ? QStringList { m_variant, m_additionalLayoutInfo.additionalVariant }
++                                            : QStringList { m_variant };
+     stream << "        Option \"XkbLayout\" \"" << layouts.join( "," ) << "\"\n";
+     stream << "        Option \"XkbVariant\" \"" << variants.join( "," ) << "\"\n";
+     if ( !m_additionalLayoutInfo.additionalLayout.isEmpty() )
+diff --git a/src/modules/partition/PartitionViewStep.cpp b/src/modules/partition/PartitionViewStep.cpp
+index f19d906..40fbdea 100644
+--- a/src/modules/partition/PartitionViewStep.cpp
++++ b/src/modules/partition/PartitionViewStep.cpp
+@@ -38,6 +38,7 @@
+ #include <kpmcore/core/partition.h>
+ 
+ #include <QFormLayout>
++#include <QFileInfo>
+ #include <QMessageBox>
+ #include <QStackedWidget>
+ #include <QtConcurrent/QtConcurrent>
+@@ -99,6 +100,7 @@ PartitionViewStep::continueLoading()
+     m_waitingWidget = nullptr;
+ 
+     connect( m_core, &PartitionCoreModule::hasRootMountPointChanged, this, &PartitionViewStep::nextPossiblyChanged );
++    connect( m_core, &PartitionCoreModule::prataLayoutChanged, this, [ this ] { nextPossiblyChanged( true ); } );
+     connect( m_choicePage, &ChoicePage::nextStatusChanged, this, &PartitionViewStep::nextPossiblyChanged );
+ }
+ 
+@@ -357,6 +359,12 @@ PartitionViewStep::createSummaryWidget() const
+         jobsLabel->setAutoFillBackground( true );
+         jobsLabel->setPalette( pal );
+     }
++    if ( QFileInfo::exists( "/usr/share/prata/secure-install" ) )
++    {
++        auto* boot = new QLabel( tr( "O rEFInd será a primeira opção da UEFI. Se o Windows estiver presente, será a opção padrão do menu." ), widget );
++        boot->setWordWrap( true );
++        mainLayout->addWidget( boot );
++    }
+     return widget;
+ }
+ 
+@@ -385,6 +393,7 @@ PartitionViewStep::next()
+             {
+                 m_manualPartitionPage->onRevertClicked();
+             }
++            nextPossiblyChanged( true );
+         }
+         cDebug() << "Choice applied: " << m_config->installChoice();
+     }
+@@ -416,7 +425,7 @@ PartitionViewStep::isNextEnabled() const
+ 
+     if ( m_manualPartitionPage && m_widget->currentWidget() == m_manualPartitionPage )
+     {
+-        return m_core->hasRootMountPoint();
++        return m_core->prataLayoutError().isEmpty();
+     }
+ 
+     return false;
+@@ -425,6 +434,10 @@ PartitionViewStep::isNextEnabled() const
+ void
+ PartitionViewStep::nextPossiblyChanged( bool )
+ {
++    if ( m_manualPartitionPage && m_widget->currentWidget() == m_manualPartitionPage )
++    {
++        m_manualPartitionPage->setPrataLayoutError( m_core->prataLayoutError() );
++    }
+     Q_EMIT nextStatusChanged( isNextEnabled() );
+ }
+ 
+diff --git a/src/modules/partition/core/PartitionCoreModule.cpp b/src/modules/partition/core/PartitionCoreModule.cpp
+index d92c66f..daeebd7 100644
+--- a/src/modules/partition/core/PartitionCoreModule.cpp
++++ b/src/modules/partition/core/PartitionCoreModule.cpp
+@@ -59,9 +59,16 @@
+ 
+ // Qt
+ #include <QDir>
++#include <QFile>
++#include <QFileInfo>
+ #include <QFutureWatcher>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QProcess>
+ #include <QStandardItemModel>
+ #include <QtConcurrent/QtConcurrent>
++#include <utility>
+ 
+ using Calamares::Partition::isPartitionFreeSpace;
+ using Calamares::Partition::isPartitionNew;
+@@ -132,6 +139,7 @@ struct PartitionCoreModule::DeviceInfo
+     QScopedPointer< Device > device;
+     QScopedPointer< PartitionModel > partitionModel;
+     const QScopedPointer< Device > immutableDevice;
++    QString diskSequence;
+ 
+     // To check if LVM VGs are deactivated
+     bool isAvailable;
+@@ -205,6 +213,11 @@ PartitionCoreModule::DeviceInfo::DeviceInfo( Device* _device )
+     , immutableDevice( new Device( *_device ) )
+     , isAvailable( true )
+ {
++    QFile sequence( "/sys/class/block/" + QFileInfo( device->deviceNode() ).fileName() + "/diskseq" );
++    if ( sequence.open( QIODevice::ReadOnly ) )
++    {
++        diskSequence = QString::fromLatin1( sequence.readAll() ).trimmed();
++    }
+ }
+ 
+ PartitionCoreModule::DeviceInfo::~DeviceInfo() {}
+@@ -643,11 +656,177 @@ findEssentialLVs( const QList< PartitionCoreModule::DeviceInfo* >& infos )
+     return essentialLV;
+ }
+ 
++QString
++PartitionCoreModule::prataLayoutError() const
++{
++    const auto root = findPartitionByMountPoint( "/" );
++    const auto esp = findPartitionByMountPoint( "/boot/efi" );
++    constexpr qint64 GiB = 1024LL * 1024 * 1024;
++    const QString rootType = "4f68bce3-e8cd-4db1-96e7-fbcaf984b709";
++    if ( !root || !esp || root->devicePath() != esp->devicePath()
++         || root->capacity() < 28 * GiB || root->fileSystem().type() != FileSystem::Btrfs
++         || ( !isPartitionNew( root ) && ( root->type().compare( rootType, Qt::CaseInsensitive ) != 0
++                                          || !PartitionInfo::format( root ) ) )
++         || esp->capacity() < GiB || esp->fileSystem().type() != FileSystem::Fat32
++         || !isPartitionNew( esp ) || !PartUtils::isEfiBootable( esp ) )
++    {
++        return tr( "Crie uma ESP FAT32 dedicada de 1 GiB e uma raiz Btrfs formatada de pelo menos 28 GiB no mesmo disco." );
++    }
++    int rootCount = 0;
++    int espCount = 0;
++    for ( const auto* info : m_deviceInfos )
++    {
++        auto* device = info->device.data();
++        if ( info->isDirty() && ( device->deviceNode() != root->devicePath()
++                                  || !device->partitionTable()
++                                  || device->partitionTable()->type() != PartitionTable::gpt ) )
++        {
++            return tr( "A instalação aceita alterações em um único disco GPT." );
++        }
++        for ( auto it = PartitionIterator::begin( device ); it != PartitionIterator::end( device ); ++it )
++        {
++            const auto* partition = *it;
++            const auto mountPoint = PartitionInfo::mountPoint( partition );
++            rootCount += mountPoint == "/";
++            espCount += mountPoint == "/boot/efi";
++            if ( ( !mountPoint.isEmpty() && mountPoint != "/" && mountPoint != "/boot/efi" )
++                 || ( partition != root && device->deviceNode() == root->devicePath()
++                      && partition->type().compare( rootType, Qt::CaseInsensitive ) == 0 ) )
++            {
++                return tr( "Mantenha uma única raiz GPT e deixe o Calamares criar os subvolumes Btrfs." );
++            }
++        }
++    }
++    if ( rootCount != 1 || espCount != 1 )
++    {
++        return tr( "Selecione exatamente uma raiz e uma ESP para o PrataOS." );
++    }
++    return {};
++}
++
++qint64
++PartitionCoreModule::prataCreateEsp( Device* device, qint64 firstSector, qint64 lastSector )
++{
++    const qint64 sectorsPerMiB = ( 1024 * 1024 ) / device->logicalSize();
++    const qint64 first = ( ( firstSector + sectorsPerMiB - 1 ) / sectorsPerMiB ) * sectorsPerMiB;
++    const qint64 rootStart = first + 1024 * sectorsPerMiB;
++    if ( lastSector - rootStart + 1 < 28 * 1024 * sectorsPerMiB )
++    {
++        return -1;
++    }
++    auto* esp = KPMHelpers::createNewPartition( device->partitionTable(),
++                                               *device,
++                                               PartitionRole( PartitionRole::Primary ),
++                                               FileSystem::Fat32,
++                                               "PRATAEFI",
++                                               first,
++                                               rootStart - 1,
++                                               KPM_PARTITION_FLAG( None ) );
++    esp->setLabel( "PRATAEFI" );
++    PartitionInfo::setFormat( esp, true );
++    PartitionInfo::setMountPoint( esp, "/boot/efi" );
++    createPartition( device, esp, KPM_PARTITION_FLAG_ESP );
++    return rootStart;
++}
++
++namespace
++{
++class PrataStorageGate : public Calamares::Job
++{
++public:
++    PrataStorageGate( QString error, QJsonObject plan )
++        : m_error( std::move( error ) )
++        , m_plan( std::move( plan ) )
++    {
++    }
++
++    QString prettyName() const override { return tr( "Verificar o plano de armazenamento do PrataOS" ); }
++
++    Calamares::JobResult exec() override
++    {
++        if ( !m_error.isEmpty() )
++        {
++            return Calamares::JobResult::error( prettyName(), m_error );
++        }
++        QProcess guard;
++        guard.start( "/usr/bin/python3", { "-I", "/usr/libexec/prata-check-partition-plan" } );
++        if ( !guard.waitForStarted() )
++        {
++            return Calamares::JobResult::error( prettyName(), tr( "O verificador de armazenamento não iniciou." ) );
++        }
++        guard.write( QJsonDocument( m_plan ).toJson( QJsonDocument::Compact ) );
++        guard.closeWriteChannel();
++        if ( !guard.waitForFinished( 120000 ) )
++        {
++            guard.kill();
++            guard.waitForFinished();
++            return Calamares::JobResult::error( prettyName(), tr( "Tempo limite da verificação de armazenamento." ) );
++        }
++        if ( guard.exitStatus() != QProcess::NormalExit || guard.exitCode() != 0 )
++        {
++            return Calamares::JobResult::error( prettyName(), QString::fromUtf8( guard.readAllStandardError() ).trimmed() );
++        }
++        return Calamares::JobResult::ok();
++    }
++
++private:
++    QString m_error;
++    QJsonObject m_plan;
++};
++}
++
+ Calamares::JobList
+ PartitionCoreModule::jobs( const Config* config ) const
+ {
+     Calamares::JobList lst;
+     QList< Device* > devices;
++    QJsonObject plan;
++    auto error = prataLayoutError();
++    if ( error.isEmpty() )
++    {
++        const auto* root = findPartitionByMountPoint( "/" );
++        for ( auto* info : m_deviceInfos )
++        {
++            if ( info->device->deviceNode() != root->devicePath() )
++            {
++                continue;
++            }
++            auto* original = info->immutableDevice.data();
++            QJsonArray oldPartitions;
++            QJsonArray edits;
++            bool reset = false;
++            for ( auto it = PartitionIterator::begin( original ); it != PartitionIterator::end( original ); ++it )
++            {
++                const auto* p = *it;
++                if ( !isPartitionFreeSpace( p ) )
++                {
++                    oldPartitions.append( QJsonObject {
++                        { "path", p->partitionPath() }, { "first", QString::number( p->firstSector() ) },
++                        { "last", QString::number( p->lastSector() ) }, { "uuid", p->uuid() }, { "type", p->type() }
++                    } );
++                }
++            }
++            for ( const auto& job : info->jobs() )
++            {
++                if ( dynamic_cast< CreatePartitionTableJob* >( job.data() ) )
++                {
++                    reset = true;
++                }
++                else if ( auto* operation = dynamic_cast< PartitionJob* >( job.data() ) )
++                {
++                    if ( operation->partition() && !isPartitionNew( operation->partition() ) )
++                    {
++                        edits.append( QJsonObject { { "path", operation->partition()->partitionPath() },
++                                                     { "resize", dynamic_cast< ResizePartitionJob* >( job.data() ) != nullptr } } );
++                    }
++                }
++            }
++            plan = { { "disk", root->devicePath() }, { "diskseq", info->diskSequence }, { "original", oldPartitions },
++                     { "edits", edits }, { "reset", reset } };
++            break;
++        }
++    }
++    lst << Calamares::job_ptr( new PrataStorageGate( error, plan ) );
+ 
+ #ifdef DEBUG_PARTITION_UNSAFE
+ #ifdef DEBUG_PARTITION_BAIL_OUT
+@@ -784,6 +963,7 @@ PartitionCoreModule::refreshAfterModelChange()
+     {
+         scanForEfiSystemPartitions();
+     }
++    Q_EMIT prataLayoutChanged();
+ }
+ 
+ void
+diff --git a/src/modules/partition/core/PartitionCoreModule.h b/src/modules/partition/core/PartitionCoreModule.h
+index 08b92ab..e175e8b 100644
+--- a/src/modules/partition/core/PartitionCoreModule.h
++++ b/src/modules/partition/core/PartitionCoreModule.h
+@@ -191,6 +191,9 @@ public:
+      */
+     Calamares::JobList jobs( const Config* ) const;
+ 
++    QString prataLayoutError() const;
++    qint64 prataCreateEsp( Device* device, qint64 firstSector, qint64 lastSector );
++
+     bool hasRootMountPoint() const;
+ 
+     QList< Partition* > efiSystemPartitions() const;
+@@ -246,6 +249,7 @@ public:
+     void dumpQueue() const;  // debug output
+ 
+ Q_SIGNALS:
++    void prataLayoutChanged();
+     void hasRootMountPointChanged( bool value );
+     void isDirtyChanged( bool value );
+     void reverted();
+diff --git a/src/modules/partition/core/PartitionInfo.cpp b/src/modules/partition/core/PartitionInfo.cpp
+index 708c6f3..6c5c1a7 100644
+--- a/src/modules/partition/core/PartitionInfo.cpp
++++ b/src/modules/partition/core/PartitionInfo.cpp
+@@ -10,6 +10,7 @@
+ 
+ #include "core/PartitionInfo.h"
+ #include "compat/Variant.h"
++#include "partition/PartitionQuery.h"
+ 
+ // KPMcore
+ #include <kpmcore/core/lvmdevice.h>
+@@ -36,6 +37,11 @@ mountPoint( const Partition* partition )
+ void
+ setMountPoint( Partition* partition, const QString& value )
+ {
++    if ( value == "/" && Calamares::Partition::isPartitionNew( partition )
++         && partition->fileSystem().type() == FileSystem::Btrfs )
++    {
++        partition->setType( "4f68bce3-e8cd-4db1-96e7-fbcaf984b709" );
++    }
+     partition->setProperty( MOUNT_POINT_PROPERTY, value );
+ }
+ 
+diff --git a/src/modules/partition/gui/ChoicePage.cpp b/src/modules/partition/gui/ChoicePage.cpp
+index 382c1a7..01276a2 100644
+--- a/src/modules/partition/gui/ChoicePage.cpp
++++ b/src/modules/partition/gui/ChoicePage.cpp
+@@ -54,6 +54,8 @@
+ #include <QFutureWatcher>
+ #include <QLabel>
+ #include <QListView>
++#include <QSignalBlocker>
++#include <QSpinBox>
+ #include <QtConcurrent/QtConcurrent>
+ 
+ using Calamares::Partition::findPartitionByPath;
+@@ -87,6 +89,18 @@ ChoicePage::ChoicePage( Config* config, QWidget* parent )
+     , m_enableEncryptionWidget( true )
+ {
+     setupUi( this );
++    m_prataFreeRootSize = new QSpinBox( this );
++    m_prataFreeRootSize->setPrefix( tr( "Raiz Btrfs: " ) );
++    m_prataFreeRootSize->setSuffix( " GiB" );
++    m_prataFreeRootSize->setAccessibleName( tr( "Tamanho da raiz Btrfs em GiB" ) );
++    m_mainLayout->insertWidget( 1, m_prataFreeRootSize );
++    m_prataFreeRootSize->hide();
++    connect( m_prataFreeRootSize, &QSpinBox::editingFinished, this, [ this ] {
++        if ( m_config->installChoice() == InstallChoice::Replace && m_beforePartitionBarsView )
++        {
++            doReplaceSelectedPartition( m_beforePartitionBarsView->selectionModel()->currentIndex() );
++        }
++    } );
+ 
+     auto gs = Calamares::JobQueue::instance()->globalStorage();
+ 
+@@ -493,6 +507,7 @@ ChoicePage::onEraseSwapChoiceChanged()
+ void
+ ChoicePage::applyActionChoice( InstallChoice choice )
+ {
++    m_prataFreeRootSize->hide();
+     cDebug() << "InstallChoice" << choice << Config::installChoiceNames().find( choice );
+     m_beforePartitionBarsView->selectionModel()->disconnect( SIGNAL( currentRowChanged( QModelIndex, QModelIndex ) ) );
+     auto priorSelection = m_beforePartitionBarsView->selectionModel()->currentIndex();
+@@ -646,11 +661,6 @@ ChoicePage::doAlongsideSetupSplitter( const QModelIndex& current, const QModelIn
+                                                        part->capacity() - requiredStorageB,
+                                                        part->capacity() / 2 );
+ 
+-    if ( m_isEfi )
+-    {
+-        setupEfiSystemPartitionSelector();
+-    }
+-
+     cDebug() << "Partition selected for Alongside.";
+ 
+     updateNextEnabled();
+@@ -697,7 +707,7 @@ ChoicePage::onLeave()
+         = useLuksPassphrase ? Calamares::String::obscure( m_encryptWidget->passphrase() ) : QString();
+     gs->insert( "luksPassphrase", storedLuksPassphrase );
+ 
+-    if ( m_config->installChoice() == InstallChoice::Alongside )
++    if ( m_config->installChoice() == InstallChoice::Alongside && m_afterPartitionSplitterWidget )
+     {
+         if ( m_afterPartitionSplitterWidget->splitPartitionSize() >= 0
+              && m_afterPartitionSplitterWidget->newPartitionSize() >= 0 )
+@@ -706,55 +716,29 @@ ChoicePage::onLeave()
+         }
+     }
+ 
+-    if ( m_isEfi
+-         && ( m_config->installChoice() == InstallChoice::Alongside
+-              || m_config->installChoice() == InstallChoice::Replace ) )
+-    {
+-        QList< Partition* > efiSystemPartitions = m_core->efiSystemPartitions();
+-        if ( efiSystemPartitions.count() == 1 )
+-        {
+-            PartitionInfo::setMountPoint(
+-                efiSystemPartitions.first(),
+-                Calamares::JobQueue::instance()->globalStorage()->value( "efiSystemPartition" ).toString() );
+-        }
+-        else if ( efiSystemPartitions.count() > 1 && m_efiComboBox )
+-        {
+-            PartitionInfo::setMountPoint(
+-                efiSystemPartitions.at( m_efiComboBox->currentIndex() ),
+-                Calamares::JobQueue::instance()->globalStorage()->value( "efiSystemPartition" ).toString() );
+-        }
+-        else
+-        {
+-            cError() << "cannot set up EFI system partition.\nESP count:" << efiSystemPartitions.count()
+-                     << "\nm_efiComboBox:" << m_efiComboBox;
+-        }
+-    }
+-    else  // installPath is then passed to the bootloader module for MBR setup
++    if ( !m_isEfi )
+     {
+-        if ( !m_isEfi )
++        if ( m_bootloaderComboBox.isNull() )
+         {
+-            if ( m_bootloaderComboBox.isNull() )
++            auto d_p = selectedDevice();
++            if ( d_p )
+             {
+-                auto d_p = selectedDevice();
+-                if ( d_p )
+-                {
+-                    m_core->setBootLoaderInstallPath( d_p->deviceNode() );
+-                }
+-                else
+-                {
+-                    cWarning() << "No device selected for bootloader.";
+-                }
++                m_core->setBootLoaderInstallPath( d_p->deviceNode() );
+             }
+             else
+             {
+-                QVariant var = m_bootloaderComboBox->currentData( BootLoaderModel::BootLoaderPathRole );
+-                if ( !var.isValid() )
+-                {
+-                    return;
+-                }
+-                m_core->setBootLoaderInstallPath( var.toString() );
++                cWarning() << "No device selected for bootloader.";
+             }
+         }
++        else
++        {
++            QVariant var = m_bootloaderComboBox->currentData( BootLoaderModel::BootLoaderPathRole );
++            if ( !var.isValid() )
++            {
++                return;
++            }
++            m_core->setBootLoaderInstallPath( var.toString() );
++        }
+     }
+ }
+ 
+@@ -783,9 +767,20 @@ ChoicePage::doAlongsideApply()
+             qint64 newLastSector
+                 = firstSector + m_afterPartitionSplitterWidget->splitPartitionSize() / dev->logicalSize();
+ 
++            const auto fs = candidate->fileSystem().type();
++            if ( fs != FileSystem::Ext4 && fs != FileSystem::Btrfs )
++            {
++                return;
++            }
++            if ( ( oldLastSector - newLastSector ) * dev->logicalSize()
++                 < 29LL * 1024 * 1024 * 1024 + 2LL * 1024 * 1024 )
++            {
++                return;
++            }
+             m_core->resizePartition( dev, candidate, firstSector, newLastSector );
++            const auto rootStart = m_core->prataCreateEsp( dev, newLastSector + 2, oldLastSector );
+             m_core->layoutApply( dev,
+-                                 newLastSector + 2,
++                                 rootStart,
+                                  oldLastSector,
+                                  m_config->luksFileSystemType(),
+                                  m_encryptWidget->passphrase(),
+@@ -807,9 +802,20 @@ ChoicePage::onPartitionToReplaceSelected( const QModelIndex& current, const QMod
+         return;
+     }
+ 
+-    // Reset state on selection regardless of whether this will be used.
+-    m_reuseHomeCheckBox->setChecked( false );
+-
++    const auto* partition = static_cast< Partition* >( current.data( PartitionModel::PartitionPtrRole ).value< void* >() );
++    const QSignalBlocker blocked( m_prataFreeRootSize );
++    m_prataFreeRootSize->hide();
++    if ( partition && isPartitionFreeSpace( partition ) )
++    {
++        constexpr qint64 GiB = 1024LL * 1024 * 1024;
++        const auto maximum = qMin< qint64 >( 1000000, ( partition->capacity() - 1024 * 1024 ) / GiB - 1 );
++        if ( maximum >= 28 )
++        {
++            m_prataFreeRootSize->setRange( 28, int( maximum ) );
++            m_prataFreeRootSize->setValue( int( maximum ) );
++            m_prataFreeRootSize->show();
++        }
++    }
+     doReplaceSelectedPartition( current );
+ }
+ 
+@@ -821,113 +827,67 @@ ChoicePage::doReplaceSelectedPartition( const QModelIndex& current )
+         return;
+     }
+ 
+-    // This will be deleted by the second lambda, below.
+-    QString* homePartitionPath = new QString();
++    const auto* selection
++        = static_cast< Partition* >( current.data( PartitionModel::PartitionPtrRole ).value< void* >() );
++    auto* selected = selectedDevice();
++    if ( !selection || !selected || selection->capacity() < 29LL * 1024 * 1024 * 1024 + 1024 * 1024 )
++    {
++        return;
++    }
++    const auto deviceNode = selected->deviceNode();
++    const auto first = selection->firstSector();
++    const auto lastSector = selection->lastSector();
++    const auto existingPath = isPartitionFreeSpace( selection ) ? QString() : selection->partitionPath();
++    const auto luksType = m_config->luksFileSystemType();
++    const int requestedRootGiB = m_prataFreeRootSize->isHidden() ? 0 : m_prataFreeRootSize->value();
+ 
+     ScanningDialog::run(
+         QtConcurrent::run(
+-            [ this, current, homePartitionPath ]( bool doReuseHomePartition )
++            [ this, selected, deviceNode, first, lastSector, existingPath, luksType, requestedRootGiB ]
+             {
+                 QMutexLocker locker( &m_coreMutex );
+ 
+                 if ( m_core->isDirty() )
+                 {
+-                    m_core->revertDevice( selectedDevice() );
++                    m_core->revertDevice( selected );
+                 }
+ 
+-                // if the partition is unallocated(free space), we don't replace it but create new one
+-                // with the same first and last sector
+-                Partition* selectedPartition
+-                    = static_cast< Partition* >( current.data( PartitionModel::PartitionPtrRole ).value< void* >() );
+-                if ( isPartitionFreeSpace( selectedPartition ) )
++                Device* disk = nullptr;
++                auto* model = m_core->deviceModel();
++                for ( int row = 0; row < model->rowCount(); ++row )
+                 {
+-                    //NOTE: if the selected partition is free space, we don't deal with
+-                    //      a separate /home partition at all because there's no existing
+-                    //      rootfs to read it from.
+-                    PartitionRole newRoles = PartitionRole( PartitionRole::Primary );
+-                    PartitionNode* newParent = selectedDevice()->partitionTable();
+-
+-                    if ( selectedPartition->parent() )
++                    auto* candidate = model->deviceForIndex( model->index( row ) );
++                    if ( candidate && candidate->deviceNode() == deviceNode )
+                     {
+-                        Partition* parent = dynamic_cast< Partition* >( selectedPartition->parent() );
+-                        if ( parent && parent->roles().has( PartitionRole::Extended ) )
+-                        {
+-                            newRoles = PartitionRole( PartitionRole::Logical );
+-                            newParent = findPartitionByPath( { selectedDevice() }, parent->partitionPath() );
+-                        }
++                        disk = candidate;
++                        break;
+                     }
+-
+-                    m_core->layoutApply( selectedDevice(),
+-                                         selectedPartition->firstSector(),
+-                                         selectedPartition->lastSector(),
+-                                         m_config->luksFileSystemType(),
+-                                         m_encryptWidget->passphrase(),
+-                                         newParent,
+-                                         newRoles );
+                 }
+-                else
++                if ( !disk || !disk->partitionTable() || disk->partitionTable()->type() != PartitionTable::gpt )
+                 {
+-                    // We can't use the PartitionPtrRole because we need to make changes to the
+-                    // main DeviceModel, not the immutable copy.
+-                    QString partPath = current.data( PartitionModel::PartitionPathRole ).toString();
+-                    selectedPartition = findPartitionByPath( { selectedDevice() }, partPath );
+-                    if ( selectedPartition )
++                    return;
++                }
++                if ( !existingPath.isEmpty() )
++                {
++                    auto* existing = findPartitionByPath( { disk }, existingPath );
++                    if ( !existing || PartUtils::isEfiBootable( existing ) )
+                     {
+-                        // Find out is the selected partition has a rootfs. If yes, then make the
+-                        // m_reuseHomeCheckBox visible and set its text to something meaningful.
+-                        homePartitionPath->clear();
+-                        for ( const OsproberEntry& osproberEntry : m_core->osproberEntries() )
+-                        {
+-                            if ( osproberEntry.path == partPath )
+-                            {
+-                                *homePartitionPath = osproberEntry.homePath;
+-                            }
+-                        }
+-                        if ( homePartitionPath->isEmpty() )
+-                        {
+-                            doReuseHomePartition = false;
+-                        }
+-
+-                        Calamares::GlobalStorage* gs = Calamares::JobQueue::instance()->globalStorage();
+-
+-                        PartitionActions::doReplacePartition( m_core,
+-                                                              selectedDevice(),
+-                                                              selectedPartition,
+-                                                              { gs->value( "defaultPartitionType" ).toString(),
+-                                                                m_config->replaceModeFilesystem(),
+-                                                                m_config->luksFileSystemType(),
+-                                                                m_encryptWidget->passphrase() } );
+-                        Partition* homePartition = findPartitionByPath( { selectedDevice() }, *homePartitionPath );
+-
+-                        if ( homePartition && doReuseHomePartition )
+-                        {
+-                            PartitionInfo::setMountPoint( homePartition, "/home" );
+-                            gs->insert( "reuseHome", true );
+-                        }
+-                        else
+-                        {
+-                            gs->insert( "reuseHome", false );
+-                        }
++                        return;
+                     }
++                    m_core->deletePartition( disk, existing );
++                }
++                const auto start = m_core->prataCreateEsp( disk, first, lastSector );
++                if ( start < 0 )
++                {
++                    return;
+                 }
+-            },
+-            m_reuseHomeCheckBox->isChecked() ),
+-        [ this, homePartitionPath ]
++                const auto last = requestedRootGiB
++                    ? qMin( lastSector, start + requestedRootGiB * 1024LL * 1024 * 1024 / disk->logicalSize() - 1 )
++                    : lastSector;
++                m_core->layoutApply( disk, start, last, luksType, {} );
++            } ),
++        [ this ]
+         {
+-            m_reuseHomeCheckBox->setVisible( !homePartitionPath->isEmpty() );
+-            if ( !homePartitionPath->isEmpty() )
+-            {
+-                m_reuseHomeCheckBox->setText( tr( "Reuse %1 as home partition for %2", "@label" )
+-                                                  .arg( *homePartitionPath )
+-                                                  .arg( Calamares::Branding::instance()->shortProductName() ) );
+-            }
+-            delete homePartitionPath;
+-
+-            if ( m_isEfi )
+-            {
+-                setupEfiSystemPartitionSelector();
+-            }
+-
+             updateNextEnabled();
+             if ( !m_bootloaderComboBox.isNull() && m_bootloaderComboBox->currentIndex() < 0 )
+             {
+@@ -1164,7 +1124,7 @@ ChoicePage::updateActionChoicePreview( InstallChoice choice )
+             m_beforePartitionLabelsView->setSelectionFilter( filter );
+ 
+             m_selectLabel->show();
+-            m_selectLabel->setText( tr( "<strong>Select a partition to install on</strong>", "@label" ) );
++            m_selectLabel->setText( tr( "<strong>Selecione espaço livre ou uma partição Linux para substituir</strong>", "@label" ) );
+         }
+ 
+         break;
+@@ -1179,21 +1139,6 @@ ChoicePage::updateActionChoicePreview( InstallChoice choice )
+         break;
+     }
+ 
+-    if ( m_isEfi
+-         && ( m_config->installChoice() == InstallChoice::Alongside
+-              || m_config->installChoice() == InstallChoice::Replace ) )
+-    {
+-        QHBoxLayout* efiLayout = new QHBoxLayout;
+-        layout->addLayout( efiLayout );
+-        m_efiLabel = new QLabel( m_previewAfterFrame );
+-        efiLayout->addWidget( m_efiLabel );
+-        m_efiComboBox = new QComboBox( m_previewAfterFrame );
+-        efiLayout->addWidget( m_efiComboBox );
+-        m_efiLabel->setBuddy( m_efiComboBox );
+-        m_efiComboBox->hide();
+-        efiLayout->addStretch();
+-    }
+-
+     // Also handle selection behavior on beforeFrame.
+     QAbstractItemView::SelectionMode previewSelectionMode = QAbstractItemView::NoSelection;
+     switch ( m_config->installChoice() )
+@@ -1214,49 +1159,6 @@ ChoicePage::updateActionChoicePreview( InstallChoice choice )
+     updateNextEnabled();
+ }
+ 
+-void
+-ChoicePage::setupEfiSystemPartitionSelector()
+-{
+-    Q_ASSERT( m_isEfi );
+-
+-    // Only the already existing ones:
+-    QList< Partition* > efiSystemPartitions = m_core->efiSystemPartitions();
+-
+-    if ( efiSystemPartitions.count() == 0 )  //should never happen
+-    {
+-        m_efiLabel->setText( tr( "An EFI system partition cannot be found anywhere "
+-                                 "on this system. Please go back and use manual "
+-                                 "partitioning to set up %1.",
+-                                 "@info, %1 is product name" )
+-                                 .arg( Calamares::Branding::instance()->shortProductName() ) );
+-        updateNextEnabled();
+-    }
+-    else if ( efiSystemPartitions.count() == 1 )  //probably most usual situation
+-    {
+-        m_efiLabel->setText( tr( "The EFI system partition at %1 will be used for "
+-                                 "starting %2.",
+-                                 "@info, %1 is partition path, %2 is product name" )
+-                                 .arg( efiSystemPartitions.first()->partitionPath() )
+-                                 .arg( Calamares::Branding::instance()->shortProductName() ) );
+-    }
+-    else
+-    {
+-        m_efiComboBox->show();
+-        m_efiLabel->setText( tr( "EFI system partition:", "@label" ) );
+-        for ( int i = 0; i < efiSystemPartitions.count(); ++i )
+-        {
+-            Partition* efiPartition = efiSystemPartitions.at( i );
+-            m_efiComboBox->addItem( efiPartition->partitionPath(), i );
+-
+-            // We pick an ESP on the currently selected device, if possible
+-            if ( efiPartition->devicePath() == selectedDevice()->deviceNode() && efiPartition->number() == 1 )
+-            {
+-                m_efiComboBox->setCurrentIndex( i );
+-            }
+-        }
+-    }
+-}
+-
+ static inline void
+ force_uncheck( QButtonGroup* grp, PrettyRadioButton* button )
+ {
+@@ -1430,17 +1332,6 @@ ChoicePage::setupActions()
+         force_uncheck( m_grp, m_eraseButton );
+     }
+ 
+-    bool isEfi = PartUtils::isEfiSystem();
+-    bool efiSystemPartitionFound = !m_core->efiSystemPartitions().isEmpty();
+-
+-    if ( isEfi && !efiSystemPartitionFound )
+-    {
+-        cWarning() << "System is EFI but there's no EFI system partition, "
+-                      "DISABLING alongside and replace features.";
+-        m_alongsideButton->hide();
+-        m_replaceButton->hide();
+-    }
+-
+     if ( tableType != PartitionTable::unknownTableType && !matchTableType )
+     {
+         m_messageLabel->setText( tr( "This storage device already has an operating system on it, "
+@@ -1526,13 +1417,19 @@ ChoicePage::calculateNextEnabled() const
+         break;
+     }
+ 
+-    if ( m_isEfi
+-         && ( m_config->installChoice() == InstallChoice::Alongside
+-              || m_config->installChoice() == InstallChoice::Replace ) )
++    if ( m_config->installChoice() == InstallChoice::Replace || m_config->installChoice() == InstallChoice::Erase )
++    {
++        return m_core->prataLayoutError().isEmpty();
++    }
++    if ( m_config->installChoice() == InstallChoice::Alongside )
+     {
+-        if ( m_core->efiSystemPartitions().count() == 0 )
++        auto* part = static_cast< Partition* >(
++            sm_p->currentIndex().data( PartitionModel::PartitionPtrRole ).value< void* >() );
++        if ( !part || ( part->fileSystem().type() != FileSystem::Ext4
++                        && part->fileSystem().type() != FileSystem::Btrfs )
++             || !m_afterPartitionSplitterWidget
++             || m_afterPartitionSplitterWidget->newPartitionSize() < 29LL * 1024 * 1024 * 1024 + 2LL * 1024 * 1024 )
+         {
+-            cDebug() << "No EFI partition for alongside or replace";
+             return false;
+         }
+     }
+diff --git a/src/modules/partition/gui/ChoicePage.h b/src/modules/partition/gui/ChoicePage.h
+index 6a777e2..e2136e4 100644
+--- a/src/modules/partition/gui/ChoicePage.h
++++ b/src/modules/partition/gui/ChoicePage.h
+@@ -131,7 +131,6 @@ private:
+     void setupActions();
+     OsproberEntryList getOsproberEntriesForDevice( Device* device ) const;
+     void doAlongsideApply();
+-    void setupEfiSystemPartitionSelector();
+ 
+     // Translations support
+     void updateSwapChoicesTr();
+@@ -165,8 +164,7 @@ private:
+     QPointer< PartitionLabelsView > m_afterPartitionLabelsView;
+     QPointer< PartitionSplitterWidget > m_afterPartitionSplitterWidget;
+     QPointer< QComboBox > m_bootloaderComboBox;
+-    QPointer< QLabel > m_efiLabel;
+-    QPointer< QComboBox > m_efiComboBox;
++    class QSpinBox* m_prataFreeRootSize = nullptr;
+ 
+     int m_lastSelectedDeviceIndex = -1;
+     int m_osproberEntriesCount = -1;
+diff --git a/src/modules/partition/gui/PartitionPage.cpp b/src/modules/partition/gui/PartitionPage.cpp
+index 84e0e73..9bea96b 100644
+--- a/src/modules/partition/gui/PartitionPage.cpp
++++ b/src/modules/partition/gui/PartitionPage.cpp
+@@ -127,6 +127,13 @@ PartitionPage::PartitionPage( PartitionCoreModule* core, const Config & config,
+ 
+ PartitionPage::~PartitionPage() {}
+ 
++void
++PartitionPage::setPrataLayoutError( const QString& message )
++{
++    m_ui->prataLayoutMessage->setText( message );
++    m_ui->prataLayoutMessage->setVisible( !message.isEmpty() );
++}
++
+ void
+ PartitionPage::updateButtons()
+ {
+diff --git a/src/modules/partition/gui/PartitionPage.h b/src/modules/partition/gui/PartitionPage.h
+index 85021d5..19a0f48 100644
+--- a/src/modules/partition/gui/PartitionPage.h
++++ b/src/modules/partition/gui/PartitionPage.h
+@@ -37,6 +37,7 @@ public:
+     ~PartitionPage() override;
+ 
+     void onRevertClicked();
++    void setPrataLayoutError( const QString& message );
+ 
+     int selectedDeviceIndex();
+     void selectDeviceByIndex( int index );
+diff --git a/src/modules/partition/gui/PartitionPage.ui b/src/modules/partition/gui/PartitionPage.ui
+index 7de478c..a04a12c 100644
+--- a/src/modules/partition/gui/PartitionPage.ui
++++ b/src/modules/partition/gui/PartitionPage.ui
+@@ -58,6 +58,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
+      </item>
+     </layout>
+    </item>
++   <item>
++    <widget class="QLabel" name="prataLayoutMessage">
++     <property name="wordWrap">
++      <bool>true</bool>
++     </property>
++    </widget>
++   </item>
+    <item>
+     <widget class="PartitionBarsView" name="partitionBarsView"/>
+    </item>

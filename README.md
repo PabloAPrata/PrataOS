@@ -1,6 +1,8 @@
 # PrataOS Personal Performance
 
-Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. A receita parte do GNOME Minimal da linha `gnome-calamares`. O Target e o Replay usam Zen 3; as mídias mantêm o perfil genérico. Com `SECURE_BOOT=signed`, Live e Recovery usam um K0 com UKI assinada e dm-verity; o Calamares instala o rEFInd e as UKIs K0/K3 em ESP dedicada. Consulte o [instalador da Live](docs/workstation/instalador-live.md) para particionamento gráfico, teclado e compatibilidade com Ventoy.
+Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. O Target e o Replay usam Zen 3, e as mídias mantêm o perfil genérico. Live e Recovery assinadas usam K0 com UKI assinada e dm-verity. O [Calamares](docs/workstation/instalador-live.md) instala rEFInd e K0/K3 em ESP dedicada e configura a inicialização automática.
+
+Para retomar a partir do Windows, use o [procedimento de recuperação dos insumos](docs/workstation/recuperar-ambiente.md). Confira as evidências exigidas na [matriz do Calamares](docs/workstation/qa-calamares.md) antes de promover uma candidata.
 
 `make check` roda os testes locais sem formatar discos. `make inventory OUT=/caminho/novo` registra a coleta em um diretório privado. O inventário inclui identificadores de dispositivos e deve ficar fora do Git.
 
@@ -35,7 +37,7 @@ Para uma candidata equivalente, use o [procedimento de reconstrução](docs/work
 
 ## Estado
 
-A workstation de referência roda RC1 GNOME com K0/Nouveau. O RUN `fc47a513f623.RIUBwCTb` produziu candidata Secure Boot e passou nos testes estáticos segundo o operador. A [proveniência](docs/workstation/proveniencia.md) descreve as intervenções e os resultados. [QA virtual](docs/workstation/qa-candidato.md), QA físico e a segunda construção limpa exigem evidências próprias. [Arquitetura](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Dual boot](docs/workstation/dual-boot-refind.md)
+A instalação RC1 GNOME com K0/Nouveau é uma referência histórica. A workstation agora usa Windows 11, e o ambiente de construção precisa ser restabelecido. O RUN `fc47a513f623.RIUBwCTb` produziu uma candidata Secure Boot e passou nos testes estáticos segundo o operador. A [proveniência](docs/workstation/proveniencia.md) registra essas verificações. A integração atual depende das evidências na [matriz do Calamares](docs/workstation/qa-calamares.md).
 
 ## UEFI Secure Boot
 

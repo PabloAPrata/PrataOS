@@ -8,6 +8,10 @@ report=$run/logs/index-$tree.log
 expected=$(wc -l < "$run/output/reused-$tree-binpkgs.txt")
 [[ $expected -gt 0 ]]
 if ! bash build/personal-chroot.sh offline "$root" bash -euo pipefail -c '
+    if [[ -n $2 ]]; then
+        export BINPKG_GPG_VERIFY_GPG_HOME="$2"
+        export FEATURES="$FEATURES -binpkg-ignore-signature binpkg-request-signature"
+    fi
     pkgdir=$(portageq envvar PKGDIR)
     printf "PKGDIR=%s\n" "$pkgdir"
     printf "BINPKG_FORMAT=%s\n" "$(portageq envvar BINPKG_FORMAT)"
@@ -22,7 +26,7 @@ if ! bash build/personal-chroot.sh offline "$root" bash -euo pipefail -c '
     indexed=$(awk "\$1 == \"PACKAGES:\" {print \$2; exit}" "$pkgdir/Packages")
     printf "GPKGs no índice Packages=%s\n" "$indexed"
     [[ $indexed == "$1" ]]
-' bash "$expected" > "$report" 2>&1; then
+' bash "$expected" "${2:-}" > "$report" 2>&1; then
     cat "$report" >&2
     printf 'Falha no índice autenticado de %s. Confira localização, layout e mensagens de assinatura.\n' "$tree" >&2
     exit 1

@@ -5,6 +5,7 @@ candidate="$base/candidates/$RUN"
 inputs="$base/runs/$RUN/inputs"
 [[ $(cat "$base/runs/$RUN/commit") == "$COMMIT" && -f $base/runs/$RUN/test.ok ]]
 [[ $(cat "$inputs/k3-experiment") == baseline && $(cat "$inputs/nvidia-policy") == private ]]
+[[ $(cat "$inputs/secure-boot") == signed ]]
 (
     cd "$candidate"
     gpgv --keyring "$inputs/release.gpg" SHA256SUMS.sig SHA256SUMS
@@ -31,7 +32,11 @@ required = {
 if sys.argv[3] == "signed":
     required.remove("bios_live")
     required.update({"secure_boot_ovmf", "secure_boot_rejections", "secure_boot_live_recovery",
-                     "secure_boot_modules", "secure_boot_update", "windows_2023_bitlocker_tpm"})
+                     "secure_boot_modules", "secure_boot_update", "windows_2023_bitlocker_tpm",
+                     "calamares_graphical", "storage_empty", "storage_free", "storage_manual",
+                     "storage_replace", "storage_resize", "refind_cold_boot", "firmware_rollback",
+                     "windows_same_disk", "windows_separate_disks", "windows_direct_boot",
+                     "locale_keyboard_wayland", "lockdown_measured_boot", "ventoy_strict_assessed"})
 missing = sorted(required - {name for name, evidence in qa["passed"].items() if evidence.strip()})
 if missing:
     raise SystemExit("QA pendente: " + ", ".join(missing))

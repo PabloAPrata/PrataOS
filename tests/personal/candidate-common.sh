@@ -37,3 +37,8 @@ qa_candidate() {
     grep -Fqx "source_run=$1" "$candidate/proveniencia.txt"
     printf '%s\n' "$candidate"
 }
+
+qa_recovered_candidate() {
+    [[ $1 == fc47a513f623.RIUBwCTb && $2 != "$destination/candidates/$1" &&
+        -f $2/proveniencia.txt ]] && grep -Fxq 'source_type=authenticated-iso' "$2/proveniencia.txt"
+}

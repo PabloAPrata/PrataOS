@@ -12,7 +12,7 @@ strings:
 images:
   productIcon: prataos.svg
   productLogo: prataos.svg
-  productWelcome: prataos.svg
+  productWelcome: logo-prataos.svg
 style:
   SidebarBackground: "#202831"
   SidebarText: "#dfe6ed"

@@ -50,7 +50,7 @@ As VMs negativas testam a ISO Live autêntica com o certificado em dbx (`revoked
 
 ## Calamares e primeiro boot
 
-1. Inicie `install`, abra o Calamares e conclua a instalação usando credenciais descartáveis de VM. Na preparação gráfica, selecione o disco `virtio-PRATA_QA`, escolha o teclado e confira as operações. Digite o ID para aceitar o plano. Confirme a gravação no Resumo do Calamares.
+1. Inicie `install`, abra o Calamares e use credenciais descartáveis de VM. Selecione o disco virtual `PRATA_QA` e escolha teclado e particionamento nas telas do Calamares. Confira as operações e confirme a gravação no resumo.
 2. Na tela final do Calamares, capture no host com `sudo env "BUILD_ROOT=$BUILD_ROOT" bash "$ops/candidate-vm-qa.sh" capture "$qa" calamares`. Feche o instalador sem reiniciar, execute `bash /run/media/live/PRATA_QA_HELPER/qa-guest.sh install` e capture com `capture "$qa" install`. Encerre a VM pelo menu de desligamento.
 3. Inicie `k3` sem ISO de instalação. Quando o menu rEFInd aparecer, pressione uma seta para interromper o contador, capture com `capture "$qa" k3` no host e selecione **PrataOS K3** na VM. Entre com o usuário criado e use um shell root para montar o CD auxiliar e executar `bash /mnt/prata-qa/qa-guest.sh k3`. Desligue.
 4. Repita em `k0` e selecione **PrataOS K0 (Recovery)**. Monte o CD auxiliar e rode o verificador com argumento `k0`. Os dois casos verificam a release efetivamente iniciada, Btrfs, a ESP e as assinaturas e hashes das cópias EFI instaladas.

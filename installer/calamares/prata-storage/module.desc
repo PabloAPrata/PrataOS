@@ -1,5 +1,0 @@
----
-type: job
-name: prata-storage
-interface: python
-script: main.py

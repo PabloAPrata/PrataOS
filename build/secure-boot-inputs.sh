@@ -2,7 +2,7 @@
 set -euo pipefail
 source boot/secure-boot.sh
 inputs=${run:?}/inputs
-case "${SECURE_BOOT:-off}" in
+case "${SECURE_BOOT:-signed}" in
     off) echo off > "$inputs/secure-boot"; exit ;;
     signed) echo signed > "$inputs/secure-boot" ;;
     *) die "SECURE_BOOT deve ser off ou signed." ;;

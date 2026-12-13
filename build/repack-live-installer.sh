@@ -13,11 +13,13 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../tests/personal/candidate-common.sh"
     fail 'Uso: repack-live-installer.sh RUN PRIVATE_ENV [REPACK_ROOT_ANTERIOR]'
 check_destination
 project=$(realpath -e -- "$ops/../..")
+export project
 cd "$project"
 source boot/secure-boot.sh
 source build/uki-sections.sh
 source config/dracut/95prata-verity/prata-live-root.sh
 source build/repack-installer-source.sh
+source build/repack-recovered-target.sh
 
 id=$1
 original=$destination/runs/$id
@@ -28,43 +30,66 @@ envfile=$(realpath -e -- "$2")
     $(findmnt -T "$envfile" -nro FSTYPE) == tmpfs ]] || fail 'Use o PRIVATE_ENV root:0600 em tmpfs.'
 source "$envfile"
 source_inputs=$original/inputs
-[[ -f $original/test.ok && $(cat "$source_inputs/secure-boot") == signed ]]
+recovered=${PRATA_RECOVERED_ISOS:-}
 git_check=(git -c "safe.directory=$project")
 commit=$("${git_check[@]}" rev-parse HEAD)
 [[ -z $("${git_check[@]}" status --porcelain --untracked-files=normal) ]] ||
     fail 'Use um checkout limpo da revisão do instalador.'
-for tool in xorriso mcopy mkfs.vfat ukify sbverify sbsign gpg gpgv objcopy lsinitrd \
+for tool in xorriso mcopy mkfs.vfat ukify sbverify sbsign gpg gpgv objcopy openssl lsinitrd \
     veritysetup blkid unsquashfs mksquashfs; do
     command -v "$tool" >/dev/null || fail "Ferramenta ausente: $tool"
 done
-cert=$source_inputs/sb-efi.pem
-key=$(private_key "${SB_EFI_KEY:?Informe a chave original}" "$destination")
+if [[ -n $recovered ]]; then
+    [[ $# == 2 ]] || fail 'A recuperação por ISO exige uma tentativa nova.'
+    candidate=$(realpath -e -- "$recovered")
+    prata_recovered_inputs "$id" "$candidate"
+    source_inputs=$candidate
+    original_cert=$candidate/original-efi.pem
+    cert=${SB_EFI_CERT:-$original_cert}
+    if ! cmp -s <(openssl x509 -in "$cert" -outform DER) <(openssl x509 -in "$original_cert" -outform DER); then
+        command -v sbattach >/dev/null && command -v objdump >/dev/null || fail 'Disponibilize sbattach e objdump para a rotação EFI.'
+    fi
+    release_key=B1255EF273E6A0F233F08B7EC0030E9C3EC07340
+else
+    [[ -f $original/test.ok && $(cat "$source_inputs/secure-boot") == signed ]]
+    original_cert=$source_inputs/sb-efi.pem
+    cert=$original_cert
+    release_key=$(cat "$source_inputs/release-key")
+fi
+key=$(private_key "${SB_EFI_KEY:?Informe a chave EFI autorizada}" "$destination")
 [[ $key == "${envfile%/*}/efi.key" ]]
-[[ $(openssl pkey -in "$key" -passin pass: -pubout) == "$(openssl x509 -in "$cert" -pubkey -noout)" ]]
-release_key=$(cat "$source_inputs/release-key")
+key_public=$(openssl pkey -in "$key" -passin pass: -pubout)
+[[ -n $key_public && $key_public == "$(openssl x509 -in "$cert" -pubkey -noout)" ]]
 [[ $release_key =~ ^[[:xdigit:]]{40}$ ]]
 release_home=$(realpath -e -- "${RELEASE_GNUPGHOME:?Informe o GNUPGHOME da release}")
 [[ $(stat -c '%u:%a' "$release_home") == 0:700 &&
     $release_home != "$destination/"* && $release_home != "$project/"* ]]
 if [[ -t 0 ]]; then GPG_TTY=$(tty); export GPG_TTY; fi
+sign_release_manifest() {
+    local -a mode=(--batch)
+    if [[ -t 0 && -n ${GPG_TTY:-} ]]; then mode=(--pinentry-mode default); fi
+    gpg "${mode[@]}" --homedir "$release_home" --local-user "$release_key" --detach-sign SHA256SUMS
+}
 validate_release_signature() {
-    gpgv --status-fd 1 --keyring "$source_inputs/release.gpg" SHA256SUMS.sig SHA256SUMS |
+    gpgv --status-fd 1 --keyring "${1:-$run/inputs/release.gpg}" SHA256SUMS.sig SHA256SUMS |
         awk -v key="${release_key^^}" '$2=="VALIDSIG" && ($3==key || $NF==key) {ok=1} END {exit !ok}'
 }
-(
-    cd "$candidate"
-    validate_release_signature
-    awk '$2 ~ /^\.\/(prata-personal-(live|recovery)\.iso|target\.squashfs|secure-boot-db\.pem|inputs\.sha256)$/ {
-        print; ++seen[$2]; ++n
-    } END {exit length(seen)!=5 || n!=5}' SHA256SUMS | sha256sum --strict -c -
-)
-(
-    cd "$source_inputs"
-    cmp SHA256SUMS "$candidate/inputs.sha256"
-    awk '$2 ~ /^sb-(efi\.pem|stub\.efi)$/ {print; ++seen[$2]; ++n}
-        END {exit length(seen)!=2 || n!=2}' SHA256SUMS | sha256sum --strict -c -
-)
-cmp "$candidate/secure-boot-db.pem" "$cert"
+if [[ -z $recovered ]]; then
+    (
+        cd "$candidate"
+        validate_release_signature "$source_inputs/release.gpg"
+        awk '$2 ~ /^\.\/(prata-personal-(live|recovery)\.iso|target\.squashfs|secure-boot-db\.pem|inputs\.sha256)$/ {
+            print; ++seen[$2]; ++n
+        } END {exit length(seen)!=5 || n!=5}' SHA256SUMS | sha256sum --strict -c -
+    )
+    (
+        cd "$source_inputs"
+        cmp SHA256SUMS "$candidate/inputs.sha256"
+        awk '$2 ~ /^sb-(efi\.pem|stub\.efi)$/ {print; ++seen[$2]; ++n}
+            END {exit length(seen)!=2 || n!=2}' SHA256SUMS | sha256sum --strict -c -
+    )
+    cmp "$candidate/secure-boot-db.pem" "$cert"
+fi
 previous=''
 if [[ $# == 3 ]]; then
     previous=$(realpath -e -- "$3")
@@ -89,19 +114,34 @@ mkdir -p "$run"/{roots,kernel,logs,media,inputs,output}
 printf 'REPACK_ROOT=%s\n' "$run"
 exec > >(tee -a "$run/repack.log") 2>&1
 repack_phase 'cópia dos insumos autenticados'
-for file in secure-boot release.gpg sb-efi.pem sb-stub.efi; do
-    cp -- "$source_inputs/$file" "$run/inputs/"
-done
-cp -- "$original/kernel/"{k0,k3}.release "$run/kernel/"
-cp --reflink=auto -- "$candidate/target.squashfs" "$run/output/"
-cp -- "$cert" "$run/output/secure-boot-db.pem"
-{
-    printf 'source_run=%s\nsource_commit=%s\nmedia_commit=%s\n' "$id" "$(cat "$original/commit")" "$commit"
-    sha256sum -- "$candidate/SHA256SUMS"
-    if [[ -n $previous ]]; then printf 'previous_attempt=%s\n' "${previous##*/}"; fi
-} > "$run/output/proveniencia.txt"
+if [[ -n $recovered ]]; then
+    printf 'signed\n' > "$run/inputs/secure-boot"
+    cp -- "$source_inputs/release.gpg" "$run/inputs/"
+    openssl x509 -in "$cert" -out "$run/inputs/sb-efi.pem"
+    printf '%s\n' 6.18.65-gentoo-dist-bin > "$run/kernel/k0.release"
+    printf '%s\n' 7.3.7-gentoo-prata-k3-baseline-fc47a513f623-RIUBwCTb > "$run/kernel/k3.release"
+    cp -- "$run/inputs/release.gpg" "$run/kernel/"{k0,k3}.release "$run/output/"
+    {
+        printf 'source_run=%s\nmedia_commit=%s\nsource_type=authenticated-iso\n' "$id" "$commit"
+        cat "$project/manifests/$id-recovery.sha256"
+    } > "$run/output/proveniencia.txt"
+else
+    for file in secure-boot release.gpg sb-efi.pem sb-stub.efi; do
+        cp -- "$source_inputs/$file" "$run/inputs/"
+    done
+    cp -- "$original/kernel/"{k0,k3}.release "$run/kernel/"
+    cp --reflink=auto -- "$candidate/target.squashfs" "$run/output/"
+    {
+        printf 'source_run=%s\nsource_commit=%s\nmedia_commit=%s\n' "$id" "$(cat "$original/commit")" "$commit"
+        sha256sum -- "$candidate/SHA256SUMS"
+        if [[ -n $previous ]]; then printf 'previous_attempt=%s\n' "${previous##*/}"; fi
+    } > "$run/output/proveniencia.txt"
+fi
+printf '%s\n' "$release_key" > "$run/inputs/release-key"
+cp -- "$run/inputs/sb-efi.pem" "$run/output/secure-boot-db.pem"
 
-if [[ -n $previous && -d $previous/roots/live && ! -L $previous/roots && ! -L $previous/roots/live ]]; then
+if [[ -z ${PRATA_INSTALLER_LIVE_SEED:-} && -n $previous &&
+    -d $previous/roots/live && ! -L $previous/roots && ! -L $previous/roots/live ]]; then
     if command -v rsync >/dev/null; then
         reuse_live="$previous/roots/live"
     else
@@ -140,7 +180,7 @@ for edition in live recovery; do
     fi
     repack_phase "$edition: verificação EFI da UKI de origem"
     mcopy -i "$stage/esp" ::/EFI/BOOT/BOOTX64.EFI "$stage/uki"
-    verify_efi "$cert" "$stage/uki"
+    verify_efi "$original_cert" "$stage/uki"
     repack_phase "$edition: extração das seções PE"
     prata_dump_uki_sections "$stage/uki" "$stage" \
         ".linux=$stage/kernel" ".cmdline=$stage/cmdline" ".osrel=$stage/os-release"
@@ -178,8 +218,18 @@ for edition in live recovery; do
     if [[ $edition == live ]]; then
         payload=$root/opt/prataos/payload
         bash installer/verify-payload.sh "$payload" "$run/inputs/release.gpg"
+        if [[ -n $recovered ]]; then
+            repack_phase 'live: atualização dos hooks do Target autenticado'
+            prata_repack_recovered_target "$payload" "$original_cert" \
+                "$(cat "$run/kernel/k0.release")" "$(cat "$run/kernel/k3.release")"
+        fi
         cmp "$payload/target.squashfs" "$run/output/target.squashfs"
-        if [[ $root_reused == no ]]; then bash build/apply-live-installer.sh "$root"; fi
+        if [[ $root_reused == no ]]; then
+            if [[ ! -f $root/var/db/pkg/app-admin/calamares-3.4.2-r2/SLOT ]]; then
+                bash build/repack-install-live-packages.sh
+            fi
+            bash build/apply-live-installer.sh "$root"
+        fi
     else
         printf 'prataos-recovery\n' > "$root/etc/hostname"
     fi
@@ -205,7 +255,7 @@ repack_phase 'assinatura e validação do manifesto'
     cd "$run/output"
     find . -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum > "$run/SHA256SUMS"
     mv -- "$run/SHA256SUMS" SHA256SUMS
-    gpg --batch --homedir "$release_home" --local-user "$release_key" --detach-sign SHA256SUMS
+    sign_release_manifest
     validate_release_signature
     sha256sum --strict -c SHA256SUMS
 )

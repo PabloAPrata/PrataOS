@@ -4,7 +4,7 @@
 
 Gerar na workstation física uma ISO Gentoo GNOME instalável offline, preservar o ambiente atual até o QA e preparar dual boot Windows/PrataOS independente via rEFInd após backup e instalações limpas autorizadas e medir separadamente as mudanças de driver, kernel e userspace. As prioridades do operador são jogos, IA local, navegação e renderização. O critério de conclusão é instalação recuperável e ganhos medidos com estabilidade.
 
-A estação roda a RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso`. O Git base da trilha é a RC1 `38b88fa`; a receita física começou em `8eaa35a` e evoluiu com localidade e aplicativos. O candidato Secure Boot do RUN `fc47a513f623.RIUBwCTb` foi produzido e passou pelos testes estáticos segundo o operador. Nenhum ganho de desempenho foi atribuído a K3, NVIDIA ou userspace Zen 3.
+A RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso` é a referência histórica. A estação usa Windows 11. A retomada parte da [auditoria dos insumos](docs/workstation/recuperar-ambiente.md) e de um novo host Gentoo. O candidato Secure Boot do RUN `fc47a513f623.RIUBwCTb` passou pelos testes estáticos segundo o operador. A nova integração exige a [matriz completa do Calamares](docs/workstation/qa-calamares.md).
 
 ## Estado da candidata Secure Boot
 

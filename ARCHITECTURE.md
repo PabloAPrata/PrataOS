@@ -1,6 +1,6 @@
 # Arquitetura do PrataOS Personal Performance
 
-Este documento descreve a workstation física e a trilha `personal-performance`. O [ROADMAP](ROADMAP.md) registra prioridades, estado e critérios de aceite. O [README](README.md) descreve a interface de build e os insumos. O [roteiro de QA](docs/workstation/qa.md) orienta a coleta e a recuperação.
+Este documento descreve a workstation física e a trilha `personal-performance`. Os inventários da instalação Gentoo são históricos. A workstation usa Windows 11 e o [procedimento de recuperação](docs/workstation/recuperar-ambiente.md) orienta a próxima construção. O [ROADMAP](ROADMAP.md) registra os critérios de aceite.
 
 ## Linhas do projeto e instalação em uso
 
@@ -74,7 +74,7 @@ flowchart LR
 
 ## Instalação e experiência de fábrica
 
-A Live GNOME executa Calamares 3.4.2-r1. O fluxo implementado exige UEFI com seleção explícita do disco, confirmação pelo identificador em `/dev/disk/by-id` e verificação GPG/SHA-256 do payload antes da escrita. O modo de disco vazio prepara GPT. O modo preparado aceita ESP dedicada de pelo menos 512 MiB e partição Linux de pelo menos 28 GiB, ambas sem filesystem e vinculadas por PARTUUID ao disco confirmado. O instalador monta a árvore Btrfs, extrai o Stage 4, gera identidade e fstab. O modo assinado instala rEFInd e UKIs verificadas; o modo legado gera initramfs e usa GRUB. LUKS2 e reinstalação sobre filesystem existente continuam pendentes. Uma cópia da mídia de recuperação e um backup externo verificado são necessários antes de testar gravações físicas.
+A receita Live usa Calamares `3.4.2-r2::prata-desktop`. O módulo nativo `partition` e KPMcore são responsáveis pelas gravações. O instalador autentica o payload antes de executar o plano GPT. O particionamento exige ESP dedicada FAT32 de 1 GiB e raiz Btrfs de pelo menos 28 GiB. Os módulos nativos montam a árvore Btrfs, extraem o Stage 4 e configuram a identidade e o fstab. Na edição assinada, o job final configura rEFInd e UKIs verificadas e prioriza rEFInd na ordem UEFI. A [matriz de QA](docs/workstation/qa-calamares.md) define a homologação pendente.
 
 O padrão é português do Brasil (`pt_BR.UTF-8`) no sistema, Calamares e GNOME, com `America/Sao_Paulo`. O teclado Estados Unidos Internacional usa `us+intl` e Compose para apóstrofo seguido de `c` ou `C`. O dicionário do sistema é `app-dicts/myspell-pt-br`, com preferência inicial pt-BR no Firefox e Thunderbird. A receita habilita BlueZ e inclui htop, Gentoolkit, Loupe, File Roller, Thunderbird, VLC, Decibels, Bitwarden Desktop, Firefox compilado com Clang e portais XDG GNOME/GTK. [Composição do destino](packages/gnome-physical.txt) · [Padrões versionados](config/README.md)
 

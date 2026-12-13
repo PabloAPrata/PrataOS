@@ -48,7 +48,7 @@ Atualização da db e passagem pelo rEFInd podem mudar as medições usadas pelo
 
 Inicie a Live assinada em modo UEFI com Secure Boot ativo. Siga o [fluxo de instalação gráfica](instalador-live.md) e confirme uma ESP dedicada e vazia no destino. A configuração da UKI usa descoberta GPT e subvolume Btrfs `@`, com GUID de raiz `4f68bce3-e8cd-4db1-96e7-fbcaf984b709`. O instalador valida as assinaturas EFI antes de publicar rEFInd, K3 e K0 na ESP dedicada.
 
-Para adicionar Windows, monte sua ESP separada somente para leitura e passe o caminho de montagem a `prata-configure-windows`. A ferramenta usa o PARTUUID e escreve a primeira entrada manual somente no `refind.conf` da ESP Linux. O Windows fica como padrão, seguido de PrataOS K3 e da opção K0 de recuperação. Valide o Windows Boot Manager direto pelo firmware e escolha o fallback Linux `EFI/BOOT/BOOTX64.EFI` para testar rEFInd. A ordem de boot definitiva é uma decisão física à parte.
+O Calamares lê a ESP Windows em modo somente leitura, usa o PARTUUID para configurar o menu e coloca o rEFInd em primeiro na ordem UEFI. Windows é o padrão quando detectado. K3 e K0 continuam disponíveis no menu. Valide também o Windows Boot Manager direto. Para recuperação ou mudança posterior da ESP Windows, a ferramenta `prata-configure-windows` continua disponível no sistema instalado.
 
 ## Atualizações, rotação e recuperação
 
@@ -64,7 +64,7 @@ Para girar a chave EFI, assine rEFInd, UKIs instaladas e ambas as mídias com a 
 
 O candidato `fc47a513f623.RIUBwCTb` chegou ao kernel no VMware e no hardware via Ventoy, mas parou enquanto o Dracut esperava `/dev/root`. A inspeção nativa registrou `UKI_REAL_WRAPPER_AFETADO=OK`, `INSPECAO_LIVE=OK` e confirmou que os drivers investigados estavam na UKI ou integrados ao K0. O wrapper histórico ativava `errexit` antes de carregar `dracut-lib.sh`. O Dracut 112 reproduziu a saída prematura com `RD_DEBUG=no`, antes da leitura de `prata.verity`. Com `rd.debug`, o resultado pode mudar. A correção lê exatamente um hash e um label de edição de `/proc/cmdline`, sonda o dispositivo diretamente com `blkid -p` e só entrega o mapper verificado ao `dmsquash-live`.
 
-O boot direto pelo pendrive já foi comprovado pelo operador. O [diagnóstico do Ventoy](instalador-live.md#ventoy) registra a falha residual de descoberta no Normal e a ausência de configuração esperada pelo GRUB2, além dos testes e limites da nova descoberta via efivars.
+O operador registrou boot direto pelo pendrive na candidata histórica. A [homologação do instalador](instalador-live.md#histórico-e-homologação) exige repetir o boot direto e validar Ventoy em política estrita.
 
 ### Reempacotamento do candidato histórico
 

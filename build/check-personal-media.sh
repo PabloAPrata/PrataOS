@@ -38,7 +38,14 @@ for path in calamares.desktop gentoo-installer.desktop; do
 done
 unsquashfs -cat "$live_image" etc/calamares/branding/prataos/branding.desc |
     cmp - config/calamares/branding/prataos/branding.desc
-for hook in configure-gnome-keyboard configure-boot; do
+unsquashfs -cat "$live_image" etc/calamares/settings.conf | cmp - config/calamares/settings.conf
+unsquashfs -cat "$live_image" var/db/pkg/app-admin/calamares-3.4.2-r2/repository | grep -Fx prata-desktop
+for helper in check-partition-plan configure-installed-boot; do
+    unsquashfs -cat "$live_image" "usr/libexec/prata-$helper" | cmp - "installer/$helper.py"
+done
+unsquashfs -cat "$live_image" usr/libexec/prata-configure-gnome-keyboard |
+    cmp - installer/configure-gnome-keyboard.sh
+for hook in configure-boot; do
     unsquashfs -cat "$out/target.squashfs" "usr/libexec/prata-$hook" | cmp - "installer/$hook.sh"
 done
 unsquashfs -cat "$live_image" etc/locale.conf | cmp - config/locale/locale.conf

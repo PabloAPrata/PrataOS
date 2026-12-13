@@ -1,3 +1,4 @@
 *.sh text eol=lf
 config/** text eol=lf
 packages/** text eol=lf
+overlays/prata-desktop/app-admin/calamares/files/*.patch text eol=lf whitespace=-blank-at-eol

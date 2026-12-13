@@ -22,6 +22,12 @@ done
 cat /proc/cmdline
 grep -Fqw 'module.sig_enforce=1' /proc/cmdline
 grep -Fq '[integrity]' /sys/kernel/security/lockdown
+[[ -d /sys/class/tpm/tpm0 && $(cat /sys/class/tpm/tpm0/tpm_version_major) == 2 ]]
+if [[ $EUID == 0 ]]; then
+    [[ -s /sys/kernel/security/tpm0/binary_bios_measurements ||
+        -n $(head -c 1 /sys/kernel/security/tpm0/binary_bios_measurements | od -An -tx1) ]]
+    printf 'TPM 2.0 e log de medições UEFI presentes.\n'
+fi
 verify_keyboard() {
     local layout=$1 actual
     [[ $EUID != 0 && ${XDG_SESSION_TYPE:-} == wayland && $layout =~ ^[A-Za-z0-9_-]+(\+[A-Za-z0-9_-]+)?$ ]]
@@ -98,7 +104,12 @@ case "$mode" in
             sbverify --cert "$data/secure-boot-db.pem" "/boot/efi/$image"
         done
         (cd /boot/efi; sha256sum --strict -c "$data/installed.sha256")
-        grep -Fx 'default_selection "Windows Boot Manager"' /boot/efi/EFI/BOOT/refind.conf
+        order=$(efibootmgr -v)
+        current=$(awk '$1 == "BootCurrent:" {print $2}' <<< "$order")
+        first=$(awk '$1 == "BootOrder:" {split($2, entries, ","); print entries[1]}' <<< "$order")
+        [[ $current =~ ^[[:xdigit:]]{4}$ && $current == "$first" ]]
+        grep -Fi "Boot$current* PrataOS (rEFInd)" <<< "$order" | grep -Fi 'File(\EFI\BOOT\BOOTX64.EFI)'
+        grep -Fx 'default_selection "PrataOS K3"' /boot/efi/EFI/BOOT/refind.conf
         grep -Fx 'menuentry "PrataOS K3" {' /boot/efi/EFI/BOOT/refind.conf
         grep -Fx 'menuentry "PrataOS K0 (Recovery)" {' /boot/efi/EFI/BOOT/refind.conf
         ;;

@@ -21,7 +21,7 @@ if [[ $mode == prepare ]]; then
     [[ ( $# -ge 1 && $# -le 3 ) && $1 =~ ^[0-9a-f]{12}\.[[:alnum:]]{8}$ ]] || fail 'Uso: candidate-vm-qa.sh prepare RUN [TOOLS_ROOT] [CANDIDATE]'
     id=$1
     sbverify=$(qa_sbverify "${2:-}")
-    for tool in qemu-system-x86_64 qemu-img xorriso mcopy mmd mkfs.vfat veritysetup objcopy python3 unsquashfs; do
+    for tool in qemu-system-x86_64 qemu-img xorriso mcopy mmd mkfs.vfat veritysetup objcopy python3 unsquashfs swtpm; do
         command -v "$tool" >/dev/null || fail "Ferramenta ausente: $tool"
     done
     [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]] || fail 'KVM indisponível.'
@@ -30,13 +30,21 @@ if [[ $mode == prepare ]]; then
     qa=$(sed -n 's/^QA_ROOT=//p' <<< "$prep")
     candidate=$(cat "$qa/candidate")
     run=$destination/runs/$id
-    cert=$run/inputs/sb-efi.pem
+    if qa_recovered_candidate "$id" "$candidate"; then
+        cert=$candidate/secure-boot-db.pem
+        ring=$candidate/release.gpg
+        releases=$candidate
+    else
+        cert=$run/inputs/sb-efi.pem
+        ring=$run/inputs/release.gpg
+        releases=$run/kernel
+    fi
     cmp "$cert" "$candidate/secure-boot-db.pem"
     helper=$qa/helper
     mkdir "$helper" "$qa/extract"
-    cp "$ops/qa-guest.sh" "$qa/run" "$cert" "$helper/"
-    mv "$helper/sb-efi.pem" "$helper/secure-boot-db.pem"
-    cp "$run/kernel/"{k0,k3}.release "$helper/"
+    cp "$ops/qa-guest.sh" "$qa/run" "$helper/"
+    cp "$cert" "$helper/secure-boot-db.pem"
+    cp "$releases/"{k0,k3}.release "$helper/"
     derived=no
     if [[ $candidate != "$destination/candidates/$id" ]]; then
         derived=yes
@@ -63,10 +71,10 @@ if [[ $mode == prepare ]]; then
             done
             # The repackage step compared this exact Target to the nested payload.
             cp --reflink=auto "$candidate/target.squashfs" "$payload/"
-            bash "$project/installer/verify-payload.sh" "$payload" "$run/inputs/release.gpg" \
+            bash "$project/installer/verify-payload.sh" "$payload" "$ring" \
                 > "$qa/payload-positive.log" 2>&1
             corrupt_first_byte "$payload/target.squashfs"
-            if bash "$project/installer/verify-payload.sh" "$payload" "$run/inputs/release.gpg" \
+            if bash "$project/installer/verify-payload.sh" "$payload" "$ring" \
                 > "$qa/payload-negative.log" 2>&1; then
                 fail 'Verificador aceitou o payload Target adulterado.'
             fi
@@ -399,7 +407,7 @@ case "$mode" in
         ;;
     k0|k3)
         disk_log=$qa/install/console.txt
-        [[ -f $qa/install/prata.qcow2 && -s $qa/install/calamares.ppm && -s $disk_log ]]
+        [[ -f $qa/install/prata.qcow2 && -f $qa/install/vars.fd && -s $qa/install/calamares.ppm && -s $disk_log ]]
         grep -Fxi 'PRATA QA OK INSTALL' "$disk_log"
         ;;
     *) fail "Caso inválido: $mode" ;;
@@ -445,15 +453,16 @@ case "$mode" in
     k0|k3) qemu-img create -f qcow2 -F qcow2 -b "$qa/install/prata.qcow2" "$case_dir/prata.qcow2" ;;
 esac
 if [[ -f $case_dir/prata.qcow2 ]]; then
-    boot=''
-    [[ $mode == install ]] || boot=,bootindex=1
     disk=(-drive "if=none,id=prata,format=qcow2,file=$case_dir/prata.qcow2"
-        -device "virtio-blk-pci,drive=prata,serial=PRATA_QA$boot")
+        -device "virtio-blk-pci,drive=prata,serial=PRATA_QA")
 fi
 if [[ $mode == ventoy-tampered ]]; then
     [[ -s $qa/ventoy/console.txt && -f $qa/ventoy/vars.fd ]]
     grep -Fx 'PRATA QA OK VENTOY' "$qa/ventoy/console.txt"
     cp -- "$qa/ventoy/vars.fd" "$case_dir/vars.fd"
+elif [[ $mode == k0 || $mode == k3 ]]; then
+    # Use the actual post-installation BootOrder, without QEMU bootindex overrides.
+    cp -- "$qa/install/vars.fd" "$case_dir/vars.fd"
 else
     cp -- "$qa/$template-vars.fd" "$case_dir/vars.fd"
 fi
@@ -465,6 +474,26 @@ case "$mode" in
     revoked|tampered) prefix=(timeout -k 5 180) ;;
     verity-tampered|ventoy-tampered) prefix=(timeout -k 5 360) ;;
 esac
+case "$mode" in
+    k0|k3) cp -a -- "$qa/install/tpm" "$case_dir/tpm" ;;
+    *) mkdir -p -m 700 -- "$case_dir/tpm" ;;
+esac
+swtpm socket --tpm2 --tpmstate "dir=$case_dir/tpm" --ctrl "type=unixio,path=$case_dir/tpm.sock" \
+    > "$case_dir/swtpm.log" 2>&1 &
+tpm_pid=$!
+cleanup_vm() {
+    if [[ -n ${pid:-} ]]; then kill "$pid" 2>/dev/null || true; fi
+    kill "$tpm_pid" 2>/dev/null || true
+    wait "$tpm_pid" 2>/dev/null || true
+    rm -f -- "$sock"
+}
+trap cleanup_vm EXIT
+for ((i=0; i<100; ++i)); do
+    [[ -S $case_dir/tpm.sock ]] && break
+    kill -0 "$tpm_pid" 2>/dev/null || break
+    sleep 0.05
+done
+[[ -S $case_dir/tpm.sock ]] || fail 'O TPM descartável da VM não iniciou.'
 "${prefix[@]}" qemu-system-x86_64 -machine q35,smm=on,accel=kvm -cpu host -smp 4 -m 8192 -nic none \
     -global driver=cfi.pflash01,property=secure,value=on \
     -drive "if=pflash,format=raw,readonly=on,file=$ovmf" \
@@ -472,10 +501,11 @@ esac
     -device ich9-ahci,id=qa-ahci "${media[@]}" "${disk[@]}" \
     -drive "if=none,id=helper,media=cdrom,format=raw,readonly=on,file=$qa/helper.iso" \
     -device ide-cd,bus=qa-ahci.1,drive=helper -vnc "unix:$sock" \
+    -chardev "socket,id=qatpm,path=$case_dir/tpm.sock" -tpmdev emulator,id=tpm0,chardev=qatpm \
+    -device tpm-tis,tpmdev=tpm0 \
     -qmp "unix:$case_dir/qmp.sock,server=on,wait=off" -monitor none \
     -serial "file:$case_dir/serial.log" "${reboot[@]}" > "$case_dir/qemu.log" 2>&1 &
 pid=$!
-trap 'kill "$pid" 2>/dev/null || true; rm -f -- "$sock"' EXIT
 for ((i=0; i<100; ++i)); do
     [[ -S $sock ]] && break
     kill -0 "$pid" 2>/dev/null || break
