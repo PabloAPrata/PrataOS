@@ -105,6 +105,8 @@ LIVE
     prata_compare_iso_member "$run/output/prata-personal-live.iso" /LiveOS/squashfs.img "$tree/squashfs.img"
     prata_compare_iso_member "$run/output/prata-personal-live.iso" /LiveOS/squashfs.verity "$tree/squashfs.verity"
 
+    repack_phase 'validação estática final'
+    bash build/check-personal-media-layout.sh
     repack_phase 'assinatura e validação do manifesto'
     (
         cd "$run/output"
@@ -113,8 +115,6 @@ LIVE
         sign_release_manifest
         validate_release_signature
     )
-    repack_phase 'validação estática final'
-    bash build/check-personal-media.sh
     mv -T -- "$run/output" "$run/candidate"
     printf 'REPACK_INSTALADOR=OK CANDIDATE=%s\n' "$run/candidate"
 }

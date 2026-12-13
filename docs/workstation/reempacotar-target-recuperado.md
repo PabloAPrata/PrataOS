@@ -20,7 +20,7 @@ Se a sessão for interrompida depois de `REPACK_FASE=assinatura e validação do
 bash build/finalize-signed-live-config.sh "$RUN" "$PRATA_SIGNED_LIVE_CONFIG_SOURCE" "$REPACK_ROOT"
 ```
 
-A retomada verifica os hashes dos arquivos reaproveitados e da Live, a UKI e a raiz dm-verity. O Pinentry pede a senha da chave GPG original se o manifesto ainda estiver sem assinatura. Depois da validação estática, a saída fica em `REPACK_ROOT/candidate`.
+A retomada verifica os hashes dos arquivos reaproveitados e da Live, a UKI e a raiz dm-verity. A inspeção estática usa esses arquivos na mesma área privada. O Pinentry pede a senha da chave GPG original se o manifesto ainda estiver sem assinatura. Após validar a assinatura, a receita move a saída para `REPACK_ROOT/candidate`.
 
 ## Evidência de assinatura GPG
 

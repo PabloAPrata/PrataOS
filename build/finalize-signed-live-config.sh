@@ -85,6 +85,8 @@ for leaf in k0.release k3.release; do
     [[ ! -L $run/kernel/$leaf ]]
     install -m600 "$out/$leaf" "$run/kernel/$leaf"
 done
+printf 'REPACK_FASE=validação estática final\n'
+bash build/check-personal-media-layout.sh
 [[ ! -L $out/SHA256SUMS.sig ]]
 if [[ -e $out/SHA256SUMS.sig ]]; then
     verify "$out/SHA256SUMS.sig" "$out/SHA256SUMS"
@@ -103,7 +105,5 @@ else
     verify "$scratch/manifest.sig" "$out/SHA256SUMS"
     mv -T -- "$scratch/manifest.sig" "$out/SHA256SUMS.sig"
 fi
-printf 'REPACK_FASE=validação estática final\n'
-bash build/check-personal-media.sh
 mv -T -- "$out" "$run/candidate"
 printf 'REPACK_INSTALADOR=OK CANDIDATE=%s\n' "$run/candidate"
