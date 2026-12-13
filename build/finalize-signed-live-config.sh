@@ -92,12 +92,14 @@ else
     home=$(realpath -e -- "${RELEASE_GNUPGHOME:?Informe o GNUPGHOME da release}")
     [[ $home == /run/prata-signing.*/* && $(stat -c '%u:%a' "$home") == 0:700 &&
         $(findmnt -T "$home" -nro FSTYPE) == tmpfs ]]
-    GPG_TTY=$(tty </dev/tty)
+    GPG_TTY=$(tty)
+    [[ $GPG_TTY == /dev/* && $GPG_TTY != /dev/tty && -c $GPG_TTY ]] ||
+        fail 'Abra a assinatura no terminal serial ou em outro TTY interativo.'
     export GPG_TTY
     gpg-connect-agent --homedir "$home" UPDATESTARTUPTTY /bye >/dev/null
     printf 'REPACK_FASE=Pinentry do manifesto final\n'
     gpg --no-options --homedir "$home" --pinentry-mode default --local-user "$fingerprint!" \
-        --output "$scratch/manifest.sig" --detach-sign "$out/SHA256SUMS" </dev/tty
+        --output "$scratch/manifest.sig" --detach-sign "$out/SHA256SUMS"
     verify "$scratch/manifest.sig" "$out/SHA256SUMS"
     mv -T -- "$scratch/manifest.sig" "$out/SHA256SUMS.sig"
 fi
