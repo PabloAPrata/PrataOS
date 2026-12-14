@@ -1,5 +1,7 @@
 # Protocolo Personal Performance
 
+Use este protocolo quando for comparar variantes de desempenho. A sequência de construção e homologação da instalação está no roadmap. [Roadmap](../ROADMAP.md)
+
 Crie um diretório externo por execução com inventário, manifesto, comando, hash e condições. Registre BIOS, microcódigo, kernels/config, módulos, Portage, apps, serviços, energia, temperaturas, resolução, taxa de atualização, compositor, VRR, limite de FPS e shader cache. Guarde CSV bruto do MangoHud e logs. Registre o motivo de métrica indisponível.
 
 1. Compare K0/Nouveau e K0/NVIDIA com o mesmo userspace; use K2/NVIDIA como controle quando comparável.
@@ -10,4 +12,4 @@ Crie um diretório externo por execução com inventário, manifesto, comando, h
 
 Para triagem quantitativa por cenário, `python3 benchmarks/compare.py medidos.csv --noise-percent N` consome `pair,a_p99_ms,b_p99_ms,a_throughput,b_throughput,a_boot_s,b_boot_s`. Campos opcionais indisponíveis permanecem vazios com justificativa nos logs. Analise todas as cargas prioritárias.
 
-Promoção exige pelo menos 3% de melhora acima do ruído na métrica-alvo, direção consistente em quatro dos cinco pares e investigação de regressão acima de 2% em P99 ou 3% em throughput/boot. A estabilidade exige uma hora de carga mista e duas horas de jogo sem novas falhas. Para o Gaming Mode, ensaie saída do launcher, dois jogos, SIGKILL, reboot e recursos indisponíveis. A política EPP permanece na baseline até uma candidata ser medida.
+A adoção de uma variante de desempenho exige pelo menos 3% de melhora acima do ruído na métrica-alvo e direção consistente em quatro dos cinco pares. Investigue regressões acima de 2% em P99 ou 3% em throughput ou tempo de boot. A estabilidade exige uma hora de carga mista e duas horas de jogo sem novas falhas. Para o Gaming Mode, ensaie saída do launcher, dois jogos, SIGKILL, reboot e recursos indisponíveis. A política EPP permanece na baseline até uma candidata ser medida.

@@ -1,17 +1,15 @@
 # Configurações do PrataOS Personal Performance
 
-A receita física está em [ARCHITECTURE.md](../ARCHITECTURE.md) e os próximos passos em [ROADMAP.md](../ROADMAP.md). O build aplica os arquivos aos rootfs de staging conforme [personal-rootfs.sh](../build/personal-rootfs.sh), [build-stage4.sh](../build/build-stage4.sh) e [build-media.sh](../build/build-media.sh).
+Os scripts de build aplicam estas configurações às árvores do Target, do Replay, da Live e da Recovery. [Guia de construção](../docs/construir-live.md) · [Arquitetura](../ARCHITECTURE.md)
 
-| Diretório | Configuração ativa na receita física |
+| Diretório | Configuração |
 | --- | --- |
 | `portage/` | Flags genéricas para Live/Recovery e Zen 3 para target/replay. USE/ABI32, exceções de toolchain e keywords precisas para Loupe, Bitwarden e Decibels. |
-| `kernel/` | Fragmento K3 `personal.config` e variantes independentes `personal-hz1000.config` e `personal-preempt.config`. Os fragmentos comuns e de K1/K2 também servem à trilha histórica. |
+| `kernel/` | Fragmentos do K3 e variantes de teste. A construção UEFI usa o [Kconfig efetivo da referência](../manifests/live-uefi-20261213/k3.config) como base. |
 | `locale/` e `keyboard/` | `pt_BR.UTF-8`, preferência ortográfica Mozilla, XKB `us+intl` e Compose da cedilha. |
 | `desktop/` | Perfil plano do mouse como padrão GNOME, com ajuste pelo usuário. |
 | `calamares/` | Sequência offline, idioma e teclado editáveis, partições, identidade, checagem de assinatura e geração de boot. |
-| `boot/` e `dracut/` | Política GRUB e conteúdo base dos initramfs. |
+| `boot/` e `dracut/` | Política GRUB da rota legada e configuração dos initramfs. Os scripts da rota UEFI empacotam o rEFInd. |
 | `network/` e `systemd/` | NetworkManager, journald e serviço de usuário do Gaming Mode. |
 
-O overlay local [prata-desktop](../overlays/prata-desktop/) faz parte do commit do projeto e é fornecido apenas ao target/replay. O repositório Gentoo mantém seu próprio [snapshot fixado](../manifests/gentoo-repository.lock). A composição vem de [packages/](../packages/). A receita física reaproveita a lista GNOME histórica, exclui GNOME Software e usa o Firefox de código-fonte no destino. A Live genérica conserva o Firefox binário.
-
-Os manifestos anteriores à trilha física identificam artefatos históricos. Consulte a versão Git correspondente antes de usar scripts da Builder ou políticas da linha Plasma.
+O overlay local é instalado no Target, no Replay e na Live e fornece o Calamares da Live e o Decibels do Target. A receita UEFI fixa versões e opções de cada árvore pelo inventário. O Target compila o Firefox a partir do código-fonte e a Live usa o pacote binário. [Overlay prata-desktop](../overlays/prata-desktop/) · [Inventário de pacotes](../manifests/live-uefi-20261213/) · [Snapshot Gentoo](../manifests/gentoo-repository.lock)
