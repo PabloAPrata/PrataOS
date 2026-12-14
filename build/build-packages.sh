@@ -28,6 +28,17 @@ if [[ -f $run/inputs/extra-target-atoms ]]; then
     target+=("${extra_target[@]}")
 fi
 target_world=()
+toolchain=(sys-devel/binutils sys-devel/gcc sys-libs/glibc)
+mode=$(cat "$run/inputs/secure-boot")
+if [[ $mode == uefi ]]; then
+    for tree in target live recovery; do
+        locked_atoms=$(python3 build/live-package-lock.py atoms "$tree")
+        mapfile -t "$tree" <<< "$locked_atoms"
+    done
+    locked_toolchain=$(printf '%s\n' "${target[@]}" | grep -E '^=(sys-devel/(binutils|gcc)|sys-libs/glibc)-[0-9]')
+    mapfile -t toolchain <<< "$locked_toolchain"
+    target_world=(--oneshot)
+fi
 if [[ -f $run/inputs/reference-target-packages.tsv ]]; then
     # Preserve inherited packages from the reference inventory without
     # promoting every CPV into the user's world file.
@@ -69,7 +80,7 @@ if [[ ${1:-} != --plan-only && -f $run/plan-packages.ok ]]; then
     (cd "$run/logs"; sha256sum --strict -c approved-plan.sha256)
     PRATA_APPROVED_PLAN_DIR=$run/logs
 elif [[ ${1:-} != --plan-only && ( -n ${SB_REUSE_CANDIDATE:-}${SB_REUSE_LIVE:-}${SB_REUSE_RECOVERY:-} ||
-    -f $run/inputs/reference-target-packages.tsv ) ]]; then
+    -f $run/inputs/reference-target-packages.tsv || $mode == uefi ) ]]; then
     echo 'Reuso ou reconstrução com referência exige make plan-packages no mesmo RUN antes do merge.' >&2
     exit 1
 fi
@@ -136,7 +147,7 @@ done
 # These logs are deliberately separate from the already installed source RUN.
 if [[ ${1:-} == --plan-only ]]; then
     enter target emerge "${opts[@]}" "${target_bin[@]}" --pretend --oneshot --emptytree \
-        sys-devel/binutils sys-devel/gcc sys-libs/glibc > "$run/logs/plan-target-toolchain.log" 2>&1 ||
+        "${toolchain[@]}" > "$run/logs/plan-target-toolchain.log" 2>&1 ||
         { cat "$run/logs/plan-target-toolchain.log"; exit 1; }
     if [[ " ${target_bin[*]} " == *" --usepkg=y "* ]] &&
         ! grep -q '^\[binary[[:space:]]' "$run/logs/plan-target-toolchain.log"; then
@@ -173,7 +184,7 @@ if [[ ${1:-} == --plan-only ]]; then
     exit 0
 fi
 
-prata_checkpoint_merge packages-toolchain target build_sources target target-toolchain "${target_bin[@]}" --oneshot --emptytree sys-devel/binutils sys-devel/gcc sys-libs/glibc
+prata_checkpoint_merge packages-toolchain target build_sources target target-toolchain "${target_bin[@]}" --oneshot --emptytree "${toolchain[@]}"
 lang_ready target
 enter target /bin/bash -c '
     set -euo pipefail
@@ -192,7 +203,9 @@ enter target /bin/bash -c '
 enter target emerge "${opts[@]}" "${target_bin[@]}" --emptytree --pretend @world "${target[@]}"
 build_target() {
     build_sources target target "${target_bin[@]}" "${target_world[@]}" --emptytree @world "${target[@]}"
-    if [[ -f $run/inputs/reference-world ]]; then
+    if [[ $mode == uefi ]]; then
+        install -m644 manifests/live-uefi-20261213/target.world "$run/roots/target/var/lib/portage/world"
+    elif [[ -f $run/inputs/reference-world ]]; then
         install -m644 "$run/inputs/reference-world" "$run/roots/target/var/lib/portage/world"
     fi
 }
@@ -278,6 +291,11 @@ for tree in target replay live recovery; do
 done
 diff -u "$run/output/target-packages.tsv" "$run/output/replay-packages.tsv"
 for tree in target replay live recovery; do
+    if [[ $mode == uefi ]]; then
+        locked_tree=$tree
+        if [[ $tree == replay ]]; then locked_tree=target; fi
+        python3 build/live-package-lock.py verify "$locked_tree" "$run/roots/$tree"
+    fi
     if [[ -f $run/inputs/reference-$tree-packages.tsv ]]; then
         diff -u "$run/inputs/reference-$tree-packages.tsv" "$run/output/$tree-packages.tsv"
     fi

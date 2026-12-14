@@ -2,15 +2,22 @@
 set -euo pipefail
 source boot/secure-boot.sh
 inputs=${run:?}/inputs
-case "${SECURE_BOOT:-signed}" in
+mode=${SECURE_BOOT:-signed}
+case "$mode" in
     off) echo off > "$inputs/secure-boot"; exit ;;
-    signed) echo signed > "$inputs/secure-boot" ;;
-    *) die "SECURE_BOOT deve ser off ou signed." ;;
+    signed|uefi) printf '%s\n' "$mode" > "$inputs/secure-boot" ;;
+    *) die "SECURE_BOOT deve ser off, uefi ou signed." ;;
 esac
-for tool in ukify sbsign sbverify openssl xorriso mkfs.vfat mcopy mmd veritysetup objdump; do
+tools=(ukify openssl xorriso mkfs.vfat mcopy mmd veritysetup objdump)
+types=(MODULE)
+if [[ $mode == signed ]]; then
+    tools+=(sbsign sbverify)
+    types=(EFI MODULE)
+fi
+for tool in "${tools[@]}"; do
     command -v "$tool" >/dev/null || die "Ferramenta ausente: $tool"
 done
-for type in EFI MODULE; do
+for type in "${types[@]}"; do
     cert_var=SB_${type}_CERT
     key_var=SB_${type}_KEY
     cert="$inputs/sb-${type,,}.pem"
@@ -21,9 +28,13 @@ for type in EFI MODULE; do
     cert_pub=$(openssl x509 -in "$cert" -pubkey -noout)
     [[ -n $key_pub && $key_pub == "$cert_pub" ]] || die "Chave e certificado não correspondem: $type"
 done
-if cmp -s <(openssl x509 -in "$inputs/sb-efi.pem" -pubkey -noout) \
+if [[ $mode == signed ]] && cmp -s <(openssl x509 -in "$inputs/sb-efi.pem" -pubkey -noout) \
     <(openssl x509 -in "$inputs/sb-module.pem" -pubkey -noout); then
     die "Use chaves diferentes para EFI e módulos."
+fi
+if [[ $mode == uefi ]]; then
+    SB_STUB=${SB_STUB:-/usr/lib/systemd/boot/efi/linuxx64.efi.stub}
+    SB_REFIND=${SB_REFIND:-/usr/lib64/refind/refind/refind_x64.efi}
 fi
 install -m644 "${SB_STUB:?Informe o systemd-stub x64 autenticado}" "$inputs/sb-stub.efi"
 install -m644 "${SB_REFIND:?Informe o rEFInd x64 autenticado}" "$inputs/sb-refind.efi"

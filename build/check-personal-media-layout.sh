@@ -11,10 +11,17 @@ for edition in live recovery; do
         xorriso -osirrox on -indev "$iso" -extract /boot/efi.img "$work/extracted-esp.img"
         xorriso -indev "$iso" -find /ventoy.dat -exec lsdl | grep -F ventoy.dat
         mcopy -i "$work/extracted-esp.img" ::/EFI/BOOT/BOOTX64.EFI "$work/extracted.efi"
-        if [[ $boot_policy == signed || $edition == recovery ]]; then
+        if [[ $boot_policy == signed || ( $edition == recovery && -f $run/inputs/sb-efi.pem ) ]]; then
             sbverify --cert "$run/inputs/sb-efi.pem" "$work/extracted.efi"
         fi
         cmp "$work/extracted.efi" "$work/BOOTX64.EFI"
+        if [[ -f $work/refind.conf ]]; then
+            for file in refind.conf prataos.efi; do
+                mcopy -i "$work/extracted-esp.img" "::/EFI/BOOT/$file" "$work/extracted-$file"
+            done
+            cmp "$work/extracted-refind.conf" "$work/refind.conf"
+            cmp "$work/extracted-prataos.efi" "$work/unsigned.efi"
+        fi
     else
         grep -Eq 'El Torito boot img.*BIOS[[:space:]]+y' "$report"
     fi

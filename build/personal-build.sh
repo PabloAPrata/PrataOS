@@ -8,6 +8,11 @@ export project=$PWD
 die() { printf '%s\n' "$*" >&2; exit 1; }
 action=${1:?Informe a fase}
 [[ $action =~ ^(preflight|rootfs|plan-packages|packages|kernel|stage4|iso|test|release|promote)$ ]] || die 'Fase inválida'
+if [[ -n ${PRATA_BOOT_MODE:-} ]]; then
+    [[ $PRATA_BOOT_MODE == uefi && ( -z ${SECURE_BOOT:-} || $SECURE_BOOT == uefi ) ]] ||
+        die 'Para a construção UEFI, use PRATA_BOOT_MODE=uefi.'
+    export SECURE_BOOT=uefi
+fi
 [[ $EUID == 0 ]] || die 'O build isolado precisa de root e CAP_SYS_ADMIN em uma sessão nativa.'
 [[ ${COMMIT:-} =~ ^[0-9a-f]{40}$ ]] || die 'Informe COMMIT com o SHA completo do checkout.'
 [[ $(git -c safe.directory="$project" rev-parse HEAD) == "$COMMIT" ]] || die 'COMMIT difere de HEAD.'

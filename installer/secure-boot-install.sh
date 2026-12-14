@@ -6,10 +6,14 @@ esp=/boot/efi
 mountpoint -q "$esp"
 [[ $(findmnt -nro FSTYPE --mountpoint "$esp") == vfat ]]
 [[ $(findmnt -nro FSTYPE --target /) == btrfs ]]
-command -v sbverify >/dev/null
-for image in k0 k3 refind; do
-    sbverify --cert "$files/sb-efi.pem" "$files/$image.efi"
-done
+if [[ -f $files/sb-efi.pem ]]; then
+    command -v sbverify >/dev/null
+    for image in k0 k3 refind; do
+        sbverify --cert "$files/sb-efi.pem" "$files/$image.efi"
+    done
+else
+    (cd "$files"; sha256sum --strict -c SHA256SUMS)
+fi
 install -Dm644 "$files/k0.efi" "$esp/EFI/PrataOS/k0.efi"
 install -Dm644 "$files/k3.efi" "$esp/EFI/PrataOS/k3.efi"
 install -Dm644 "$files/refind.efi" "$esp/EFI/BOOT/BOOTX64.EFI"

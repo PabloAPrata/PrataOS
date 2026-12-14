@@ -5,7 +5,24 @@ inputs=$run/inputs
 target=$run/roots/target
 work=$run/kernel
 mkdir -p "$work"
-for variant in k0 k2; do
+secure=$(cat "$inputs/secure-boot")
+variants=(k0 k2)
+k0=6.18.65-gentoo-dist-bin
+if [[ $secure == uefi ]]; then
+    variants=()
+    if [[ ! -d $work/k0 ]]; then
+        extract=$(mktemp -d "$work/k0-extract.XXXXXXXX")
+        install -Dm644 "$inputs/k0-vmlinuz" "$extract/boot/vmlinuz"
+        install -m644 "$inputs/k0-config" "$extract/config"
+        mkdir -p "$extract/usr/lib/modules"
+        tar --zstd -xf "$inputs/k0-modules.tar.zst" -C "$extract/usr/lib/modules"
+        rm -f -- "$extract/usr/lib/modules/$k0/"{source,build}
+        mv -T -- "$extract" "$work/k0"
+    fi
+else
+    k0=''
+fi
+for variant in "${variants[@]}"; do
     if [[ ! -d $work/$variant ]]; then
         extract=$(mktemp -d "$work/$variant-extract.XXXXXXXX")
         tar --zstd -xf "$inputs/$variant.tar.zst" -C "$extract"
@@ -14,7 +31,7 @@ for variant in k0 k2; do
     fi
     (cd "$work/$variant"; sha256sum --strict -c SHA256SUMS)
 done
-k0=$(sed -n 's/^release=//p' "$work/k0/manifest")
+if [[ $secure != uefi ]]; then k0=$(sed -n 's/^release=//p' "$work/k0/manifest"); fi
 [[ $k0 == 6.18.65-gentoo-dist-bin ]]
 printf '%s\n' "$k0" > "$work/k0.release"
 for tree in live target recovery; do
@@ -67,13 +84,16 @@ if [[ $experiment != generic ]]; then
         selection=patched
     fi
 fi
+if [[ $secure == uefi ]]; then
+    # The recorded Kconfig already includes the effects of the historical fragments.
+    fragments=()
+fi
 cat > "$work/version.config" <<CONF
 CONFIG_LOCALVERSION="-prata-k3-$suffix"
 CONFIG_LOCALVERSION_AUTO=n
 CONF
 fragments+=("$work/version.config")
-secure=$(cat "$inputs/secure-boot")
-if [[ $secure == signed ]]; then
+if [[ $secure != off ]]; then
     source boot/secure-boot.sh
     for setting in EFI_STUB MODULE_SIG SECURITY_LOCKDOWN_LSM SECURITY_LOCKDOWN_LSM_EARLY; do
         grep -Fxq "CONFIG_$setting=y" "$work/k0/config" || die "K0 incompatível: $setting"
@@ -86,9 +106,15 @@ if [[ $secure == signed ]]; then
         \( -name '*.ko' -o -name '*.ko.gz' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0)
     printf 'CONFIG_SYSTEM_TRUSTED_KEYS="%s"\nCONFIG_MODULE_SIG_KEY="certs/signing_key.pem"\n' \
         "$inputs/sb-module.pem" > "$work/trust.config"
-    fragments+=(config/kernel/personal-secure-boot.config "$work/trust.config")
+    if [[ $secure == signed ]]; then fragments+=(config/kernel/personal-secure-boot.config); fi
+    fragments+=("$work/trust.config")
 fi
-bash build/k3-kconfig-base.sh "$work/k2/config" > "$work/k3-base.config"
+if [[ $secure == uefi ]]; then
+    [[ $experiment == baseline ]]
+    install -m644 "$inputs/k3.config" "$work/k3-base.config"
+else
+    bash build/k3-kconfig-base.sh "$work/k2/config" > "$work/k3-base.config"
+fi
 if [[ -f $work/kbuild.sha256 ]]; then
     sha256sum --strict -c "$work/kbuild.sha256"
     read -r release < "$work/k3.release"
@@ -97,14 +123,14 @@ else
         "$work/k3-base.config" "${fragments[@]}"
     "${kbuild[@]}" olddefconfig
     bash build/check-kconfig.sh "$obj/.config" "${fragments[@]}" | tee "$work/unresolved"
-    if grep -Fxq 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y' "$work/k2/config"; then
+    if [[ $secure != uefi ]] && grep -Fxq 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y' "$work/k2/config"; then
         grep -Fxq 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=1' "$obj/.config" || {
             echo 'O K3 perdeu a política de panic por soft lockup do K2.' >&2
             exit 1
         }
     fi
     [[ $(sed -n 's/^CONFIG_NR_CPUS=//p' "$obj/.config") -ge 16 ]]
-    for variant in k0 k2; do
+    for variant in k0 "${variants[@]:1}"; do
         "$src/scripts/diffconfig" "$work/$variant/config" "$obj/.config" > "$run/output/$variant-to-k3.diff"
     done
     "${kbuild[@]}" prepare
@@ -125,7 +151,7 @@ else
     mv -T -- "$work/kbuild.sha256.tmp" "$work/kbuild.sha256"
 fi
 [[ $release == 7.3.7-gentoo-prata-k3-"$suffix" ]]
-if [[ $secure == signed ]]; then
+if [[ $secure != off ]]; then
     openssl x509 -in "$inputs/sb-module.pem" -outform DER | cmp - "$obj/certs/x509_certificate_list"
 fi
 
@@ -182,7 +208,7 @@ else
             install -Dm644 "$module" "$module_dir/updates/nvidia/$name.ko"
         done
     fi
-    if [[ $secure == signed ]]; then
+    if [[ $secure != off ]]; then
         module_key=$(private_key "${SB_MODULE_KEY:?Informe SB_MODULE_KEY}" "$base")
         [[ $module_key != "$project/"* ]] || die "Chave dentro do checkout."
         rm -f -- "$obj/certs/signing_key.pem"

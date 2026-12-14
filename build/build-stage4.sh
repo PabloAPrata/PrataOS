@@ -76,7 +76,7 @@ for name in k0 k3; do
     lsinitrd "$target/boot/initramfs-$release.img" > "$output/$name-initramfs.list"
     grep -Fq 'kernel/x86/microcode/AuthenticAMD.bin' "$output/$name-initramfs.list"
 done
-if [[ $(cat "$run/inputs/secure-boot") == signed ]]; then
+if [[ $(cat "$run/inputs/secure-boot") != off ]]; then
     install -Dm755 installer/secure-boot-install.sh "$target/usr/libexec/prata-secure-boot-install"
     bash build/secure-boot-stage.sh
 fi

@@ -22,6 +22,10 @@ gpg --batch --homedir "$RELEASE_GNUPGHOME" --local-user "$key" --detach-sign \
     -o "$payload/SHA256SUMS.sig" "$payload/SHA256SUMS"
 install -Dm644 "$run/inputs/release.gpg" "$live/usr/share/prata/release.gpg"
 bash installer/verify-payload.sh "$payload" "$live/usr/share/prata/release.gpg"
+if [[ $secure == uefi ]]; then
+    install -Dm755 "$run/inputs/live-unsquashfs" "$live/usr/libexec/prata-installer-tools/unsquashfs"
+    install -Dm644 /dev/null "$live/usr/share/prata/verity-install"
+fi
 bash build/apply-live-installer.sh "$live"
 systemctl --root="$rescue" set-default multi-user.target
 install -d "$rescue/etc/systemd/system/getty@tty1.service.d"
@@ -35,7 +39,7 @@ if [[ $secure == signed ]]; then
     install -m644 "$run/inputs/sb-efi.pem" "$out/secure-boot-db.pem"
 fi
 for edition in live recovery; do
-    if [[ $secure == signed ]]; then
+    if [[ $secure != off ]]; then
         bash build/secure-boot-media.sh "$edition"
         continue
     fi

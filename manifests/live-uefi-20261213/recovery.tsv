@@ -1,0 +1,519 @@
+cpv	slot	repository	use	abi_x86
+acct-group/adm-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/audio-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/cdrom-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/clock-0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/colord-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/cuse-0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/dialout-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/disk-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/floppy-0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/input-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/jobserver-0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/kmem-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/kvm-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/lp-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/mail-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/man-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/messagebus-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/nobody-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/polkitd-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/portage-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/render-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/root-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/sgx-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/shadow-0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/sshd-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/systemd-coredump-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/systemd-journal-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/systemd-journal-remote-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/systemd-network-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/systemd-oom-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/systemd-resolve-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/systemd-timesync-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/tape-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/tty-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/usb-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/users-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/utmp-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/video-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-group/wheel-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/colord-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/mail-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/man-1-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/messagebus-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/nobody-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/polkitd-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/portage-0-r4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/postmaster-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/root-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/sshd-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/systemd-coredump-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/systemd-journal-remote-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/systemd-network-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/systemd-oom-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/systemd-resolve-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+acct-user/systemd-timesync-0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-accessibility/at-spi2-core-2.60.7	2	gentoo	X abi_x86_64 amd64 elibc_glibc introspection kernel_linux python_targets_python3_14 systemd	-
+app-admin/eselect-1.4.32	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-admin/perl-cleaner-2.31-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-alternatives/awk-4	0	gentoo	abi_x86_64 amd64 elibc_glibc gawk kernel_linux	-
+app-alternatives/bzip2-1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux reference	-
+app-alternatives/cpio-0	0	gentoo	abi_x86_64 amd64 elibc_glibc gnu kernel_linux	-
+app-alternatives/gpg-1-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls reference ssl	-
+app-alternatives/gzip-1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux reference	-
+app-alternatives/lex-0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc flex kernel_linux	-
+app-alternatives/ninja-1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux reference	-
+app-alternatives/sh-0	0	gentoo	abi_x86_64 amd64 bash elibc_glibc kernel_linux	-
+app-alternatives/tar-0	0	gentoo	abi_x86_64 amd64 elibc_glibc gnu kernel_linux	-
+app-alternatives/yacc-1-r2	0	gentoo	abi_x86_64 amd64 bison elibc_glibc kernel_linux	-
+app-arch/bzip2-1.0.8-r5	0/1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-arch/cpio-2.15	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+app-arch/gzip-1.15	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-arch/libarchive-3.8.11	0/13	gentoo	abi_x86_64 acl amd64 bzip2 e2fsprogs elibc_glibc iconv kernel_linux lzma xattr zstd	-
+app-arch/lz4-1.10.0-r1	0/1.10.0-meson	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-arch/ncompress-5.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-arch/tar-1.35-r1	0	gentoo	abi_x86_64 acl amd64 elibc_glibc kernel_linux nls xattr	-
+app-arch/unzip-6.0_p31-r1	0	gentoo	abi_x86_64 amd64 bzip2 elibc_glibc kernel_linux unicode	-
+app-arch/xz-utils-5.8.4	0	gentoo	abi_x86_64 amd64 elibc_glibc extra-filters kernel_linux nls	-
+app-arch/zstd-1.6.0	0/1	gentoo	abi_x86_32 abi_x86_64 amd64 elibc_glibc kernel_linux lzma zlib	-
+app-crypt/argon2-20190702-r1	0/1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-crypt/gcr-3.41.2-r2	0/1	gentoo	X abi_x86_64 amd64 elibc_glibc gtk introspection kernel_linux systemd vala wayland	-
+app-crypt/gcr-4.4.1	4/gcr-4.4-gck-2.2	gentoo	abi_x86_64 amd64 elibc_glibc gtk introspection kernel_linux systemd vala	-
+app-crypt/gnupg-2.5.24-r2	0	gentoo	abi_x86_64 alternatives amd64 bzip2 elibc_glibc kernel_linux nls readline smartcard ssl tofu usb	-
+app-crypt/gpgme-2.3.1	1/45.0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-crypt/libb2-0.98.1-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux openmp	-
+app-crypt/libsecret-0.21.8.2-r1	0	gentoo	abi_x86_64 amd64 crypt elibc_glibc gcrypt introspection kernel_linux pam test-rust vala	-
+app-crypt/p11-kit-0.26.5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux libffi nls systemd	-
+app-crypt/pinentry-1.3.3	0	gentoo	X abi_x86_64 amd64 elibc_glibc gtk kernel_linux keyring ncurses qt6 wayland	-
+app-doc/info-manual-31.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-editors/nano-9.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux ncurses nls spell unicode	-
+app-eselect/eselect-fontconfig-20220403	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-eselect/eselect-iptables-20220320	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-eselect/eselect-lib-bin-symlink-0.1.1-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-eselect/eselect-pinentry-0.7.5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-i18n/gnulib-l10n-20241231	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-misc/ca-certificates-20260816.3.131.1-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-misc/editor-wrapper-4-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-misc/mime-types-2.1.54	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-misc/pax-utils-1.3.11	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_single_target_python3_14	-
+app-portage/elt-patches-20250718	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-portage/gemato-20.15	0	gentoo	abi_x86_64 amd64 elibc_glibc gpg kernel_linux python_targets_python3_14	-
+app-portage/getuto-2.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-portage/portage-utils-0.97.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux openmp qmanifest	-
+app-shells/bash-5.3_p20-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux net nls readline	-
+app-text/build-docbook-catalog-2.4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/docbook-xml-dtd-4.1.2-r7	4.1.2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/docbook-xml-dtd-4.2-r3	4.2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/docbook-xml-dtd-4.4-r3	4.4	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/docbook-xml-dtd-4.5-r2	4.5	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/docbook-xsl-ns-stylesheets-1.79.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/docbook-xsl-stylesheets-1.79.1-r4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/iso-codes-4.20.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/manpager-1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/opensp-1.5.2-r10	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+app-text/po4a-0.74-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/scdoc-1.11.5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/sgml-common-0.6.3-r7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+app-text/xmlto-0.0.28-r11	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-build/autoconf-2.73-r2	2.73	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-build/autoconf-archive-2024.10.16-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-build/autoconf-wrapper-20260320	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-build/automake-1.19	1.19	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-build/automake-wrapper-20260920	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-build/gtk-doc-am-1.36.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-build/libtool-2.5.4	2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-build/make-4.4.1-r102	0	gentoo	abi_x86_64 amd64 elibc_glibc guile_single_target_3-0 kernel_linux nls	-
+dev-build/meson-1.12.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-build/ninja-1.13.2-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-db/sqlite-3.53.4	3	gentoo	abi_x86_64 amd64 elibc_glibc icu kernel_linux readline	-
+dev-lang/duktape-2.7.0-r3	0/2.7.0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-lang/orc-0.4.42	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-lang/perl-5.44.0	0/5.44	gentoo	abi_x86_64 amd64 elibc_glibc gdbm kernel_linux	-
+dev-lang/python-3.14.10_p1	3.14	gentoo	abi_x86_64 amd64 elibc_glibc ensurepip gdbm kernel_linux ncurses readline sqlite ssl	-
+dev-lang/python-exec-2.4.10	2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux native-symlinks python_targets_python3_12 python_targets_python3_13 python_targets_python3_14 python_targets_python3_15 python_targets_python3_15t	-
+dev-lang/python-exec-conf-2.4.6	2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-libs/double-conversion-3.4.0	0/3	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/elfutils-0.196-r2	0	gentoo	abi_x86_64 amd64 bzip2 debuginfod elibc_glibc kernel_linux libarchive lzma nls utils	-
+dev-libs/expat-2.11.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux unicode	-
+dev-libs/fribidi-1.0.16	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/glib-2.88.4-r1	2	gentoo	abi_x86_64 amd64 dbus elf elibc_glibc introspection kernel_linux mime xattr	-
+dev-libs/gmp-6.3.0-r2	0/10.4	gentoo	abi_x86_64 amd64 asm cpudetection cxx elibc_glibc kernel_linux	-
+dev-libs/gobject-introspection-1.86.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_single_target_python3_14	-
+dev-libs/gobject-introspection-common-1.86.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/icu-78.3	0/78	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/json-c-0.19-r3	0/5.1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/json-glib-1.10.8	0	gentoo	abi_x86_64 amd64 elibc_glibc introspection kernel_linux nls	-
+dev-libs/leancrypto-1.8.0	0/1	gentoo	abi_x86_64 amd64 asm elibc_glibc kernel_linux	-
+dev-libs/libassuan-3.0.0-r1	0/3.0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/libevdev-1.13.7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/libffi-3.8.0	0/8	gentoo	abi_x86_64 amd64 elibc_glibc exec-static-trampoline kernel_linux	-
+dev-libs/libgcrypt-1.12.4	0/20	gentoo	abi_x86_64 amd64 asm elibc_glibc getentropy kernel_linux	-
+dev-libs/libgpg-error-1.61	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+dev-libs/libgudev-238-r2	0/0	gentoo	abi_x86_64 amd64 elibc_glibc introspection kernel_linux	-
+dev-libs/libgusb-0.4.9	0	gentoo	abi_x86_64 amd64 elibc_glibc introspection kernel_linux vala	-
+dev-libs/libinput-1.31.3	0/10	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux lua_single_target_lua5-4	-
+dev-libs/libksba-1.8.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/libpcre2-10.49	0/3	gentoo	abi_x86_64 amd64 bzip2 elibc_glibc jit kernel_linux pcre16 pcre32 readline unicode zlib	-
+dev-libs/libpipeline-1.5.8	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/libtasn1-4.21.0	0/6	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/libunistring-1.4.2	0/5	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/libusb-1.0.30	1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux udev	-
+dev-libs/libxml2-2.15.4	2/16	gentoo	abi_x86_64 amd64 elibc_glibc icu kernel_linux python_targets_python3_14 readline	-
+dev-libs/libxslt-1.1.45-r1	0	gentoo	abi_x86_64 amd64 crypt elibc_glibc kernel_linux python_targets_python3_14	-
+dev-libs/lzo-2.10	2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/md4c-0.6.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux md2html	-
+dev-libs/mpc-1.4.1	0/3	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/mpdecimal-4.0.1	4	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/mpfr-4.2.2	0/6	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/nettle-3.10.2	0/8-6	gentoo	abi_x86_64 amd64 asm elibc_glibc gmp kernel_linux	-
+dev-libs/npth-1.8	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/openssl-3.5.9	0/3	gentoo	abi_x86_64 amd64 asm cpu_flags_x86_sse2 elibc_glibc kernel_linux quic	-
+dev-libs/popt-1.19-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+dev-libs/wayland-1.26.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/wayland-protocols-1.49	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-libs/xxhash-0.8.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Capture-Tiny-0.500.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Class-Inspector-1.360.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Clone-0.470.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Config-AutoConf-0.320.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Encode-Locale-1.50.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Exporter-Tiny-1.6.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/ExtUtils-CChecker-0.120.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/File-Listing-6.160.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/File-ShareDir-1.118.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/File-ShareDir-Install-0.140.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/File-Slurper-0.14.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/HTML-Parser-3.830.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/HTML-Tagset-3.240.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/HTTP-Cookies-6.110.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/HTTP-Date-6.80.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/HTTP-Message-7.10.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/HTTP-Negotiate-6.10.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/IO-HTML-1.4.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/IO-Socket-INET6-2.730.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/IO-Socket-SSL-2.95.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/LWP-MediaTypes-6.40.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/LWP-Protocol-https-6.140.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/List-MoreUtils-0.430.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux xs	-
+dev-perl/List-MoreUtils-XS-0.430.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Locale-gettext-1.70.0_p20181130	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/MIME-Base32-1.303.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/MIME-Charset-1.13.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Module-Build-0.423.400-r5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Net-DBus-1.2.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Net-HTTP-6.240.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Net-SSLeay-1.960.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Params-Util-1.102.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/PerlIO-utf8_strict-0.10.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Pod-Parser-1.660.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Regexp-IPv6-0.30.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/SGMLSpm-1.1-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Socket6-0.290.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Syntax-Keyword-Try-0.310.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/TermReadKey-2.380.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Text-CharWidth-0.40.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Text-Iconv-1.700.0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Text-WrapI18N-0.60.0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Tie-IxHash-1.230.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/TimeDate-2.330.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Try-Tiny-0.320.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/URI-5.340.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/Unicode-LineBreak-2019.1.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/WWW-RobotRules-6.20.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/X11-Protocol-0.560.0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/XML-Parser-2.470.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/XML-Twig-3.540.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+dev-perl/XML-XPath-1.480.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/XS-Parse-Keyword-0.490.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/YAML-Tiny-1.760.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-perl/libwww-perl-6.810.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux ssl	-
+dev-python/certifi-3024.7.22	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/charset-normalizer-3.5.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/cython-3.3.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/editables-0.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/ensurepip-pip-26.2.1-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14 test-rust	-
+dev-python/flit-core-4.2.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/gentoo-common-1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-python/gpep517-23	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/hatch-vcs-0.5.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/hatchling-1.33.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/idna-3.20	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/installer-1.1.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/jaraco-context-6.1.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/jaraco-functools-4.6.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/jaraco-text-4.3.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/jinja2-3.1.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/lxml-6.1.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14 threads	-
+dev-python/markupsafe-3.0.4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux native-extensions python_targets_python3_14	-
+dev-python/more-itertools-11.2.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/packaging-26.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/pathspec-1.1.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/platformdirs-4.14.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/pluggy-1.7.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/pysocks-1.7.1-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/requests-2.34.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14 test-rust	-
+dev-python/setuptools-84.2.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/setuptools-scm-10.3.4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/tomlkit-0.15.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/trove-classifiers-2026.9.21.13	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/urllib3-2.8.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/vcs-versioning-2.6.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-python/wheel-0.48.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+dev-qt/qtbase-6.11.3-r2	6/6.11.3	gentoo	X abi_x86_64 amd64 concurrent dbus elibc_glibc gtk gui icu kernel_linux libinput libproxy network nls opengl sql sqlite ssl udev vulkan wayland widgets xml zstd	-
+dev-qt/qtdeclarative-6.11.3	6/6.11.3	gentoo	abi_x86_64 amd64 elibc_glibc jit kernel_linux network opengl sql ssl svg vulkan wayland widgets	-
+dev-qt/qtsvg-6.11.3	6/6.11.3	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-qt/qttranslations-6.11.3	6/6.11.3	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-util/debugedit-5.4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-util/desktop-file-utils-0.28-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-util/gperf-3.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-util/gtk-update-icon-cache-3.24.42	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-util/pkgconf-3.0.7	0/8	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux native-symlinks	-
+dev-util/re2c-3.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-util/spirv-tools-1.4.363.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+dev-util/sysprof-capture-50.0	4	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+gnome-base/dconf-0.49.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+gnome-base/gnome-keyring-50.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux pam ssh-agent systemd	-
+gnome-base/gsettings-desktop-schemas-50.1	0	gentoo	abi_x86_64 amd64 elibc_glibc introspection kernel_linux	-
+gnome-base/librsvg-2.62.4	2	gentoo	abi_x86_64 amd64 avif elibc_glibc introspection kernel_linux vala	-
+gnome-extra/polkit-gnome-0.105-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+gui-libs/gtk-4.22.5-r1	4	gentoo	X abi_x86_64 amd64 colord elibc_glibc gstreamer introspection kernel_linux sysprof vulkan wayland	-
+kde-frameworks/kf-env-6	6	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+kde-frameworks/kguiaddons-6.31.0	6/6.31	gentoo	X abi_x86_64 amd64 dbus elibc_glibc kernel_linux wayland	-
+kde-frameworks/kwindowsystem-6.31.0	6/6.31	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux wayland	-
+llvm-core/llvm-22.1.8	22/22.1	gentoo	abi_x86_64 amd64 binutils-plugin elibc_glibc kernel_linux libffi llvm_targets_AArch64 llvm_targets_AMDGPU llvm_targets_ARM llvm_targets_AVR llvm_targets_BPF llvm_targets_Hexagon llvm_targets_Lanai llvm_targets_LoongArch llvm_targets_MSP430 llvm_targets_Mips llvm_targets_NVPTX llvm_targets_PowerPC llvm_targets_RISCV llvm_targets_SPIRV llvm_targets_Sparc llvm_targets_SystemZ llvm_targets_VE llvm_targets_WebAssembly llvm_targets_X86 llvm_targets_XCore xml zstd	-
+llvm-core/llvm-23.1.6	23/23.1	gentoo	abi_x86_64 amd64 binutils-plugin elibc_glibc kernel_linux libffi llvm_targets_AArch64 llvm_targets_AMDGPU llvm_targets_ARM llvm_targets_AVR llvm_targets_BPF llvm_targets_Hexagon llvm_targets_Lanai llvm_targets_LoongArch llvm_targets_MSP430 llvm_targets_Mips llvm_targets_NVPTX llvm_targets_PowerPC llvm_targets_RISCV llvm_targets_SPIRV llvm_targets_Sparc llvm_targets_SystemZ llvm_targets_VE llvm_targets_WebAssembly llvm_targets_X86 llvm_targets_XCore xml zstd	-
+llvm-core/llvm-common-23.1.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+llvm-core/llvm-toolchain-symlinks-22	22	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+llvm-core/llvm-toolchain-symlinks-23	23	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+llvm-core/llvmgold-23	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-fonts/liberation-fonts-2.1.5	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-fonts/urw-fonts-20230503-r1	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-gfx/graphite2-1.3.14_p20210810-r5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/alsa-lib-1.2.16.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_single_target_python3_14	-
+media-libs/alsa-topology-conf-1.2.5.1-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/alsa-ucm-conf-1.2.16.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/dav1d-1.5.4	0/7	gentoo	10bit 8bit abi_x86_64 amd64 asm elibc_glibc kernel_linux	-
+media-libs/fontconfig-2.18.4	1.0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+media-libs/freeglut-3.8.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/freetype-2.15.0	2	gentoo	X abi_x86_64 adobe-cff amd64 bzip2 cleartype-hinting elibc_glibc harfbuzz kernel_linux png svg	-
+media-libs/giflib-6.1.3	0/7	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/glu-9.0.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/graphene-1.10.8-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc introspection kernel_linux	-
+media-libs/gst-plugins-bad-1.26.11	1.0	gentoo	X abi_x86_64 amd64 bzip2 elibc_glibc introspection kernel_linux nls orc udev vulkan wayland	-
+media-libs/gst-plugins-base-1.26.11	1.0	gentoo	X abi_x86_64 alsa amd64 egl elibc_glibc gles2 introspection kernel_linux nls ogg opengl orc pango theora vorbis wayland	-
+media-libs/gstreamer-1.26.11	1.0	gentoo	abi_x86_64 amd64 caps elibc_glibc introspection kernel_linux nls	-
+media-libs/harfbuzz-12.3.2	0/6.0.0	gentoo	abi_x86_64 amd64 cairo elibc_glibc glib graphite icu introspection kernel_linux truetype	-
+media-libs/lcms-2.19.1	2	gentoo	abi_x86_64 amd64 elibc_glibc jpeg kernel_linux tiff	-
+media-libs/libdisplay-info-0.3.0	0/3	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/libepoxy-1.5.10-r3	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/libglvnd-1.7.0	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/libjpeg-turbo-3.1.4.1	0/0.2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/libogg-1.3.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/libpng-1.6.59-r1	0/16	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/libtheora-1.2.0-r1	0/2	gentoo	abi_x86_64 amd64 elibc_glibc encode kernel_linux	-
+media-libs/libvorbis-1.3.7-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+media-libs/libwebp-1.6.0	0/7	gentoo	abi_x86_64 amd64 elibc_glibc gif jpeg kernel_linux opengl png	-
+media-libs/mesa-26.2.7	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux llvm llvm_slot_22 opengl proprietary-codecs sysprof video_cards_lavapipe video_cards_nouveau video_cards_vmware vulkan wayland zstd	-
+media-libs/tiff-4.7.1	0/6	gentoo	abi_x86_64 amd64 cxx elibc_glibc jpeg kernel_linux opengl webp zlib	-
+media-libs/vulkan-loader-1.4.363.0	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux wayland	-
+net-dns/c-ares-1.34.9	0/2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+net-dns/libidn2-2.3.8	0/2	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+net-firewall/iptables-1.8.13	0/1.8.3	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+net-libs/gnutls-3.8.13	0/30.30	gentoo	abi_x86_64 amd64 cxx elibc_glibc idn kernel_linux nls openssl post-quantum tls-heartbeat zlib	-
+net-libs/libmicrohttpd-1.0.1-r1	0/12	gentoo	abi_x86_64 amd64 elibc_glibc epoll eventfd kernel_linux ssl thread-names	-
+net-libs/libmnl-1.0.5	0/0.2.0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+net-libs/libnsl-2.0.1	0/3	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+net-libs/libproxy-0.5.12-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc gnome introspection kernel_linux	-
+net-libs/libpsl-0.21.5	0	gentoo	abi_x86_64 amd64 elibc_glibc icu idn kernel_linux	-
+net-libs/libtirpc-1.3.7-r2	0/3	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+net-libs/nghttp2-1.70.0	0/1.14	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux systemd xml	-
+net-libs/nghttp3-1.18.0	0/0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+net-libs/ngtcp2-1.25.0	0/0	gentoo	abi_x86_64 amd64 elibc_glibc gnutls kernel_linux openssl ssl	-
+net-mail/mailbase-1.8.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux pam	-
+net-misc/curl-8.23.0-r1	0	gentoo	abi_x86_64 adns alt-svc amd64 curl_ssl_openssl elibc_glibc ftp hsts http2 http3 httpsrr imap kernel_linux openssl pop3 psl quic smtp ssl tftp websockets	-
+net-misc/iputils-20250605-r4	0	gentoo	abi_x86_64 amd64 arping caps elibc_glibc filecaps kernel_linux nls suid	-
+net-misc/openssh-10.6_p2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux pam seccomp ssl	-
+net-misc/rsync-3.5.2-r1	0	gentoo	abi_x86_64 acl amd64 elibc_glibc iconv kernel_linux python_single_target_python3_14 ssl xattr xxhash	-
+net-misc/wget-1.25.0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls pcre psl ssl zlib	-
+perl-core/File-Temp-0.231.200	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sec-keys/openpgp-keys-gentoo-release-20260125	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/acl-2.4.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-apps/attr-2.6.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-apps/baselayout-2.18-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/coreutils-9.12	0	gentoo	abi_x86_64 acl amd64 elibc_glibc kernel_linux nls openssl xattr	-
+sys-apps/dbus-1.16.2	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux systemd	-
+sys-apps/diffutils-3.12	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-apps/file-5.48	0	gentoo	abi_x86_64 amd64 bzip2 elibc_glibc kernel_linux python_targets_python3_14 seccomp zlib	-
+sys-apps/findutils-4.11.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-apps/gawk-5.3.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux mpfr nls readline	-
+sys-apps/gentoo-functions-1.7.7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/gentoo-systemd-integration-9-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/gptfdisk-1.0.10-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux ncurses	-
+sys-apps/grep-3.12	0	gentoo	abi_x86_64 amd64 egrep-fgrep elibc_glibc kernel_linux nls pcre	-
+sys-apps/groff-1.24.2	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/help2man-1.49.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-apps/hwdata-0.401	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/install-xattr-0.13	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/iproute2-7.2.0	0	gentoo	abi_x86_64 amd64 elibc_glibc iptables kernel_linux	-
+sys-apps/kbd-2.10.0	0	gentoo	abi_x86_64 amd64 bzip2 elibc_glibc kernel_linux nls pam zlib	-
+sys-apps/kmod-34.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux lzma tools zlib zstd	-
+sys-apps/less-710	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux pcre	-
+sys-apps/locale-gen-3.10	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/man-db-2.13.1-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux manpager nls seccomp zlib	-
+sys-apps/man-pages-6.17-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-apps/net-tools-2.10	0	gentoo	abi_x86_64 amd64 arp elibc_glibc hostname ipv6 kernel_linux nls	-
+sys-apps/pciutils-3.15.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux kmod udev zlib	-
+sys-apps/portage-3.0.83-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc ipc kernel_linux native-extensions python_targets_python3_14 rsync-verify xattr	-
+sys-apps/sandbox-2.49	0	gentoo	abi_x86_32 abi_x86_64 amd64 elibc_glibc kernel_linux nnp	-
+sys-apps/sed-4.10-r1	0	gentoo	abi_x86_64 acl amd64 elibc_glibc kernel_linux nls xattr	-
+sys-apps/shadow-4.20.2	0/6	gentoo	abi_x86_64 acl amd64 elibc_glibc kernel_linux nls pam systemd	-
+sys-apps/systemd-261.2	0/2	gentoo	abi_x86_64 acl amd64 boot dns-over-tls elibc_glibc gcrypt kernel-install kernel_linux kmod libarchive lz4 openssl pam pcre policykit python_single_target_python3_14 resolvconf seccomp sysv-utils zstd	-
+sys-apps/texinfo-7.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls standalone	-
+sys-apps/util-linux-2.42.3	0	gentoo	abi_x86_64 amd64 cramfs elibc_glibc hardlink kernel_linux logger ncurses nls pam python_targets_python3_14 readline su suid systemd udev unicode	-
+sys-apps/which-2.23	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-auth/pambase-20251104-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc gnome-keyring kernel_linux nullok passwdqc systemd yescrypt	-
+sys-auth/passwdqc-2.1.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-auth/polkit-126-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc gtk introspection kernel_linux nls pam systemd	-
+sys-boot/efibootmgr-18-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-boot/grub-2.16-r2	2/2.16-r2	gentoo	abi_x86_64 amd64 branding device-mapper elibc_glibc fonts grub_platforms_efi-64 grub_platforms_pc kernel_linux mount nls sdl themes truetype	-
+sys-boot/grub-themes-gentoo-1.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-devel/binutils-2.47	2.47	gentoo	abi_x86_64 amd64 cet debuginfod elibc_glibc kernel_linux nls plugins zstd	-
+sys-devel/binutils-config-5.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux native-symlinks	-
+sys-devel/bison-3.8.2-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-devel/flex-2.6.4-r6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-devel/gcc-16.2.1_p20260926	16	gentoo	abi_x86_64 amd64 cet cxx default-stack-clash-protection default-znow elibc_glibc fortran kernel_linux multilib nls openmp pie sanitize ssp zstd	-
+sys-devel/gcc-config-2.12.2	0	gentoo	abi_x86_64 amd64 cc-wrappers elibc_glibc kernel_linux native-symlinks	-
+sys-devel/gettext-0.23.2	0	gentoo	abi_x86_64 acl amd64 cxx elibc_glibc kernel_linux ncurses nls openmp xattr	-
+sys-devel/gnuconfig-20260517	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-devel/m4-1.4.21	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-devel/patch-2.8-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux xattr	-
+sys-fs/btrfs-progs-7.1-r1	0/0	gentoo	abi_x86_64 amd64 convert elibc_glibc kernel_linux lzo udev zstd	-
+sys-fs/cryptsetup-2.8.8	0/12	gentoo	abi_x86_64 amd64 argon2 elibc_glibc kernel_linux nls openssl udev	-
+sys-fs/dosfstools-4.2	0	gentoo	abi_x86_64 amd64 elibc_glibc iconv kernel_linux	-
+sys-fs/e2fsprogs-1.47.4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls tools	-
+sys-fs/fuse-3.18.3	3/4	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux suid	-
+sys-fs/fuse-common-3.10.4-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-fs/lvm2-2.03.39	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux readline systemd udev	-
+sys-fs/squashfs-tools-4.7.5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux xattr	-
+sys-fs/udev-init-scripts-35	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-kernel/dracut-112	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux systemd	-
+sys-kernel/linux-firmware-20261019	0	gentoo	abi_x86_64 amd64 bindist elibc_glibc kernel_linux redistributable	-
+sys-kernel/linux-headers-6.18	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-libs/efivar-39-r2	0/1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-libs/gdbm-1.26	0/6	gentoo	abi_x86_64 amd64 berkdb elibc_glibc kernel_linux nls readline	-
+sys-libs/glibc-2.43-r4	2.2	gentoo	abi_x86_64 amd64 cet elibc_glibc kernel_linux multiarch multilib ssp stack-realign static-libs systemd	-
+sys-libs/gpm-1.20.7-r6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-libs/libcap-2.78	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux pam	-
+sys-libs/libseccomp-2.6.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux python_targets_python3_14	-
+sys-libs/libxcrypt-4.5.2-r1	0/1	gentoo	abi_x86_32 abi_x86_64 amd64 compat elibc_glibc kernel_linux system	-
+sys-libs/mtdev-1.1.7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-libs/ncurses-6.5_p20251220	0/6	gentoo	abi_x86_64 amd64 cxx elibc_glibc gpm kernel_linux stack-realign tinfo	-
+sys-libs/pam-1.7.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls systemd	-
+sys-libs/readline-8.3_p6	0/8	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux unicode	-
+sys-libs/timezone-data-2026f	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+sys-libs/zlib-1.4	0/1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+sys-process/procps-4.0.6	0/1-ng	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux kill ncurses nls systemd unicode	-
+sys-process/psmisc-23.7	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux nls	-
+virtual/acl-2.4.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/dev-manager-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/editor-0-r8	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/glu-9.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/libc-1-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/libcrypt-2-r1	0/2	gentoo	abi_x86_32 abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/libelf-3-r1	0/1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/libiconv-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/libintl-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/libudev-257	0/1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux systemd	-
+virtual/libusb-1-r2	1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux udev	-
+virtual/man-0-r4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/opengl-8	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/openssh-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux ssl	-
+virtual/os-headers-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/package-manager-2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/pager-0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-CPAN-2.380.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-CPAN-Meta-2.150.13	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Carp-1.540.0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Compress-Raw-Bzip2-2.218.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Compress-Raw-Zlib-2.222.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Data-Dumper-2.192.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Encode-3.240.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Exporter-5.790.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-ExtUtils-CBuilder-0.280.243	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-ExtUtils-MakeMaker-7.780.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-ExtUtils-ParseXS-3.630.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-File-Path-2.180.0-r5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-File-Spec-3.950.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-File-Temp-0.231.200	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-IO-1.560.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-IO-Compress-2.223.0-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-JSON-PP-4.160.0-r4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-MIME-Base64-3.160.100_rc-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Math-BigInt-2.5.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Module-Metadata-1.0.39	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Scalar-List-Utils-1.700.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Test-Harness-3.520.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Text-ParseWords-3.310.0-r5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Time-HiRes-1.978.0	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-Time-Local-1.350.0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-XSLoader-0.320.0-r3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-podlators-6.0.2-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/perl-version-0.993.400	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/pkgconfig-3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux native-symlinks	-
+virtual/secret-service-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/service-manager-2-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux systemd	-
+virtual/ssh-0-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/tmpfiles-0-r7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux systemd	-
+virtual/ttf-fonts-1-r2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+virtual/udev-217-r7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux systemd	-
+virtual/zlib-1.3.1-r1	0/1	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-apps/xprop-1.2.8	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-apps/xset-1.2.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-base/xorg-proto-2025.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/cairo-1.18.4-r1	0	gentoo	X abi_x86_64 amd64 elibc_glibc glib kernel_linux	-
+x11-libs/gdk-pixbuf-2.44.8	2	gentoo	abi_x86_64 amd64 elibc_glibc gif introspection jpeg kernel_linux tiff	-
+x11-libs/gtk+-3.24.52	3	gentoo	X abi_x86_64 amd64 colord elibc_glibc introspection kernel_linux sysprof wayland	-
+x11-libs/libICE-1.1.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libSM-1.2.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux uuid	-
+x11-libs/libX11-1.8.14	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXau-1.0.12	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXaw-1.0.16	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXcomposite-0.4.7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXcursor-1.2.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXdamage-1.1.7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXdmcp-1.1.5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXext-1.3.7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXfixes-6.0.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXft-2.3.9	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXi-1.8.4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXinerama-1.1.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXmu-1.3.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXpm-3.5.20	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXrandr-1.5.5	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXrender-0.9.13	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXres-1.2.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXt-1.3.1-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXtst-1.2.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXv-1.0.13	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libXxf86vm-1.1.7	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/libdrm-2.4.134	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux udev video_cards_nouveau video_cards_vmware	-
+x11-libs/libxcb-1.17.0	0/1.12	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux xkb	-
+x11-libs/libxkbcommon-1.13.2	0	gentoo	X abi_x86_64 amd64 elibc_glibc kernel_linux wayland	-
+x11-libs/libxshmfence-1.3.3	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/pango-1.58.2	0	gentoo	X abi_x86_64 amd64 elibc_glibc introspection kernel_linux sysprof	-
+x11-libs/pixman-0.46.4	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/xcb-util-0.4.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/xcb-util-cursor-0.1.6	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/xcb-util-image-0.4.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/xcb-util-keysyms-0.4.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/xcb-util-renderutil-0.3.10	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-libs/xcb-util-wm-0.4.2	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-misc/colord-1.4.8-r1	0/2	gentoo	abi_x86_64 amd64 elibc_glibc introspection kernel_linux systemd	-
+x11-misc/compose-tables-1.8.14	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-misc/shared-mime-info-2.5.1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-misc/xdg-utils-1.2.1-r11	0	gentoo	X abi_x86_64 amd64 dbus elibc_glibc gnome kernel_linux	-
+x11-misc/xkeyboard-config-2.48	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-themes/adwaita-icon-theme-50.0-r1	0	gentoo	abi_x86_64 amd64 branding elibc_glibc kernel_linux	-
+x11-themes/adwaita-icon-theme-legacy-46.2-r1	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-
+x11-themes/hicolor-icon-theme-0.17	0	gentoo	abi_x86_64 amd64 elibc_glibc kernel_linux	-

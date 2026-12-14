@@ -2,6 +2,7 @@
 set -euo pipefail
 profile=default/linux/amd64/23.0/desktop/gnome/systemd
 inputs=${run:?}/inputs
+mode=$(cat "$inputs/secure-boot")
 (cd "$inputs"; sha256sum --strict -c SHA256SUMS)
 (cd "$inputs/gentoo"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) |
     sha256sum | cmp - "$inputs/repository.sha256"
@@ -57,7 +58,7 @@ for tree in target live replay recovery; do
             printf '\nCPU_FLAGS_X86=""\nVIDEO_CARDS="vmware lavapipe nouveau"\n' >> "$root/etc/portage/make.conf"
             ;;
     esac
-    if [[ $(cat "$inputs/secure-boot") == signed && $tree =~ ^(target|replay)$ ]]; then
+    if [[ $mode == signed && $tree =~ ^(target|replay)$ ]]; then
         printf 'sys-apps/systemd boot ukify\nsys-kernel/installkernel systemd -uki -ukify\n' \
             > "$root/etc/portage/package.use/prata-secure-boot"
     fi
@@ -68,5 +69,10 @@ for tree in target live replay recovery; do
     case "$tree" in
         target|replay|live) printf 'L10N="pt-BR"\n' >> "$root/etc/portage/make.conf" ;;
     esac
+    if [[ $mode == uefi ]]; then
+        locked_tree=$tree
+        if [[ $tree == replay ]]; then locked_tree=target; fi
+        python3 build/live-package-lock.py use "$locked_tree" > "$root/etc/portage/package.use/zz-prata-live-lock"
+    fi
     printf '%s\n' "$profile" > "$root/etc/prata-profile"
 done

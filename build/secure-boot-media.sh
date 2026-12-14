@@ -8,15 +8,18 @@ export run
 build_root=$(realpath -e -- "${BUILD_ROOT:?Informe BUILD_ROOT para validar a chave EFI}")
 [[ $build_root != / && $run == "$build_root/"* ]] ||
     die 'O RUN precisa estar dentro de BUILD_ROOT.'
-key=$(private_key "${SB_EFI_KEY:?Informe SB_EFI_KEY}" "$build_root")
 root=$run/roots/$edition
 inputs=$run/inputs
+mode=$(cat "$inputs/secure-boot")
+if [[ $mode == signed ]]; then
+    key=$(private_key "${SB_EFI_KEY:?Informe SB_EFI_KEY}" "$build_root")
+fi
 label=PRATA_${edition^^}
 tree=$run/media/$edition
 work=$run/media/secure-$edition
 mkdir -p "$tree/LiveOS" "$work"
 release=$(cat "$run/kernel/k0.release")
-# Finalize the signed root hash before placing it in the UKI command line.
+# Finalize the root hash before placing it in the UKI command line.
 mksquashfs "$root" "$tree/LiveOS/squashfs.img" -noappend -comp zstd -processors 4
 veritysetup format "$tree/LiveOS/squashfs.img" "$tree/LiveOS/squashfs.verity" > "$work/verity.txt"
 hash=$(sed -n 's/^Root hash:[[:space:]]*//p' "$work/verity.txt")
@@ -41,7 +44,20 @@ cmdline="root=live:CDLABEL=$label rd.live.image rd.live.overlay.overlayfs=1 ro"
 cmdline+=" prata.verity=$hash module.sig_enforce=1 lockdown=integrity rd.shell=0 rd.emergency=halt"
 build_uki "$inputs/sb-stub.efi" "$root/boot/vmlinuz-$release" "$root/boot/prata-secure-initramfs.img" \
     "$release" "$cmdline" "$work/unsigned.efi" "${2:-}"
-sign_efi "$inputs/sb-efi.pem" "$key" "$work/unsigned.efi" "$work/BOOTX64.EFI"
+refind_files=()
+if [[ $mode == signed ]]; then
+    sign_efi "$inputs/sb-efi.pem" "$key" "$work/unsigned.efi" "$work/BOOTX64.EFI"
+else
+    install -m644 "$inputs/sb-refind.efi" "$work/BOOTX64.EFI"
+    cat > "$work/refind.conf" <<CONF
+timeout 5
+scanfor manual
+menuentry "PrataOS ${edition^} (K0)" {
+    loader /EFI/BOOT/prataos.efi
+}
+CONF
+    refind_files=("$work/unsigned.efi" "$work/refind.conf")
+fi
 printf 'PrataOS ISO discovery uses the Ventoy EFI parameters.\n' > "$tree/ventoy.dat"
 bash build/pack-secure-iso.sh "$tree" "$label" "$work/BOOTX64.EFI" \
-    "$run/output/prata-personal-$edition.iso"
+    "$run/output/prata-personal-$edition.iso" "${refind_files[@]}"

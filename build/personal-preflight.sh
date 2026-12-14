@@ -23,7 +23,7 @@ unshare --net true
 [[ -d ${RELEASE_GNUPGHOME:?Informe RELEASE_GNUPGHOME} ]]
 [[ -f ${RELEASE_KEYRING:?Informe o keyring público da release} ]]
 [[ -f ${STAGE3:?Informe STAGE3} && -f $STAGE3.asc && -f ${GENTOO_KEYRING:?Informe GENTOO_KEYRING} ]]
-[[ -d ${GENTOO_REPO:?Informe GENTOO_REPO} && -d ${KERNEL_ARCHIVES:?Informe KERNEL_ARCHIVES} ]]
+[[ -d ${GENTOO_REPO:?Informe GENTOO_REPO} ]]
 inputs=$run/inputs
 case "${PRATA_NETWORK_POLICY:-fetch}" in fetch|offline) ;; *) exit 2 ;; esac
 printf '%s\n' "${PRATA_NETWORK_POLICY:-fetch}" > "$inputs/network-policy"
@@ -54,10 +54,35 @@ for flag in $flags; do
     [[ " $host_flags " == *" $flag "* ]] || { echo "Flag ausente no host: $flag"; exit 1; }
 done
 printf '%s\n' "$flags" > "$inputs/cpu-flags"
-for kernel in k0 k1 k2; do
-    cp --reflink=auto -- "$KERNEL_ARCHIVES/$kernel.tar.zst" "$inputs/"
-done
 bash build/secure-boot-inputs.sh
+if [[ $(cat "$inputs/secure-boot") == uefi ]]; then
+    [[ -z ${PRATA_REFERENCE_ARCHIVE:-}${PRATA_REFERENCE_CANDIDATE:-}${PRATA_EXTRA_TARGET_ATOMS:-} &&
+        -z ${SB_REUSE_CANDIDATE:-}${SB_REUSE_LIVE:-}${SB_REUSE_RECOVERY:-} ]]
+    [[ $(cat "$inputs/nvidia-policy") == private && $(cat "$inputs/k3-experiment") == baseline ]] || {
+        echo 'O inventário UEFI exige K3 baseline e confirmação da licença NVIDIA.' >&2
+        exit 1
+    }
+    k0=6.18.65-gentoo-dist-bin
+    k0source=/usr/src/linux-$k0
+    [[ -d /var/db/pkg/sys-kernel/gentoo-kernel-bin-6.18.65 && -d /usr/lib/modules/$k0 &&
+        -s $k0source/arch/x86/boot/bzImage ]] || {
+        echo 'Instale gentoo-kernel-bin-6.18.65 com -generic-uki no host da construção.' >&2
+        exit 1
+    }
+    install -Dm644 "$k0source/arch/x86/boot/bzImage" "$inputs/k0-vmlinuz"
+    install -Dm644 "$k0source/.config" "$inputs/k0-config"
+    tar -C /usr/lib/modules --zstd -cf "$inputs/k0-modules.tar.zst" "$k0"
+    cp -- manifests/live-uefi-20261213/k3.config "$inputs/k3.config"
+    source build/repack-installer-source.sh
+    prata_check_squashfs_zstd || { echo 'Instale squashfs-tools com suporte a Zstandard no host.' >&2; exit 1; }
+    prata_install_recovered_unsquashfs "${PRATA_RECOVERED_UNSQUASHFS:?Informe o unsquashfs público autenticado}" "$inputs"
+    mv "$inputs/usr/libexec/prata-installer-tools/unsquashfs" "$inputs/live-unsquashfs"
+else
+    [[ -d ${KERNEL_ARCHIVES:?Informe KERNEL_ARCHIVES} ]]
+    for kernel in k0 k1 k2; do
+        cp --reflink=auto -- "$KERNEL_ARCHIVES/$kernel.tar.zst" "$inputs/"
+    done
+fi
 if [[ -n ${PRATA_BINPKG_TRUST:-} ]]; then
     trust=$(realpath -e -- "$PRATA_BINPKG_TRUST")
     mkdir "$inputs/binpkg-trust"
@@ -88,9 +113,14 @@ fi
 } > "$inputs/host-tools.txt"
 (
     cd "$inputs"
-    sed 's#  artifacts/kernels/#  #' "$project/manifests/fase-04-kernels-sha256.txt" | sha256sum --strict -c -
-    sha256sum stage3 stage3.asc gentoo.gpg release.gpg release-key cpu-flags nvidia-policy k3-experiment repository.sha256 k?.tar.zst secure-boot > SHA256SUMS
-    if [[ $(cat secure-boot) == signed ]]; then sha256sum sb-* >> SHA256SUMS; fi
+    if [[ $(cat secure-boot) == uefi ]]; then
+        kernel_inputs=(k0-vmlinuz k0-config k0-modules.tar.zst k3.config live-unsquashfs)
+    else
+        sed 's#  artifacts/kernels/#  #' "$project/manifests/fase-04-kernels-sha256.txt" | sha256sum --strict -c -
+        kernel_inputs=(k?.tar.zst)
+    fi
+    sha256sum stage3 stage3.asc gentoo.gpg release.gpg release-key cpu-flags nvidia-policy k3-experiment repository.sha256 "${kernel_inputs[@]}" secure-boot > SHA256SUMS
+    if [[ $(cat secure-boot) != off ]]; then sha256sum sb-* >> SHA256SUMS; fi
     sha256sum host-tools.txt network-policy >> SHA256SUMS
     for file in binpkg-trust.sha256 extra-target-atoms; do
         [[ ! -f $file ]] || sha256sum "$file" >> SHA256SUMS
