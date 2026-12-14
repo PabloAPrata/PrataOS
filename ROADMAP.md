@@ -4,11 +4,11 @@
 
 Gerar na workstation física uma ISO Gentoo GNOME instalável offline, preservar o ambiente atual até o QA e preparar dual boot Windows/PrataOS independente via rEFInd após backup e instalações limpas autorizadas e medir separadamente as mudanças de driver, kernel e userspace. As prioridades do operador são jogos, IA local, navegação e renderização. O critério de conclusão é instalação recuperável e ganhos medidos com estabilidade.
 
-A RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso` é a referência histórica. A estação usa Windows 11. A retomada parte da [auditoria dos insumos](docs/workstation/recuperar-ambiente.md) e de um novo host Gentoo. O candidato Secure Boot do RUN `fc47a513f623.RIUBwCTb` passou pelos testes estáticos segundo o operador. A nova integração exige a [matriz completa do Calamares](docs/workstation/qa-calamares.md).
+A RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso` é a referência histórica. A estação usa Windows 11. A Live atual foi reempacotada na VM Gentoo a partir dos insumos recuperados. [Recuperação dos insumos](docs/workstation/recuperar-ambiente.md)
 
 ## Próxima candidata de instalação
 
-- Reempacotar a Live com a correção do pendrive e testar a instalação nativa e a primeira inicialização em UEFI com Secure Boot desativado, primeiro em QEMU/OVMF e VMware, depois em hardware autorizado. [Matriz atual](docs/workstation/qa-calamares.md)
+- A Live corrigida concluiu a instalação e iniciou até o GNOME em disco virtual vazio no QEMU/OVMF e no VMware. O próximo ensaio é a instalação no Fanxiang, em UEFI e sob autorização própria. [Matriz atual](docs/workstation/qa-calamares.md)
 - Reaproveitar os artefatos autenticados e registrar os resultados da instalação. A etapa atual adia a homologação de dual boot e os ajustes do rEFInd. [Proveniência](docs/workstation/proveniencia.md)
 
 ## Próximos passos em ordem
@@ -22,7 +22,7 @@ A RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso` é a referênci
 | 4 · Validar NVIDIA com controle | Isolar o efeito do driver | Medir K0/Nouveau e depois K0/NVIDIA no mesmo userspace em hardware físico. Confirmar K2/NVIDIA e testar Vulkan 32/64 bits, Wayland/XWayland, EGL, 144 Hz, VRR sob carga, áudio e periféricos. Se a rota K0/NVIDIA exigir revisão do empacotamento, conservar K0/Nouveau e resolver separadamente. |
 | 5 · Medir K3 e Zen 3 | Identificar ganhos e regressões por mudança | Medir K3/EEVDF primeiro. Testar HZ=1000, preempção total e LAVD em ensaios independentes. Comparar userspace Zen 3 no mesmo kernel e driver. Preservar a rota K0 e registrar cold boots, estabilidade, FPS e frametime. Promover somente após os gates do protocolo. |
 | 6 · Workloads físicos | Homologar produtividade, multimídia e jogos | Validar Steam/Proton por título quando autorizado, CUDA SM 12.0, PyTorch e llama.cpp com versões fixadas, Blender e FFmpeg acelerados. Reproduzir PipeWire/Keyring/TPM, validar áudio e Bluetooth e só aplicar correções coerentes com a evidência. Medir inibição e leases antes de projetar a autoridade privilegiada de tuning. |
-| 7 · Promover release | Publicar um conjunto assinado e reproduzível | Rodar segundo build limpo e comparar manifestos e conteúdo lógico, anotar diferenças justificadas, reunir QA vinculado a `SHA256SUMS` e assinar o relatório. Rodar `make promote` somente após os gates. Manter o último conjunto verificado e o K0 recuperável. |
+| 7 · Promover release | Publicar um conjunto assinado e reproduzível | Rodar segundo build limpo e comparar manifestos e conteúdo lógico, anotar diferenças justificadas, reunir QA vinculado a `SHA256SUMS` e assinar o relatório. Manter o último conjunto verificado e o K0 recuperável. |
 
 Os testes de desempenho e integração são feitos nesta workstation. Ensaios com formatação, mídia adulterada ou falha de energia precisam de um destino descartável autorizado. A infraestrutura de VM continua disponível como opção para esses ensaios, sujeita à escolha do operador. Use [QA e recuperação](docs/workstation/qa.md) e [protocolo de benchmarks](benchmarks/README.md).
 
@@ -30,7 +30,5 @@ Os testes de desempenho e integração são feitos nesta workstation. Ensaios co
 
 1. Use um checkout de desenvolvimento separado da receita GNOME integrada à `master`; preserve a branch histórica `personal-performance` e o commit do RUN ativo. Confira `git status --short --branch` e leia [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md) e [README.md](README.md). O commit e a branch são a referência do contexto; revise o código antes de concluir que um alvo já foi executado.
 2. O inventário inicial registrou K0 6.18.65 e Nouveau. As ferramentas e namespaces passaram no preflight físico posterior. Em 10/12, após o Live, havia 154 GiB livres e swap temporária ativa. Consulte o diário para a retomada e reconfira os recursos em sessão nativa. Nenhuma autorização para instalar dependências no host, aceitar licenças, alterar firmware/ESP/NVRAM, formatar discos ou reiniciar fisicamente decorre de um commit ou push.
-3. Os testes da receita já executados incluem checks Bash/Python, assinatura com rejeição de payload adulterado, resolução Portage da seleção de aplicativos, composição XKB/Compose, configuração GNOME/Bluetooth em staging e compilação isolada do Decibels com TypeScript 6. O ensaio completo do instalador e da ISO ainda não aconteceu nesta trilha.
+3. Os testes da receita já executados incluem checks Bash/Python, assinatura com rejeição de payload adulterado, resolução Portage da seleção de aplicativos, composição XKB/Compose, configuração GNOME/Bluetooth em staging e compilação isolada do Decibels com TypeScript 6.
 4. Quando um insumo estiver ausente, registre o bloqueio concreto e o resultado do último comando. Preserve o checkout do RUN ativo e as receitas históricas da Builder/RC1. A receita corrente é o `Makefile` desta branch e os scripts `build/personal-*.sh`.
-
-O planejamento anterior de Secure Boot permanece como referência histórica. [Plano arquivado](docs/workstation/secure-boot-migracao.md)

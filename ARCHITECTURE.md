@@ -20,7 +20,7 @@ Inventário de referência de 09/12/2026. As observações pontuais precisam ser
 | Componente | Configuração observada ou informada | Confirmação pendente |
 | --- | --- | --- |
 | CPU | AMD Ryzen 7 5700X Vermeer/Zen 3, 8 núcleos e 16 threads SMT, um nó NUMA, L2 de 4 MiB e L3 de 32 MiB. Microcódigo `0xa201213`. AVX2, FMA, BMI1/2, AES, SHA e AMD-V observados. | Registrar saída completa de `cpuid2cpuflags`, CPPC Preferred Cores, clocks sustentados e estabilidade. |
-| Placa-mãe e firmware | MSI B550M PRO-VDH WIFI `MS-7C95` v1.0. BIOS AMI `2.P2` de 25/08/2026. IOMMU AMD e remapeamento observados no inventário anterior. | AGESA, Above 4G, ReBAR, PBO, CO e estado de Secure Boot antes de ensaiar qualquer alteração. |
+| Placa-mãe e firmware | MSI B550M PRO-VDH WIFI `MS-7C95` v1.0. BIOS AMI `2.P2` de 25/08/2026. IOMMU AMD e remapeamento observados no inventário anterior. | AGESA, Above 4G, ReBAR, PBO e CO antes de ensaiar alterações de desempenho. |
 | Memória e refrigeração | 32 GB DDR4 em quatro módulos e water cooler de 240 mm, conforme especificação do operador. O Linux expôs cerca de 31 GiB. Nenhum swap observado no inventário original; swap temporária de 32 GiB ativada durante o build após OOM. | Confirmar módulos, canais, DDR4-3200 CL16 e FCLK/UCLK/MCLK efetivos. Registrar temperaturas sob carga com as mesmas condições de comparação. |
 | GPU e monitor | GeForce RTX 5060 Ti Blackwell, PCI `10de:2d04`, 16 GB nominais e capacidade CUDA SM 12.0. A sessão usa Nouveau. Monitor LG UltraGear ligado por DP, com 144 Hz anunciado no inventário EDID anterior. | NVIDIA Open Kernel Modules, VRAM utilizável, ReBAR, PCIe sob carga, modo ativo, resolução nativa, 144 Hz e VRR. |
 | Redes | Realtek RTL8111/8168, Intel Wireless-AC 3168 e Bluetooth Intel USB observados. | Firmware efetivo, pareamento, suspensão e reconexão. |
@@ -74,12 +74,12 @@ flowchart LR
 
 ## Instalação e experiência de fábrica
 
-A receita Live usa Calamares `3.4.2-r2::prata-desktop`. O módulo nativo `partition` e KPMcore são responsáveis pelas gravações. O instalador autentica o payload antes de executar o plano GPT. O particionamento exige ESP dedicada FAT32 de 1 GiB e raiz Btrfs de pelo menos 28 GiB. Os módulos nativos montam a árvore Btrfs, extraem o Stage 4 e configuram a identidade e o fstab. Na edição assinada, o job final configura rEFInd e UKIs verificadas e prioriza rEFInd na ordem UEFI. A [matriz de QA](docs/workstation/qa-calamares.md) define a homologação pendente.
+A receita Live usa Calamares `3.4.2-r2::prata-desktop`. O módulo nativo `partition` e KPMcore são responsáveis pelas gravações. O instalador autentica o payload antes de executar o plano GPT. O particionamento exige ESP dedicada FAT32 de 1 GiB e raiz Btrfs de pelo menos 28 GiB. Os módulos nativos montam a árvore Btrfs, extraem o Stage 4 e configuram a identidade e o fstab. O job final confere os arquivos na ESP dedicada e configura K0 como padrão no caminho UEFI da ESP. [Matriz de QA](docs/workstation/qa-calamares.md)
 
 O padrão é português do Brasil (`pt_BR.UTF-8`) no sistema, Calamares e GNOME, com `America/Sao_Paulo`. O teclado Estados Unidos Internacional usa `us+intl` e Compose para apóstrofo seguido de `c` ou `C`. O dicionário do sistema é `app-dicts/myspell-pt-br`, com preferência inicial pt-BR no Firefox e Thunderbird. A receita habilita BlueZ e inclui htop, Gentoolkit, Loupe, File Roller, Thunderbird, VLC, Decibels, Bitwarden Desktop, Firefox compilado com Clang e portais XDG GNOME/GTK. [Composição do destino](packages/gnome-physical.txt) · [Padrões versionados](config/README.md)
 
 O Gaming Mode inicial oferece scopes de usuário e leases reversíveis, com Feral GameMode e inibição de suspensão opcionais. Ajustes privilegiados, LAVD e ganho de desempenho continuam pendentes de medição. [Protocolo de benchmarks](benchmarks/README.md)
 
-O modo opcional `SECURE_BOOT=signed` substitui o fluxo de boot GRUB no candidato por rEFInd no destino e UKIs assinadas com systemd-stub. Live e Recovery verificam o SquashFS via dm-verity. A ESP Linux permanece dedicada e a ESP Windows pode ser referenciada pelo seu PARTUUID. [Arquitetura de confiança e operação](docs/workstation/secure-boot.md)
+A Live reempacotada conserva o dm-verity e autentica o Target com a assinatura GPG do manifesto. [Procedimento de reempacotamento](docs/workstation/recuperar-ambiente.md#live-uefi-para-homologação-da-instalação)
 
 A [reconstrução](docs/workstation/reprodutibilidade.md) descreve os pontos de retomada e a fixação de insumos. A [proveniência](docs/workstation/proveniencia.md) mantém o RUN histórico no commit original.

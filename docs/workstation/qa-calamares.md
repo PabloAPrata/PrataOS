@@ -1,37 +1,31 @@
 # Evidências de aprovação do Calamares
 
-Na etapa atual, use UEFI com Secure Boot desativado no QEMU/OVMF e VMware, um disco virtual vazio e NVRAM descartável. Registre commit, hash da ISO, hipervisor, resultado e evidências. Passe ao teste físico após validar o pendrive virtual, a instalação completa pelo Calamares e a primeira inicialização sem a mídia. O teste físico depende de autorização para o disco de destino. Os ensaios de rEFInd, dual boot e Secure Boot ficam fora desta etapa.
+Use QEMU/OVMF e VMware em modo UEFI, com Secure Boot desativado, disco virtual vazio e NVRAM descartável. Registre commit, hash da ISO, hipervisor, resultado e evidências. Passe ao teste físico após validar o pendrive virtual, a instalação completa pelo Calamares e a primeira inicialização sem a mídia. O teste físico depende de autorização para o disco de destino.
 
 | Cenário | Evidência exigida |
 | --- | --- |
-| Live e Recovery | Boot UEFI com Secure Boot desativado. Confirmar dm-verity e verificação do Target pelo Calamares |
-| Live gravada setor a setor | Apresentar a ISO híbrida como USB virtual. Confirmar que a própria ESP da mídia fica fora da sondagem e que a GPT do destino descartável é criada após confirmação no Calamares |
+| Live | Iniciar em UEFI e confirmar dm-verity e verificação do Target pelo Calamares |
+| Live gravada setor a setor | Apresentar a ISO híbrida como USB virtual no QEMU. Confirmar que a verificação de armazenamento passa e que a GPT é criada no destino descartável após a confirmação no Calamares |
 | Interface | Captura por tela, incluindo resumo, resultado e teclado na sessão GNOME Wayland. Verificar `us+intl`, ABNT2, idioma, fuso e persistência após login |
 | Disco vazio, área livre e manual | GPT antes/depois, ESP PrataOS, Btrfs, subvolumes, tamanho escolhido e hashes das partições preservadas |
 | Substituição e redimensionamento | Substituir Linux em imagem descartável. Redimensionar ext4 e Btrfs separadamente, verificar conteúdo e recusar redimensionamento Microsoft |
 | Primeiro boot | Remover a ISO, selecionar o disco UEFI instalado e confirmar acesso à sessão PrataOS usando o caminho padrão da ESP, com NVRAM descartável nova |
-| Cancelamento e falhas | Comprovar disco idêntico antes da confirmação. Após a primeira escrita, provocar falha em VM e verificar erro visível, limpeza e indicação do estado parcial. Testar falha UEFI e restauração da ordem |
+| Cancelamento e falhas | Comprovar disco idêntico antes da confirmação. Após a primeira escrita, provocar falha em VM e verificar erro visível, limpeza e indicação do estado parcial |
 | Integridade | Confirmar rejeição de payload inválido e imagem protegida por dm-verity corrompida |
 | Hardware | Registrar firmware, BitLocker e carregamento e estabilidade dos módulos NVIDIA na RTX sob autorização própria |
 
-As instruções abaixo registram os ensaios de Secure Boot e Windows das candidatas anteriores.
-
 ## VMware Workstation
 
-Crie uma VM descartável com UEFI, Secure Boot ativo e NVRAM nova para cada cenário. Converta somente o certificado público da candidata para DER com `openssl x509 -in secure-boot-db.pem -outform DER -out prata-efi.cer`. Coloque o DER ao lado do `.vmx` antes da primeira inicialização:
+Crie uma VM descartável e conecte a ISO como DVD virtual. Configure o `.vmx` com:
 
 ```ini
 firmware = "efi"
-uefi.secureBoot.enabled = "TRUE"
-uefi.secureBoot.dbDefault.file0 = "prata-efi.cer"
-uefi.secureBoot.dbDefault.append = "TRUE"
+uefi.secureBoot.enabled = "FALSE"
 ```
 
-O ensaio de preparação no Workstation 26.0.1 verificou na NVRAM que a `db` continha os seis certificados padrão mais o certificado autorizado para a candidata. Durante a homologação, confirme `SecureBoot=1` e `SetupMode=0` dentro da Live, da Recovery e do ambiente instalado. Monte ISOs e discos virtuais descartáveis em cada cenário. [Configuração da base de confiança virtual](https://community.broadcom.com/vmware-cloud-foundation/discussion/how-to-replace-default-certificate-for-secure-boot-virtual-machine)
+Após a tela de conclusão do Calamares, desligue a VM, desconecte o DVD virtual e inicie pelo VMDK. Confirme que a conta criada no Calamares abre a sessão GNOME.
 
-Ao iniciar a Live no VMware, use o menu de boot da VM para escolher a mídia uma vez. Retire qualquer configuração do hipervisor que imponha `bios.bootOrder` antes da instalação, para que o ensaio possa avaliar a ordem gravada pelo Calamares. Na primeira partida sem a ISO, registre o menu do rEFInd, `BootCurrent` e `BootOrder`. A entrada `PrataOS (rEFInd)` precisa ocupar a primeira posição. Um boot pelo caminho UEFI de fallback também pode mostrar o menu.
-
-## Verificação do disco Windows virtual
+## Verificação do disco Windows virtual em uma rodada futura
 
 Use uma sobreposição descartável com a imagem da instalação Windows de referência como base direta. Antes da instalação, verifique a sobreposição vazia com `pristine`. Desligue a VM após instalar o PrataOS e confira com `shared` para um disco compartilhado ou `pristine` para discos separados. Faça essa comparação antes de iniciar o Windows na sobreposição.
 

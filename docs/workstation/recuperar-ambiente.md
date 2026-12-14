@@ -41,18 +41,18 @@ Registre cada componente com versão, tamanho, SHA-256, origem e evidência de a
 | GPKGs | Manifesto assinado, CPV, USE, ABI_X86 e flags para Target/Replay Zen 3 ou Live/Recovery genéricos |
 | K0, K3 e NVIDIA | Kernelrelease, Kconfig, assinaturas, vermagic, build correspondente e licença |
 | Target, Stage 4, ISOs e UKIs | Manifesto GPG, hashes, assinatura EFI e verificação dm-verity |
-| Assinatura | Presença das identidades originais EFI, módulos e GPG. Compare os certificados e valide os pares em ambiente privado |
+| Assinatura | Identidade GPG da release e evidências de integridade dos insumos. Preserve as assinaturas dos módulos recuperados |
 | Bundle, patches e configurações | Comparação com o Git e procedência das alterações incorporadas |
 
-O relatório de reuso registra contagens, versões e lacunas. Mantenha arquivos sensíveis e logs privados fora do Git. Consulte a [auditoria residual](auditoria-residual.md), a [reprodutibilidade](reprodutibilidade.md) e o [Secure Boot](secure-boot.md).
+O relatório de reuso registra contagens, versões e lacunas. Mantenha arquivos sensíveis e logs privados fora do Git. Consulte a [auditoria residual](auditoria-residual.md) e a [reprodutibilidade](reprodutibilidade.md).
 
 ## Restabelecer a construção
 
 Use um host Gentoo AMD64 nativo separado do Windows. Se a construção for feita na workstation, apresente para aprovação o disco dedicado identificado, a mídia autenticada, a proteção do Windows e a previsão de indisponibilidade. A instalação e mudanças de partição exigem autorização própria.
 
-Em checkout separado, confirme Btrfs privado root:0700, os limites de espaço da [receita](reprodutibilidade.md), `/dev/kvm`, QEMU, OVMF Secure Boot, `swtpm`, GnuPG e ferramentas EFI. Use os insumos autenticados em `make plan-packages`. Apresente a fila residual e a estimativa por fase antes de compilar ou reconstruir imagens. Nas compilações autorizadas, use `MAKEOPTS="-j14"` e Portage `--jobs=1`.
+Em checkout separado, confirme Btrfs privado root:0700, os limites de espaço da [receita](reprodutibilidade.md), `/dev/kvm`, QEMU, OVMF e GnuPG. Use os insumos autenticados em `make plan-packages`. Apresente a fila residual e a estimativa por fase antes de compilar ou reconstruir imagens. Nas compilações autorizadas, use `MAKEOPTS="-j14"` e Portage `--jobs=1`.
 
-O Calamares `3.4.2-r2::prata-desktop` mantém as fontes e os patches Gentoo e inclui o patch PrataOS. Para reempacotar a candidata assinada, informe em `PRATA_INSTALLER_LIVE_SEED` um bundle autenticado no formato de `SB_REUSE_LIVE`, com Calamares r2, `efibootmgr` e dependências faltantes. O reempacotamento usa `--usepkgonly` offline e reaproveita o Target e o K0. Uma lacuna interrompe a preparação antes de compilar.
+O Calamares `3.4.2-r2::prata-desktop` mantém as fontes e os patches Gentoo e inclui o patch PrataOS. A Live recuperada já contém o pacote e suas dependências.
 
 ## Live UEFI para homologação da instalação
 

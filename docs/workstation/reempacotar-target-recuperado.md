@@ -1,5 +1,7 @@
 # Reempacotar o Target autenticado da ISO histórica
 
+> Registro histórico da recuperação inicial e da fila Portage. Para reempacotar a Live atual, siga o [procedimento UEFI](recuperar-ambiente.md#live-uefi-para-homologação-da-instalação).
+
 A rota principal preserva o userspace Zen 3, K3, K0 e NVIDIA da candidata `fc47a513f623.RIUBwCTb`. A Live histórica contém o `target.squashfs`, acompanhado do manifesto e assinatura da chave GPG da release. O alvo usa K3 `7.3.7-gentoo-prata-k3-baseline-fc47a513f623-RIUBwCTb` e cinco módulos NVIDIA `620.85.02` com CMS e vermagic conferidos. A receita aplica os hooks atuais de boot e teclado ao Target autenticado e mantém o conteúdo de `/boot` e `/usr/lib/modules`. A Live requer a revisão r2 do Calamares.
 
 ## Suporte a SquashFS Zstd

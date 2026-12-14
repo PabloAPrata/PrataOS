@@ -4,9 +4,9 @@ O Gentoo de construção fica no Fanxiang S660 de `2.000.398.934.016` bytes, vaz
 
 ## 1. Preparar os insumos e o retorno ao Windows
 
-1. No Windows elevado, registre o resultado de `Confirm-SecureBootUEFI`, o estado de proteção e a porcentagem de criptografia de `Get-BitLockerVolume -MountPoint C:`, e o SHA-256 dos bytes de `PK`, `KEK`, `db` e `dbx` lidos com `Get-SecureBootUEFI`. Guarde a recuperação do BitLocker offline, se aplicável. Faça uma cópia restaurável do Kingston e de sua ESP, além de uma mídia confiável de recuperação Windows. Mantenha o backup separado do SSD de destino. [Microsoft sobre medições de boot e recuperação do BitLocker](https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/faq)
-2. Separe o Stage 3 `stage3-amd64-systemd-20261129T170102Z.tar.xz`, a assinatura `.asc`, o chaveiro Gentoo autenticado, as duas ISOs históricas, `release.gpg`, `original-efi.pem`, o checkout da receita e os seis GPKGs selecionados e seus distfiles. Mantenha os GPKGs locais em quarentena fora desse conjunto. Use um volume de transferência separado montado somente leitura no ambiente de instalação.
-3. Prepare uma mídia Live que inicialize com o Secure Boot já configurado. Use a Recovery histórica se o firmware aceitar seu certificado original e o boot for bem-sucedido. A alternativa é uma mídia Live com shim já confiável pelo firmware, verificada pelo manifesto oficial assinado. Em uma inicialização física autorizada, desligue o computador completamente, desconecte o Kingston e use o menu UEFI de boot único. Conserve `SecureBoot=1` e `SetupMode=0`. [Verificação de uma mídia Live alternativa](https://documentation.ubuntu.com/security/software-integrity/image-verification/) · [Secure Boot da mídia alternativa](https://documentation.ubuntu.com/security/security-features/platform-protections/secure-boot/)
+1. No Windows elevado, registre o estado de proteção e a porcentagem de criptografia com `Get-BitLockerVolume -MountPoint C:`. Guarde a recuperação do BitLocker offline, se aplicável. Faça uma cópia restaurável do Kingston e de sua ESP, além de uma mídia confiável de recuperação Windows. Mantenha o backup separado do SSD de destino. [Recuperação do BitLocker](https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/faq)
+2. Separe o Stage 3 `stage3-amd64-systemd-20261129T170102Z.tar.xz`, a assinatura `.asc`, o chaveiro Gentoo autenticado, a ISO Live histórica, `release.gpg`, o checkout da receita e os seis GPKGs selecionados e seus distfiles. Mantenha os GPKGs locais em quarentena fora desse conjunto. Use um volume de transferência separado montado somente leitura no ambiente de instalação.
+3. Prepare uma mídia Live verificada que inicialize em UEFI. Em uma inicialização física autorizada, desligue o computador completamente, desconecte o Kingston e use o menu UEFI de boot único.
 
 Execute as etapas de Linux a partir de um Bash root. Monte o volume de insumos somente leitura. Verifique o manifesto de transporte e extraia o bundle em um diretório de trabalho Linux separado do Fanxiang. Antes de prosseguir, confirme que o commit do checkout é o registrado na preparação dos insumos.
 
@@ -33,7 +33,7 @@ gpgv --keyring "$gentoo_keyring" --status-fd 1 "$stage.asc" "$stage" |
 
 ### Extrair o snapshot Gentoo autenticado
 
-Use a árvore Gentoo contida na Live histórica. Separe um espaço Linux de trabalho que preserve permissões e links simbólicos, por exemplo após a montagem do novo Btrfs na etapa 2. Verifique o SHA-256 da ISO usando o manifesto fixado no checkout. Em seguida, verifique a assinatura da UKI de origem e o dm-verity antes de extrair a árvore. A entrada `ROOT_HASH` abaixo é a raiz já conferida na linha de comando da UKI histórica. A verificação completa do SHA-256 acima da ISO vincula a raiz ao exemplar auditado.
+Use a árvore Gentoo contida na Live histórica. Separe um espaço Linux de trabalho que preserve permissões e links simbólicos. Verifique o SHA-256 completo da ISO com o manifesto fixado no checkout e confira o dm-verity com o hash de raiz do exemplar auditado antes de extrair a árvore.
 
 ```bash
 repo_checkout=$PWD
@@ -45,13 +45,8 @@ iso="$inputs/prata-personal-live.iso"
   awk '$2=="prata-personal-live.iso" {print; ++n} END{exit n!=1}' \
     "$repo_checkout/manifests/fc47a513f623.RIUBwCTb-recovery.sha256" | sha256sum --strict -c -
 )
-xorriso -osirrox on -indev "$iso" -extract /boot/efi.img "$work/efi.img" \
-  -extract /LiveOS/squashfs.img "$work/live.squashfs" \
+xorriso -osirrox on -indev "$iso" -extract /LiveOS/squashfs.img "$work/live.squashfs" \
   -extract /LiveOS/squashfs.verity "$work/live.verity"
-mcopy -i "$work/efi.img" ::/EFI/BOOT/BOOTX64.EFI "$work/BOOTX64.EFI"
-openssl x509 -in "$inputs/original-efi.pem" -outform DER | sha256sum | \
-  awk '$1=="47dc758ea0091ce7ebdd02d4f5dcf48bad40c9321344bf7532824bab73da039d" {ok=1} END{exit !ok}'
-sbverify --cert "$inputs/original-efi.pem" "$work/BOOTX64.EFI"
 ROOT_HASH=d009b969ee52432f4d31c7f06d7f5b7aef9c94c5160e3c0ea4f4aec9c4a3e7c8
 veritysetup verify "$work/live.squashfs" "$work/live.verity" "$ROOT_HASH"
 unsquashfs -processors 4 -d "$work/extracted" "$work/live.squashfs" var/db/repos/gentoo
@@ -159,15 +154,15 @@ git clone --branch codex/calamares-native /mnt/prata-insumos/PrataOS-receita.bun
 git -C "$BUILD_ROOT/PrataOS" log -1 --format='%H %s'
 ```
 
-No chroot, conclua a configuração de rede e contas locais. Para preparar o host com binários autenticados, valide as opções do binhost e execute primeiro `emerge --pretend --usepkgonly --binpkg-respect-use=y --binpkg-changed-deps=y --jobs=1` com as ferramentas selecionadas. Confira `ukify`, `sbsign`, `sbverify`, `sbattach`, `veritysetup`, `xorriso`, `mtools`, `dosfstools`, `squashfs-tools`, `qemu-system-x86_64`, `qemu-img`, OVMF Secure Boot/SMM e `swtpm`. Registre separadamente eventual compilação de ferramentas do host. Deixe pelo menos 180 GiB livres no `BUILD_ROOT` e 40 GiB de margem durante o build. Reproduza a fila aprovada do Calamares no clone autenticado da Live, com `MAKEOPTS="-j14"` e Portage `--jobs=1`. [Fila aprovada e preparação da candidata](reempacotar-target-recuperado.md)
+No chroot, conclua a configuração de rede e contas locais. Para preparar o host com binários autenticados, valide as opções do binhost e execute primeiro `emerge --pretend --usepkgonly --binpkg-respect-use=y --binpkg-changed-deps=y --jobs=1` com as ferramentas selecionadas. Confira `veritysetup`, `xorriso`, `mtools`, `dosfstools`, `squashfs-tools`, `qemu-system-x86_64`, `qemu-img` e OVMF. Registre separadamente eventual compilação de ferramentas do host. Deixe pelo menos 180 GiB livres no `BUILD_ROOT` e 40 GiB de margem durante o build. [Procedimento de reempacotamento](recuperar-ambiente.md#live-uefi-para-homologação-da-instalação)
 
 No Gentoo já inicializado, monte o volume de insumos diretamente sob `/mnt/prata-insumos` em leitura exclusiva. Use o checkout em `/var/lib/prata-build/PrataOS` para a fila e o reempacotamento.
 
 ## 4. Encerrar e preparar o primeiro boot independente
 
-Enquanto falta uma UKI de host assinada por uma identidade que o firmware físico já aceite, continue no chroot sob a Live confiável. Para o boot independente, prepare uma UKI K0 com os módulos Gentoo assinados da mesma versão e recurso de descoberta da raiz. Valide a assinatura e a correspondência entre a raiz esperada e `PARTUUID` do Fanxiang. Grave apenas na ESP do Fanxiang na janela autorizada. A rota por `EFI/BOOT/BOOTX64.EFI` pode ser selecionada pelo menu de boot único do firmware se ele disponibilizar a entrada. Preserve a rota Windows Boot Manager direta. A inscrição de uma nova identidade na `db` física, mudanças permanentes de BootOrder e a inicialização de homologação física aguardam confirmação própria.
+Para o boot independente, prepare o kernel K0 com seus módulos da mesma versão e um initramfs que encontre a raiz no Fanxiang. Confira o `PARTUUID` da raiz e grave os arquivos de boot somente na ESP do Fanxiang na janela autorizada. Use o menu de boot único do firmware para selecionar esse SSD. Preserve a entrada direta do Windows Boot Manager.
 
-Ao encerrar o chroot, desative apenas o swapfile recém-criado, feche os processos que usam o host e desmonte em ordem inversa. Com a máquina desligada, reconecte o Kingston e confirme primeiro o boot direto do Windows, seu TPM e o BitLocker. A publicação da candidata exige Secure Boot, Calamares, rEFInd e dual boot validados primeiro em VMware e QEMU/OVMF.
+Ao encerrar o chroot, desative apenas o swapfile recém-criado, feche os processos que usam o host e desmonte em ordem inversa. Com a máquina desligada, reconecte o Kingston e confirme o boot direto do Windows. Siga a [matriz do Calamares](qa-calamares.md) para a homologação da ISO PrataOS.
 
 ```bash
 # Fora do chroot, após encerrar os processos do host Gentoo.

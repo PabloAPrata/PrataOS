@@ -1,6 +1,8 @@
 # Execução nativa da homologação do instalador
 
-Use um checkout limpo da receita revisada e forneça seu SHA completo em `PRATA_QA_COMMIT`. O lançador registra o commit efetivo no log. A [matriz do Calamares](qa-calamares.md) inclui os casos de Windows real, que exigem imagens próprias.
+> Registro histórico da homologação com a rota de assinatura EFI. A [matriz do Calamares](qa-calamares.md) descreve o procedimento atual.
+
+Use um checkout limpo da receita revisada e forneça seu SHA completo em `PRATA_QA_COMMIT`. O lançador registra o commit efetivo no log. Os casos históricos de Windows real exigem imagens próprias.
 
 ## Reempacotamento e preparação
 

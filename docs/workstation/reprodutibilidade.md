@@ -2,6 +2,8 @@
 
 A referência histórica é o RUN `fc47a513f623.RIUBwCTb`, aberto no commit `fc47a513f6230fceab25d775d9bbafe55edc72f2` com o snapshot Gentoo `c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c`. O candidato foi concluído com intervenções registradas em [proveniência](proveniencia.md). Um RUN futuro tem outro commit e identificador e deve produzir suas próprias evidências.
 
+Para a instalação atual, use o [reempacotamento da Live UEFI](recuperar-ambiente.md#live-uefi-para-homologação-da-instalação), que reaproveita o Target e o Calamares já instalados. Os procedimentos de reconstrução integral abaixo registram o perfil do RUN histórico e servem para reproduzir aquela configuração.
+
 ## O que pode ser comparado
 
 | Critério | Evidência exigida | Estado |

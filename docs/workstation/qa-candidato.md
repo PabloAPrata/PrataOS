@@ -1,5 +1,7 @@
 # Homologação virtual de uma candidata
 
+> Registro histórico dos ensaios de candidatas assinadas. Para o procedimento atual, use a [matriz do Calamares](qa-calamares.md).
+
 Use uma sessão nativa autorizada. O host precisa de QEMU/KVM, OVMF Secure Boot e um visualizador VNC com suporte a socket Unix, como `vncviewer`. Para leitura automática do console da Live, disponibilize `tesseract` com idioma `eng` ou confira a captura visualmente. Use o `TOOLS_ROOT` autenticado da preparação. O script usa o certificado público da candidata e gera chaves descartáveis para as cópias das variáveis OVMF.
 
 ```bash

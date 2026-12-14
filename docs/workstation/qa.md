@@ -8,13 +8,13 @@ Valide no hardware com a mídia de recuperação e um alvo descartável autoriza
 
 ## Calamares offline
 
-Para candidatas assinadas, use a [matriz QEMU/KVM e OVMF versionada](qa-candidato.md), com logs e capturas vinculados ao candidato. O procedimento GRUB abaixo descreve a rota legada. A validação física de Secure Boot continua específica da workstation, Windows, TPM e BitLocker.
+Use a [matriz do Calamares](qa-calamares.md) no QEMU/OVMF e no VMware, com logs e capturas vinculados ao hash da candidata. Teste o primeiro boot a partir do disco virtual vazio depois de concluir a instalação e desconectar a ISO.
 
-A prioridade do operador é validar nesta máquina física. Faça ensaios de gravação em dispositivo ou área Linux descartável autorizada, com a recuperação já verificada. Para ensaio virtual opcional, `tests/personal/boot-vm.sh bios ISO NOVO_DIRETÓRIO` abre uma VM sem rede e com disco descartável. Use `uefi` com `OVMF_CODE` e `OVMF_VARS` para instalar. O caso de ESP Windows demanda disco separado e comparação de hashes antes/depois em destino seguro.
+A prioridade do operador é validar nesta máquina física após os ensaios em VM. Faça ensaios de gravação em dispositivo ou área Linux descartável autorizada, com a recuperação já verificada. Em Linux, `tests/personal/boot-vm.sh uefi ISO NOVO_DIRETÓRIO`, com `OVMF_CODE` e `OVMF_VARS`, abre uma VM sem rede para testar a Live como DVD com disco descartável.
 
 O [fluxo do instalador](instalador-live.md) revisa a seleção gráfica do disco, partições e teclado antes da confirmação final do Calamares. O ensaio de dual boot cobre inclusão em espaço GPT livre e verifica o conteúdo das partições Windows sintéticas. Em partições GPT vazias preparadas, escolha ESP e raiz separadamente. LUKS2 demanda integração e ensaio próprios.
 
-Valide boot BIOS Live, instalação UEFI offline, adulteração da carga, rejeição da mídia de origem, confirmação incorreta, cancelamento, falha após particionamento e primeiro login. Confira pt-BR, teclado Internacional com cedilha, ortografia e os aplicativos pedidos. Teste uma atualização a partir dos binpkgs, restauração Btrfs e boot Windows. Verifique as versões, ABI32 e o initramfs para o UUID novo. A mídia de recuperação da receita contém ambiente K0 para inspeção e reparo.
+Valide a instalação UEFI offline, adulteração da carga, rejeição da mídia de origem, confirmação incorreta, cancelamento, falha após particionamento e primeiro login. Confira pt-BR, teclado Internacional com cedilha, ortografia e os aplicativos pedidos. Verifique as versões, ABI32 e o initramfs para o UUID novo. A mídia de recuperação da receita contém ambiente K0 para inspeção e reparo.
 
 Para avaliar systemd-boot, monte uma árvore de ensaio com `build/stage-systemd-boot.sh` e teste em alvo descartável com duas ESPs. Registre `BootOrder` antes e depois de uma seleção única. No hardware, qualquer alteração de ESP/NVRAM e cada reinício de ensaio exigem a autorização prevista no plano.
 
@@ -34,6 +34,4 @@ Para o RUN híbrido, verificar a procedência e assinatura dos binários oficiai
 
 ## Promoção
 
-Execute um segundo build limpo e compare CPVs, USE/ABI, configuração efetiva e conteúdo lógico. Registre diferenças justificadas de metadados e `kernelrelease`. O relatório QA é JSON com `manifest_sha256` igual à soma de `SHA256SUMS` e `passed` contendo a localização de evidência para cada gate de `build/promote-personal.sh`. Assine o relatório com a chave da release. `make promote RUN=<RUN> QA_REPORT=<arquivo>` verifica o vínculo e publica o conjunto em `BUILD_ROOT/releases`. Mantenha a última release assinada até passar os ensaios.
-
-Para candidatos com `SECURE_BOOT=signed`, acrescente os gates de OVMF, integridade de mídia, validação de módulos e dual boot com Windows, TPM 2.0 e BitLocker. [Matriz Secure Boot](secure-boot.md#evidência-e-gates)
+Vincule os resultados ao SHA-256 da ISO e ao commit. Antes de promover uma release, execute um segundo build limpo, compare CPVs, USE/ABI, configuração efetiva e conteúdo lógico e registre as diferenças justificadas. O alvo `make promote` pertence ao fluxo anterior. Para a etapa atual, registre a homologação em disco vazio de acordo com a matriz do Calamares.

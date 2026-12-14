@@ -1,6 +1,6 @@
 # Auditar os insumos e preparar a fila residual
 
-Para o SSD dedicado, as mídias históricas e o plano de rotação, consulte a [retomada no Fanxiang](retomada-fanxiang.md).
+Para preparar o SSD dedicado, consulte o [procedimento do host Gentoo no Fanxiang](instalar-host-gentoo-fanxiang.md).
 
 Use a [recuperação a partir do Windows](recuperar-ambiente.md) e a extração seletiva autenticada. A seleção cobre os GPKGs, distfiles, atributos VDB necessários, manifests, Stage 3, arquivos K0/K1/K2 e chaveiros públicos. O inventário original fica fora do checkout. Chaves privadas, o backup original e os dados de autenticação não entram na extração dos binários.
 
@@ -50,12 +50,10 @@ O K3 usa `gentoo-sources-7.3.7`, `linux-7.3.tar.xz` e `genpatches-7.3-9` da árv
 
 ## Ambientes de build e homologação
 
-- **Gentoo**. Use um host Linux AMD64 com AMD-V, Btrfs root:0700, pelo menos 180 GiB livres no início, 40 GiB de margem e 32 GiB de swap para o lançador. Instale os utilitários da [receita](reprodutibilidade.md), QEMU/KVM, OVMF Secure Boot e `swtpm` após aprovar a preparação do host. Comprove `/dev/kvm` antes de atribuir resultados a KVM. Pare se a identidade original de assinatura estiver indisponível.
-- **VMware no Windows**. Use VMware Workstation Pro em VM descartável com UEFI, Secure Boot, 4 vCPU e 8 GiB de RAM inicialmente. Use disco virtual de 100 GiB para o ensaio Linux; use estados independentes, discos virtuais e vTPM nos cenários Windows 11. Conserve as bases de confiança Microsoft e use a confiança PrataOS original no firmware virtual. Guarde NVRAM e discos do cenário antes de alterar o firmware virtual. Verifique a rota de execução com o hipervisor do Windows ativo. Um Gentoo dentro do VMware só pode substituir o host KVM se a virtualização aninhada funcionar e o guest disponibilizar `/dev/kvm`.
-- **QEMU/OVMF**. Use o lançador [de QA nativo](qa-instalador-nativo.md) em Linux. Faça evidência separada para VMware e QEMU. Em ambos, cubra [a matriz](qa-calamares.md), incluindo rEFInd automático, Windows 11 no mesmo disco e em discos separados e rejeições criptográficas.
+- **Gentoo**. Use um host Linux AMD64 com AMD-V, Btrfs root:0700, pelo menos 180 GiB livres no início, 40 GiB de margem e 32 GiB de swap para o lançador. Use QEMU e OVMF para o ensaio virtual. Comprove `/dev/kvm` antes de atribuir resultados a KVM. [Receita](reprodutibilidade.md)
+- **VMware no Windows**. Use VMware Workstation em VM descartável com UEFI e disco virtual vazio. Teste a Live como DVD virtual, desligue a VM após a conclusão do Calamares e desconecte o DVD antes do primeiro boot.
+- **QEMU/OVMF**. Apresente a Live híbrida como USB virtual e use um disco descartável separado como destino. Registre o resultado por hipervisor. [Matriz do Calamares](qa-calamares.md)
 
-Para a rodada VMware, crie um cenário por VM ou clone completo, com mídia autenticada no CD virtual e discos VMDK independentes. Antes de instalar, registre os identificadores dos discos dentro do guest, o estado do Secure Boot e as partições do Windows virtual. Para o primeiro boot, ejete a ISO, desligue a VM completamente e deixe o firmware chamar o rEFInd. Registre a entrada padrão e teste Windows e PrataOS em boots frios separados. Repita a rodada com as mídias negativas da matriz. Vincule a evidência do console, `BootOrder` e hashes da ISO ao SHA da candidata.
-
-Para retomar o host físico após autorização, identifique o NVMe dedicado por modelo, número de série e capacidade no Linux temporário. Reconfirme que pertence ao plano aprovado. Isole o NVMe do Windows durante o particionamento e use uma ESP própria no NVMe Gentoo. Transfira os insumos autenticados para o Btrfs privado, valide o plano Portage e teste a possibilidade de usar KVM antes da reconstrução. Preserve Secure Boot, chaves de firmware e as opções de recuperação do Windows.
+Para retomar o host físico após autorização, identifique o NVMe dedicado por modelo, número de série e capacidade no Linux temporário. Reconfirme que pertence ao plano aprovado. Isole o NVMe do Windows durante o particionamento e use uma ESP própria no NVMe Gentoo. Transfira os insumos autenticados para o Btrfs privado, valide o plano Portage e teste a possibilidade de usar KVM antes da reconstrução.
 
 O preparo desses ambientes evita usar discos físicos em ensaios. Instalação do host Gentoo, alterações de partições, compilação e reconstrução de mídias aguardam autorização própria.

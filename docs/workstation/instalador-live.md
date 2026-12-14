@@ -12,16 +12,14 @@ O módulo nativo aplica a seleção de teclado à sessão GNOME Wayland. A mesma
 
 ## Inicialização instalada
 
-O instalador verifica e copia os binários existentes de boot, K3 e K0 para a ESP dedicada. A instalação atual usa o caminho padrão UEFI `EFI/BOOT/BOOTX64.EFI` da ESP PrataOS, com K0 selecionado no primeiro boot e K3 disponível no menu. A validação final confere os arquivos copiados no destino antes de concluir. A configuração de entradas NVRAM e a sondagem da ESP Microsoft pertencem à rota histórica assinada.
+O instalador verifica e copia os binários de boot, K3 e K0 para a ESP dedicada. O firmware usa o caminho padrão UEFI `EFI/BOOT/BOOTX64.EFI`, com K0 selecionado no primeiro boot e K3 disponível no menu. A validação final confere os arquivos copiados na ESP do PrataOS.
 
-Quando a Live é gravada setor a setor, a imagem EFI da ISO também aparece como partição GPT do pendrive. A sondagem ignora essa partição quando o disco, a posição e o tamanho coincidem com a imagem EFI da Live montada em somente leitura e nenhuma entrada do Windows no firmware aponta para ela. Se a montagem de uma ESP candidata ao Windows falhar, o Calamares mostra o dispositivo e o diagnóstico da montagem.
+Quando a Live é gravada setor a setor, o pendrive pode mostrar sua própria partição EFI. O destino da instalação é o disco escolhido no Calamares, com uma ESP dedicada ao PrataOS.
 
-A candidata atual é homologada em UEFI com Secure Boot desativado. A verificação do Target pelo GnuPG e do sistema Live pelo dm-verity continua no instalador. Os ajustes do gerenciador de boot e os ensaios de dual boot ficam para uma etapa posterior.
+A candidata atual inicia em UEFI com Secure Boot desativado. O instalador verifica o Target com GnuPG e a integridade da Live com dm-verity.
 
 ## Histórico e homologação
 
 A receita anterior executava Zenity antes de abrir o Calamares. Falhas nessa fase podiam encerrar o launcher com diagnóstico no terminal. A causa do incidente original ainda precisa ser reproduzida na candidata histórica.
 
-As ISOs assinadas usam dm-verity. No Ventoy, teste o modo Normal com `VTOY_SECURE_BOOT_POLICY=1` em OVMF e exija a rejeição explícita de uma UKI adulterada. O modo GRUB2 é incompatível com a política estrita. [Política do Ventoy](https://github.com/ventoy/Ventoy/blob/master/SecureBoot.md)
-
-Siga [recuperação e reuso](recuperar-ambiente.md), [QA nativo](qa-instalador-nativo.md) e [matriz de evidências](qa-calamares.md).
+Consulte o [procedimento de reuso](recuperar-ambiente.md) e a [matriz de instalação](qa-calamares.md).

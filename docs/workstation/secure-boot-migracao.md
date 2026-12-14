@@ -1,5 +1,7 @@
 # Migração da construção de dezembro para UEFI Secure Boot
 
+> Registro histórico do RUN. Para preparar a Live atual, siga o [reempacotamento UEFI](recuperar-ambiente.md#live-uefi-para-homologação-da-instalação).
+
 O RUN de origem `7e17b46db77f.4xAiVe7Q` usa o commit `7e17b46db77ffad6854d11322a8a1330508d5e79` e o snapshot Gentoo `c85da85ad85f1c2ddbb98dfa60f2ec3607fe844c`. O diário registra target (950/950) e Live (850/850) concluídos. A migração produziu o candidato Secure Boot do RUN `fc47a513f623.RIUBwCTb`. Consulte a [proveniência](proveniencia.md) para as correções efetivamente feitas e o [roteiro de reconstrução](reprodutibilidade.md) para um RUN novo. A área física do RUN é privada. Os números de reaproveitamento só ficam disponíveis depois de inventariar os GPKGs e simular o resolvedor. [Diário do RUN](build-2026-12-09-10.md)
 
 ## 1. Preservar e inventariar a origem

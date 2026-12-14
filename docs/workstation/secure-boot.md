@@ -1,5 +1,7 @@
 # UEFI Secure Boot no Personal Performance
 
+> Registro histórico das candidatas assinadas. Para a instalação atual, siga o [roteiro da Live UEFI](instalador-live.md).
+
 O modo `SECURE_BOOT=signed` constrói Live e Recovery UEFI assinadas e instala rEFInd, K3 e K0 em uma ESP dedicada. Cada UKI reúne systemd-stub, kernel, microcódigo e initramfs, além da linha de comando autenticada. O modo `off` mantém a receita GRUB para as mídias e destinos legados.
 
 | Cadeia | Verificação |

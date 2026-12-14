@@ -1,5 +1,7 @@
 # Retomada no Fanxiang e transição das assinaturas
 
+> Registro histórico da transição das assinaturas. Para o host atual, use o [procedimento do Fanxiang](instalar-host-gentoo-fanxiang.md).
+
 Quando o Target vem das ISOs históricas, siga primeiro a [rota que preserva K3 e NVIDIA](reempacotar-target-recuperado.md).
 
 Estado em 12/12/2026. O Windows identifica o Fanxiang S660 2 TB como NVMe GPT sem partições, com cerca de 1.863 GiB disponíveis. O Kingston SNV2S500G contém Windows, ESP, MSR e recuperação. O disco USB preserva os insumos e as duas ISOs históricas. O plano exige confirmação física do modelo, serial e capacidade no Linux, pois a numeração de discos muda entre sistemas.
