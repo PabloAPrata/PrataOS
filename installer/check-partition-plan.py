@@ -23,14 +23,16 @@ def command(*args):
 def require_install_mode():
     if not Path("/sys/firmware/efi").is_dir():
         raise ValueError("Inicie a mídia em modo UEFI.")
-    if not Path("/usr/share/prata/secure-install").exists():
+    secure_install = Path("/usr/share/prata/secure-install").exists()
+    if not secure_install and not Path("/usr/share/prata/verity-install").exists():
         return
-    variables = Path("/sys/firmware/efi/efivars")
-    guid = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
-    for name, value in (("SecureBoot", 1), ("SetupMode", 0)):
-        raw = (variables / f"{name}-{guid}").read_bytes()
-        if len(raw) != 5 or raw[4] != value:
-            raise ValueError("Secure Boot deve estar ativo e Setup Mode desativado.")
+    if secure_install:
+        variables = Path("/sys/firmware/efi/efivars")
+        guid = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
+        for name, value in (("SecureBoot", 1), ("SetupMode", 0)):
+            raw = (variables / f"{name}-{guid}").read_bytes()
+            if len(raw) != 5 or raw[4] != value:
+                raise ValueError("Secure Boot deve estar ativo e Setup Mode desativado.")
     mapper = command("dmsetup", "status", "prata-verified").split()
     if len(mapper) != 4 or mapper[2:] != ["verity", "V"]:
         raise ValueError("A mídia Live precisa estar protegida por dm-verity.")

@@ -53,3 +53,16 @@ Use um host Gentoo AMD64 nativo separado do Windows. Se a construção for feita
 Em checkout separado, confirme Btrfs privado root:0700, os limites de espaço da [receita](reprodutibilidade.md), `/dev/kvm`, QEMU, OVMF Secure Boot, `swtpm`, GnuPG e ferramentas EFI. Use os insumos autenticados em `make plan-packages`. Apresente a fila residual e a estimativa por fase antes de compilar ou reconstruir imagens. Nas compilações autorizadas, use `MAKEOPTS="-j14"` e Portage `--jobs=1`.
 
 O Calamares `3.4.2-r2::prata-desktop` mantém as fontes e os patches Gentoo e inclui o patch PrataOS. Para reempacotar a candidata assinada, informe em `PRATA_INSTALLER_LIVE_SEED` um bundle autenticado no formato de `SB_REUSE_LIVE`, com Calamares r2, `efibootmgr` e dependências faltantes. O reempacotamento usa `--usepkgonly` offline e reaproveita o Target e o K0. Uma lacuna interrompe a preparação antes de compilar.
+
+## Live UEFI para homologação da instalação
+
+Use a VM Gentoo de construção com `BUILD_ROOT` privado e o checkout limpo. A candidata assinada anterior fornece o Calamares já instalado, o Target, a Recovery e os kernels preservados. O diretório de origem fornece o chaveiro público `release.gpg` da release.
+
+```bash
+export PRATA_RECOVERED_ISOS=/work/originais
+export PRATA_SIGNED_LIVE_CONFIG_SOURCE=/work/build/prata-installer-repack.Jqn5ufJT/candidate
+export PRATA_REPACK_EFI=uefi
+bash build/repack-live-installer.sh fc47a513f623.RIUBwCTb --qa
+```
+
+O resultado em `qa-candidate` serve para instalação em VM e tem manifesto SHA-256 local. A Live é preparada para UEFI com Secure Boot desativado e continua exigindo dm-verity e autenticação GPG do Target. Use o `PRIVATE_ENV` de release no lugar de `--qa` para gerar o manifesto GPG de uma nova candidata. Esse modo usa apenas a identidade GPG. [Matriz de instalação](qa-calamares.md)

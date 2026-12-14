@@ -1,4 +1,4 @@
-# Instalador da Live assinada
+# Instalador da Live UEFI
 
 **Instalar PrataOS** abre o Calamares. As etapas nativas cobrem idioma, localização, teclado, armazenamento, usuário, resumo, progresso e reinicialização. O pacote `3.4.2-r2::prata-desktop` preserva os patches Gentoo e acrescenta a política PrataOS ao módulo `partition`. O Polkit permite iniciar o launcher fixo na sessão local e ativa. A conta `live` tem senha bloqueada e fica fora dos grupos administrativos.
 
@@ -14,7 +14,9 @@ O módulo nativo aplica a seleção de teclado à sessão GNOME Wayland. A mesma
 
 O instalador verifica e grava rEFInd, K3 e K0 na ESP de destino. O job final registra o rEFInd como primeira entrada UEFI e confirma por releitura. A ESP Microsoft é lida em modo somente leitura. O rEFInd usa Windows como padrão quando detectado e K3 nos demais casos, com K0 como opção de recuperação. Caso haja várias ESPs Windows, a detecção consulta a ordem UEFI. A validação interrompe o fluxo se a identificação continuar ambígua.
 
-O firmware precisa confiar no certificado PrataOS original. O instalador preserva as bases de certificados. Verifique o boot direto do Windows e a política BitLocker separadamente. [Cadeia de confiança](secure-boot.md)
+Quando a Live é gravada setor a setor, a imagem EFI da ISO também aparece como partição GPT do pendrive. A sondagem ignora essa partição quando o disco, a posição e o tamanho coincidem com a imagem EFI da Live montada em somente leitura e nenhuma entrada do Windows no firmware aponta para ela. Se a montagem de uma ESP candidata ao Windows falhar, o Calamares mostra o dispositivo e o diagnóstico da montagem.
+
+A candidata atual é homologada em UEFI com Secure Boot desativado. A verificação do Target pelo GnuPG e do sistema Live pelo dm-verity continua no instalador. Os ajustes do gerenciador de boot e os ensaios de dual boot ficam para uma etapa posterior.
 
 ## Histórico e homologação
 

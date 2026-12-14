@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Configure rEFInd and its persistent UEFI entry on the installed ESP."""
 
+from array import array
 from dataclasses import dataclass
 import filecmp
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -15,6 +17,10 @@ import tempfile
 ESP_GUID = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
 REFIND_LOADER = r"\EFI\BOOT\BOOTX64.EFI"
 WINDOWS_LOADER = r"\EFI\Microsoft\Boot\bootmgfw.efi"
+LIVE_SOURCE = Path("/run/initramfs/prata-source")
+FIBMAP = 1
+FIGETBSZ = 2
+ISO_SECTOR_BYTES = 2048
 
 
 def command(*args):
@@ -135,8 +141,61 @@ def configure_firmware(disk, partition_number, partuuid):
         raise
 
 
-def find_windows(partitions, own_uuid):
-    found = []
+def iso_image_span(image, device_id):
+    from fcntl import ioctl
+
+    # Query the ISO9660 block mapping without reading the EFI image.
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+    with os.fdopen(os.open(image, flags), "rb") as file:
+        fd = file.fileno()
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or not info.st_size
+                or f"{os.major(info.st_dev)}:{os.minor(info.st_dev)}" != device_id):
+            return None
+        block_size = array("i", [0])
+        ioctl(fd, FIGETBSZ, block_size)
+        last_block = (info.st_size - 1) // block_size[0]
+        first = array("i", [0])
+        last = array("i", [last_block])
+        ioctl(fd, FIBMAP, first)
+        ioctl(fd, FIBMAP, last)
+        if first[0] <= 0 or last[0] != first[0] + last_block:
+            return None
+        # xorriso pads the GPT extent to a whole ISO sector.
+        padded_size = (info.st_size + ISO_SECTOR_BYTES - 1) // ISO_SECTOR_BYTES * ISO_SECTOR_BYTES
+        return first[0] * block_size[0], padded_size
+
+
+def live_esp(partitions, candidates):
+    if not candidates:
+        return None
+    try:
+        mounts = json.loads(command("findmnt", "--json", "--mountpoint", str(LIVE_SOURCE),
+                                    "--output", "MAJ:MIN,FSTYPE,OPTIONS"))["filesystems"]
+    except subprocess.CalledProcessError:
+        return None
+    if (len(mounts) != 1 or mounts[0]["fstype"] != "iso9660"
+            or "ro" not in mounts[0]["options"].split(",")):
+        return None
+    device_id = mounts[0]["maj:min"]
+    sources = [part for part in partitions if part["maj:min"] == device_id and part["type"] == "disk"]
+    if len(sources) != 1:
+        return None
+    disk = sources[0]["path"]
+    siblings = [part for part in candidates if part["pkname"] in (disk, disk.removeprefix("/dev/"))]
+    if not siblings:
+        return None
+    try:
+        span = iso_image_span(LIVE_SOURCE / "boot/efi.img", device_id)
+    except OSError:
+        return None
+    matches = [part["path"] for part in siblings
+               if part["start"] is not None and (int(part["start"]) * 512, int(part["size"])) == span]
+    return matches[0] if len(matches) == 1 else None
+
+
+def find_windows(partitions, own_uuid, firmware):
+    candidates = []
     for part in partitions:
         part_uuid = (part.get("partuuid") or "").lower()
         if part_uuid == own_uuid or (part.get("parttype") or "").lower() != ESP_GUID:
@@ -145,9 +204,20 @@ def find_windows(partitions, own_uuid):
             continue
         if part.get("fstype") != "vfat":
             continue
+        candidates.append(part)
+    media_esp = live_esp(partitions, candidates)
+    found = []
+    for part in candidates:
+        part_uuid = part["partuuid"].lower()
+        if part["path"] == media_esp and not firmware.exact(part_uuid, WINDOWS_LOADER):
+            continue
         with tempfile.TemporaryDirectory(prefix="prata-windows-esp-") as directory:
-            command("mount", "--types", "vfat", "--options", "ro,nodev,noexec,nosuid",
-                    "--", part["path"], directory)
+            try:
+                command("mount", "--types", "vfat", "--options", "ro,nodev,noexec,nosuid",
+                        "--", part["path"], directory)
+            except subprocess.CalledProcessError as error:
+                reason = (error.stderr or "").strip() or f"código de saída {error.returncode}"
+                raise ValueError(f"Falha ao inspecionar a ESP {part['path']} em somente leitura. {reason}") from error
             try:
                 if (Path(directory) / "EFI/Microsoft/Boot/bootmgfw.efi").is_file():
                     found.append(part_uuid)
@@ -155,7 +225,6 @@ def find_windows(partitions, own_uuid):
                 command("umount", "--", directory)
     found = sorted(set(found))
     if len(found) > 1:
-        firmware = Firmware.read()
         for number in firmware.order:
             entry = firmware.entries.get(number)
             if entry and entry.active and entry.loader == WINDOWS_LOADER.lower() and entry.partuuid in found:
@@ -188,8 +257,8 @@ def configure_menu(esp, system, windows):
 
 
 def partitions_on_host():
-    return json.loads(command("lsblk", "--json", "--list", "--paths", "--output",
-                              "PATH,PARTUUID,PARTTYPE,FSTYPE,PKNAME,PARTN"))["blockdevices"]
+    return json.loads(command("lsblk", "--json", "--list", "--paths", "--bytes", "--output",
+                              "PATH,PARTUUID,PARTTYPE,FSTYPE,PKNAME,PARTN,TYPE,MAJ:MIN,START,SIZE"))["blockdevices"]
 
 
 def configure(root):
@@ -215,7 +284,7 @@ def configure(root):
     if not partuuid or not own["partn"] or not own["pkname"]:
         raise ValueError("A ESP precisa ter PARTUUID, número de partição e disco pai.")
     parent = str(Path("/dev", own["pkname"])) if not own["pkname"].startswith("/") else own["pkname"]
-    windows = find_windows(partitions, partuuid)
+    windows = find_windows(partitions, partuuid, Firmware.read())
     configure_menu(esp, system, windows)
     command("sync", "-f", str(root))
     configure_firmware(parent, own["partn"], partuuid)
@@ -224,9 +293,10 @@ def configure(root):
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--probe"]:
-            if Firmware.read().next:
+            firmware = Firmware.read()
+            if firmware.next:
                 raise ValueError("Outra inicialização única está agendada no firmware.")
-            find_windows(partitions_on_host(), "")
+            find_windows(partitions_on_host(), "", firmware)
         elif len(sys.argv) == 2 and re.fullmatch(r"/tmp/calamares-root-[A-Za-z0-9_-]+", sys.argv[1]):
             configure(Path(sys.argv[1]))
         else:

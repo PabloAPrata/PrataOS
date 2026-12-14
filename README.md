@@ -1,6 +1,6 @@
 # PrataOS Personal Performance
 
-Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. O Target e o Replay usam Zen 3, e as mídias mantêm o perfil genérico. Live e Recovery assinadas usam K0 com UKI assinada e dm-verity. O [Calamares](docs/workstation/instalador-live.md) instala rEFInd e K0/K3 em ESP dedicada e configura a inicialização automática.
+Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. O Target e o Replay usam Zen 3, e as mídias mantêm o perfil genérico. A prioridade atual é instalar pelo Calamares em modo UEFI com Secure Boot desativado e validar a primeira inicialização. [Instalador](docs/workstation/instalador-live.md)
 
 Para retomar a partir do Windows, use o [procedimento de recuperação dos insumos](docs/workstation/recuperar-ambiente.md). Confira as evidências exigidas na [matriz do Calamares](docs/workstation/qa-calamares.md) antes de promover uma candidata.
 
@@ -31,7 +31,7 @@ Execute em sessão Gentoo nativa com um checkout limpo do commit a construir. O 
 | `NVIDIA_LICENSE` | `none` por padrão. Use `private` somente após autorização de instalação local e inclusão na mídia privada |
 | `K3_EXPERIMENT` | `baseline` por padrão. `hz1000`, `preempt` e `generic` geram variantes de ensaio |
 
-O preflight lista as ferramentas nativas obrigatórias. O fluxo assinado requer ukify, sbsign, sbverify, veritysetup, xorriso e ferramentas FAT; o fluxo legado depende de GRUB/Catalyst. Configure o acesso ao agente GPG e chaves externas conforme [Secure Boot](docs/workstation/secure-boot.md).
+O preflight lista as ferramentas nativas obrigatórias. A próxima Live parte da candidata autenticada recuperada, com K0, Target, Calamares e Recovery reaproveitados. O ensaio local funciona sem chave EFI. A publicação da candidata mantém a assinatura GPG do manifesto. [Procedimento de reempacotamento](docs/workstation/recuperar-ambiente.md#live-uefi-para-homologação-da-instalação)
 
 Para uma candidata equivalente, use o [procedimento de reconstrução](docs/workstation/reprodutibilidade.md). Ele orienta o backup de insumos, a importação autenticada e a aprovação de `make plan-packages` antes de `make packages`. Use `make release RUN=<RUN>` após as fases; `make promote` exige QA assinado. Em uma interrupção, consulte o log e os pontos de retomada em vez de alterar marcadores.
 
@@ -39,6 +39,6 @@ Para uma candidata equivalente, use o [procedimento de reconstrução](docs/work
 
 A instalação RC1 GNOME com K0/Nouveau é uma referência histórica. A workstation agora usa Windows 11, e o ambiente de construção precisa ser restabelecido. O RUN `fc47a513f623.RIUBwCTb` produziu uma candidata Secure Boot e passou nos testes estáticos segundo o operador. A [proveniência](docs/workstation/proveniencia.md) registra essas verificações. A integração atual depende das evidências na [matriz do Calamares](docs/workstation/qa-calamares.md).
 
-## UEFI Secure Boot
+## Referência histórica
 
-Use `SECURE_BOOT=signed` para produzir Live e Recovery UEFI e instalar rEFInd com UKIs assinadas. A documentação cobre os insumos, as atualizações, a preservação da confiança Windows e a homologação. [Secure Boot](docs/workstation/secure-boot.md)
+As evidências e a receita Secure Boot das candidatas anteriores ficam disponíveis para manutenção histórica. [Secure Boot](docs/workstation/secure-boot.md)

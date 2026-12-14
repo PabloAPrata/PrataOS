@@ -1,21 +1,20 @@
 # Evidências de aprovação do Calamares
 
-Use [QEMU/KVM](qa-instalador-nativo.md) com OVMF Secure Boot, TPM 2.0, discos virtuais e NVRAM descartável. Prepare Windows com mídia Microsoft e use clones dos discos e do TPM por cenário. Registre commit, hashes das ISOs, versões de QEMU/OVMF, resultado e evidências no relatório assinado.
+Na etapa atual, use UEFI com Secure Boot desativado no QEMU/OVMF e VMware, um disco virtual vazio e NVRAM descartável. Registre commit, hash da ISO, hipervisor, resultado e evidências. Passe ao teste físico após validar o pendrive virtual, a instalação completa pelo Calamares e a primeira inicialização sem a mídia. O teste físico depende de autorização para o disco de destino. Os ensaios de rEFInd, dual boot e Secure Boot ficam fora desta etapa.
 
 | Cenário | Evidência exigida |
 | --- | --- |
-| Live e Recovery | Boot direto, `SecureBoot=1`, `SetupMode=0`, dm-verity, lockdown, assinatura obrigatória e log TPM/PCR |
+| Live e Recovery | Boot UEFI com Secure Boot desativado. Confirmar dm-verity e verificação do Target pelo Calamares |
+| Live gravada setor a setor | Apresentar a ISO híbrida como USB virtual. Confirmar que a própria ESP da mídia fica fora da sondagem e que a GPT do destino descartável é criada após confirmação no Calamares |
 | Interface | Captura por tela, incluindo resumo, resultado e teclado na sessão GNOME Wayland. Verificar `us+intl`, ABNT2, idioma, fuso e persistência após login |
 | Disco vazio, área livre e manual | GPT antes/depois, ESP PrataOS, Btrfs, subvolumes, tamanho escolhido e hashes das partições preservadas |
 | Substituição e redimensionamento | Substituir Linux em imagem descartável. Redimensionar ext4 e Btrfs separadamente, verificar conteúdo e recusar redimensionamento Microsoft |
-| Windows em disco compartilhado e separado | Usar Windows 11 real. Comparar ESP, MSR, Recovery e dados logo após instalar e antes do próximo boot Windows. Conferir a entrada UEFI original |
-| Boot frio e repetição | Remover a ISO e usar a NVRAM da instalação. Confirmar rEFInd automático em dois boots frios, Windows por padrão quando detectado, K3/K0 e boot Windows direto. Verificar ausência de duplicatas para a mesma ESP |
+| Primeiro boot | Remover a ISO, iniciar pelo disco instalado e confirmar acesso à sessão PrataOS |
 | Cancelamento e falhas | Comprovar disco idêntico antes da confirmação. Após a primeira escrita, provocar falha em VM e verificar erro visível, limpeza e indicação do estado parcial. Testar falha UEFI e restauração da ordem |
-| Rejeições criptográficas | Comprovar rejeição explícita de UKIs sem assinatura, alteradas ou revogadas, módulos adulterados ou sem assinatura, payload inválido e mídia corrompida |
-| Ventoy | Comparar boot direto e Normal sob política estrita, incluindo rejeição de UKI adulterada. Registrar versão e limitações |
+| Integridade | Confirmar rejeição de payload inválido e imagem protegida por dm-verity corrompida |
 | Hardware | Registrar firmware, BitLocker e carregamento e estabilidade dos módulos NVIDIA na RTX sob autorização própria |
 
-A fixture `install-dual` comprova preservação da partição sintética. Os dois ensaios Windows exigem um Windows 11 instalado. A promoção exige os cenários individuais e uma reconstrução limpa equivalente. [Critérios de promoção](qa.md)
+As instruções abaixo registram os ensaios de Secure Boot e Windows das candidatas anteriores.
 
 ## VMware Workstation
 

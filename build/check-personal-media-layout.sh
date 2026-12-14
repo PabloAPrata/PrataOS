@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 out=${run:?}/output
+boot_policy=$(cat "$run/inputs/secure-boot")
 for edition in live recovery; do
     iso="$out/prata-personal-$edition.iso"
     report="$run/logs/$edition-eltorito.txt"
     xorriso -indev "$iso" -report_el_torito plain > "$report" 2>&1
-    if [[ $(cat "$run/inputs/secure-boot") == signed ]]; then
+    if [[ $boot_policy == signed || $boot_policy == uefi ]]; then
         work=$run/media/secure-$edition
         xorriso -osirrox on -indev "$iso" -extract /boot/efi.img "$work/extracted-esp.img"
         xorriso -indev "$iso" -find /ventoy.dat -exec lsdl | grep -F ventoy.dat
         mcopy -i "$work/extracted-esp.img" ::/EFI/BOOT/BOOTX64.EFI "$work/extracted.efi"
-        sbverify --cert "$run/inputs/sb-efi.pem" "$work/extracted.efi"
+        if [[ $boot_policy == signed || $edition == recovery ]]; then
+            sbverify --cert "$run/inputs/sb-efi.pem" "$work/extracted.efi"
+        fi
         cmp "$work/extracted.efi" "$work/BOOTX64.EFI"
     else
         grep -Eq 'El Torito boot img.*BIOS[[:space:]]+y' "$report"
@@ -19,6 +22,10 @@ for edition in live recovery; do
     xorriso -indev "$iso" -find /LiveOS/squashfs.img -exec lsdl | grep 'squashfs.img'
 done
 live_image="$run/media/live/LiveOS/squashfs.img"
+if [[ $boot_policy == uefi ]]; then
+    unsquashfs -cat "$live_image" usr/share/prata/verity-install >/dev/null
+    ! unsquashfs -cat "$live_image" usr/share/prata/secure-install >/dev/null 2>&1
+fi
 unsquashfs -cat "$live_image" etc/hostname | grep -Fx prataos-live
 for path in calamares.desktop gentoo-installer.desktop; do
     if [[ $path == calamares.desktop ]]; then

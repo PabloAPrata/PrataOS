@@ -1,5 +1,6 @@
 import importlib.machinery
 import importlib.util
+import json
 import os
 from pathlib import Path
 import sys
@@ -27,6 +28,16 @@ bench = load("bench", Path("benchmarks/compare.py"))
 class StorageTests(unittest.TestCase):
     def setUp(self):
         self.plan = {"disk": "/dev/vdb", "diskseq": "19", "original": [], "edits": [], "reset": False}
+
+    @patch.object(storage, "command", side_effect=["0 10 verity V", ""])
+    @patch.object(Path, "read_bytes")
+    @patch.object(Path, "exists", autospec=True, side_effect=lambda path: path.name == "verity-install")
+    @patch.object(Path, "is_dir", return_value=True)
+    def test_uefi_install_checks_verity_and_probes_storage_without_secure_boot(self, is_dir, exists, read, command):
+        storage.require_install_mode()
+        read.assert_not_called()
+        self.assertEqual(command.call_args_list[0].args, ("dmsetup", "status", "prata-verified"))
+        self.assertEqual(command.call_args_list[1].args[-2:], ("/usr/libexec/prata-configure-installed-boot", "--probe"))
 
     @patch.object(storage, "current_disk")
     @patch.object(Path, "read_text", return_value="20")
@@ -108,6 +119,59 @@ class FirmwareTests(unittest.TestCase):
         result = boot.Firmware.read()
         self.assertEqual(result.exact(self.uuid, boot.REFIND_LOADER), ["0002"])
         self.assertEqual(result.entries["0003"], boot.Entry(True, "", ""))
+
+
+class WindowsDiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.usb = {"path": "/dev/sda", "maj:min": "8:0", "type": "disk"}
+        self.media = {"path": "/dev/sda2", "pkname": "/dev/sda", "maj:min": "8:2", "type": "part",
+                      "start": 128, "size": 138223616, "parttype": boot.ESP_GUID, "fstype": "vfat",
+                      "partuuid": "11111111-0000-0000-0000-000000000000"}
+        self.windows = dict(self.media, path="/dev/sdb1", pkname="sdb", **{"maj:min": "8:17"},
+                            partuuid="22222222-0000-0000-0000-000000000000")
+        self.firmware = boot.Firmware((), "", {})
+        self.mount_info = {"maj:min": "8:0", "fstype": "iso9660", "options": "ro,nodev,nosuid"}
+
+    @patch.object(boot, "iso_image_span", return_value=(65536, 138223616))
+    @patch.object(boot, "command")
+    def test_skips_exact_hybrid_esp_and_probes_windows(self, command, image_span):
+        probes = []
+
+        def run(*args):
+            if args[0] == "findmnt":
+                return json.dumps({"filesystems": [self.mount_info]})
+            if args[0] == "mount":
+                probes.append(args[-2])
+                self.assertEqual(args[4], "ro,nodev,noexec,nosuid")
+                self.assertEqual(args[-2], self.windows["path"])
+                loader = Path(args[-1], "EFI/Microsoft/Boot/bootmgfw.efi")
+                loader.parent.mkdir(parents=True)
+                loader.touch()
+
+        command.side_effect = run
+        result = boot.find_windows([self.usb, self.media, self.windows], "", self.firmware)
+        self.assertEqual(result, self.windows["partuuid"])
+        self.assertEqual(probes, [self.windows["path"]])
+        image_span.assert_called_once_with(boot.LIVE_SOURCE / "boot/efi.img", "8:0")
+
+    @patch.object(boot, "iso_image_span", return_value=(65536, 138223616))
+    @patch.object(boot, "command")
+    def test_unreadable_esp_blocks_with_mount_error(self, command, image_span):
+        windows_entry = boot.Entry(True, self.media["partuuid"], boot.WINDOWS_LOADER.lower())
+        confirmed_windows = boot.Firmware(("0001",), "", {"0001": windows_entry})
+        for disk, mount, span, firmware in (
+            (self.usb, self.mount_info, (65536, 138223616), confirmed_windows),
+            (self.usb, self.mount_info, (131072, 138223616), self.firmware),
+            (self.usb, dict(self.mount_info, options="rw"), (65536, 138223616), self.firmware),
+            (dict(self.usb, type="rom"), self.mount_info, (65536, 138223616), self.firmware),
+            (dict(self.usb, type="loop"), self.mount_info, (65536, 138223616), self.firmware),
+        ):
+            with self.subTest(disk=disk, mount=mount, span=span, firmware=firmware):
+                image_span.return_value = span
+                command.side_effect = [json.dumps({"filesystems": [mount]}),
+                                       subprocess.CalledProcessError(32, "mount", stderr="erro real do FAT")]
+                with self.assertRaisesRegex(ValueError, r"/dev/sda2.*erro real do FAT"):
+                    boot.find_windows([disk, self.media], "", firmware)
 
 
 class RefindTests(unittest.TestCase):

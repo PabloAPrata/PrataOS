@@ -25,24 +25,38 @@ source build/repack-signed-live-config.sh
 id=$1
 original=$destination/runs/$id
 candidate=$destination/candidates/$id
-envfile=$(realpath -e -- "$2")
-[[ $envfile == /run/prata-signing.*/build.env && $(stat -c '%u:%a' "$envfile") == 0:600 &&
-    $(stat -c '%u:%a' "${envfile%/*}") == 0:700 &&
-    $(findmnt -T "$envfile" -nro FSTYPE) == tmpfs ]] || fail 'Use o PRIVATE_ENV root:0600 em tmpfs.'
-source "$envfile"
 source_inputs=$original/inputs
 recovered=${PRATA_RECOVERED_ISOS:-}
 signed_source=${PRATA_SIGNED_LIVE_CONFIG_SOURCE:-}
+uefi_only=${PRATA_REPACK_EFI:-signed}
+qa_only=no
+case "$uefi_only" in signed|uefi) ;; *) fail 'PRATA_REPACK_EFI deve ser uefi ou signed.' ;; esac
+if [[ $2 == --qa ]]; then
+    [[ $uefi_only == uefi ]] || fail 'Use --qa com PRATA_REPACK_EFI=uefi.'
+    qa_only=yes
+else
+    envfile=$(realpath -e -- "$2")
+    [[ $envfile == /run/prata-signing.*/build.env && $(stat -c '%u:%a' "$envfile") == 0:600 &&
+        $(stat -c '%u:%a' "${envfile%/*}") == 0:700 &&
+        $(findmnt -T "$envfile" -nro FSTYPE) == tmpfs ]] || fail 'Use o PRIVATE_ENV root:0600 em tmpfs.'
+    source "$envfile"
+fi
 git_check=(git -c "safe.directory=$project")
 commit=$("${git_check[@]}" rev-parse HEAD)
 [[ -z $("${git_check[@]}" status --porcelain --untracked-files=normal) ]] ||
     fail 'Use um checkout limpo da revisão do instalador.'
-for tool in xorriso mcopy mkfs.vfat ukify sbverify sbsign gpg gpgv objcopy openssl lsinitrd \
+for tool in xorriso mcopy mkfs.vfat ukify sbverify gpg gpgv objcopy openssl lsinitrd \
     veritysetup blkid unsquashfs mksquashfs; do
     command -v "$tool" >/dev/null || fail "Ferramenta ausente: $tool"
 done
 prata_check_squashfs_zstd || fail 'Use mksquashfs e unsquashfs com suporte funcional a zstd.'
-if [[ -n $recovered ]]; then
+if [[ $uefi_only == uefi ]]; then
+    [[ $# == 2 && -n $recovered && -n $signed_source ]] ||
+        fail 'A rota UEFI requer a candidata assinada e o keyring público de referência.'
+    source_inputs=$(realpath -e -- "$recovered")
+    cert=$signed_source/secure-boot-db.pem
+    release_key=B1255EF273E6A0F233F08B7EC0030E9C3EC07340
+elif [[ -n $recovered ]]; then
     [[ $# == 2 ]] || fail 'A recuperação por ISO exige uma tentativa nova.'
     candidate=$(realpath -e -- "$recovered")
     prata_recovered_inputs "$id" "$candidate"
@@ -59,15 +73,22 @@ else
     cert=$original_cert
     release_key=$(cat "$source_inputs/release-key")
 fi
-key=$(private_key "${SB_EFI_KEY:?Informe a chave EFI autorizada}" "$destination")
-[[ $key == "${envfile%/*}/efi.key" ]]
-key_public=$(openssl pkey -in "$key" -passin pass: -pubout)
-[[ -n $key_public && $key_public == "$(openssl x509 -in "$cert" -pubkey -noout)" ]]
+if [[ $uefi_only == signed ]]; then
+    command -v sbsign >/dev/null || fail 'Ferramenta ausente: sbsign'
+    key=$(private_key "${SB_EFI_KEY:?Informe a chave EFI autorizada}" "$destination")
+    [[ $key == "${envfile%/*}/efi.key" ]]
+    key_public=$(openssl pkey -in "$key" -passin pass: -pubout)
+    [[ -n $key_public && $key_public == "$(openssl x509 -in "$cert" -pubkey -noout)" ]]
+fi
 [[ $release_key =~ ^[[:xdigit:]]{40}$ ]]
-release_home=$(realpath -e -- "${RELEASE_GNUPGHOME:?Informe o GNUPGHOME da release}")
-[[ $(stat -c '%u:%a' "$release_home") == 0:700 &&
-    $release_home != "$destination/"* && $release_home != "$project/"* ]]
-if [[ -t 0 ]]; then GPG_TTY=$(tty); export GPG_TTY; fi
+if [[ $qa_only == no ]]; then
+    release_home=$(realpath -e -- "${RELEASE_GNUPGHOME:?Informe o GNUPGHOME da release}")
+    [[ $(stat -c '%u:%a' "$release_home") == 0:700 &&
+        $release_home != "$destination/"* && $release_home != "$project/"* ]]
+fi
+if [[ $qa_only == no && -t 0 ]] && GPG_TTY=$(tty 2>/dev/null); then
+    export GPG_TTY
+fi
 sign_release_manifest() {
     local -a mode=(--batch)
     if [[ -t 0 && -n ${GPG_TTY:-} ]]; then

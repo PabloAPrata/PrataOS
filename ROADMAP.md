@@ -6,11 +6,10 @@ Gerar na workstation física uma ISO Gentoo GNOME instalável offline, preservar
 
 A RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso` é a referência histórica. A estação usa Windows 11. A retomada parte da [auditoria dos insumos](docs/workstation/recuperar-ambiente.md) e de um novo host Gentoo. O candidato Secure Boot do RUN `fc47a513f623.RIUBwCTb` passou pelos testes estáticos segundo o operador. A nova integração exige a [matriz completa do Calamares](docs/workstation/qa-calamares.md).
 
-## Estado da candidata Secure Boot
+## Próxima candidata de instalação
 
-- A [proveniência](docs/workstation/proveniencia.md) documenta o RUN histórico, as correções e a paridade registrada de 811 pacotes.
-- Primeiro gate pendente: [QA QEMU/OVMF](docs/workstation/qa-candidato.md) com Live, Recovery, casos negativos, Calamares e primeiro boot K3/K0. Depois, avaliar QA físico e [dual boot](docs/workstation/dual-boot-refind.md).
-- Abra um RUN independente para a [reconstrução limpa](docs/workstation/reprodutibilidade.md), após arquivar e verificar os insumos e obter autorização para a janela de construção.
+- Reempacotar a Live com a correção do pendrive e testar a instalação nativa e a primeira inicialização em UEFI com Secure Boot desativado, primeiro em QEMU/OVMF e VMware, depois em hardware autorizado. [Matriz atual](docs/workstation/qa-calamares.md)
+- Reaproveitar os artefatos autenticados e registrar os resultados da instalação. A etapa atual adia a homologação de dual boot e os ajustes do rEFInd. [Proveniência](docs/workstation/proveniencia.md)
 
 ## Próximos passos em ordem
 
@@ -34,4 +33,4 @@ Os testes de desempenho e integração são feitos nesta workstation. Ensaios co
 3. Os testes da receita já executados incluem checks Bash/Python, assinatura com rejeição de payload adulterado, resolução Portage da seleção de aplicativos, composição XKB/Compose, configuração GNOME/Bluetooth em staging e compilação isolada do Decibels com TypeScript 6. O ensaio completo do instalador e da ISO ainda não aconteceu nesta trilha.
 4. Quando um insumo estiver ausente, registre o bloqueio concreto e o resultado do último comando. Preserve o checkout do RUN ativo e as receitas históricas da Builder/RC1. A receita corrente é o `Makefile` desta branch e os scripts `build/personal-*.sh`.
 
-A migração para o modo Secure Boot usa um RUN independente e insumos binários autenticados por árvore. [Plano de migração e homologação](docs/workstation/secure-boot-migracao.md)
+O planejamento anterior de Secure Boot permanece como referência histórica. [Plano arquivado](docs/workstation/secure-boot-migracao.md)
