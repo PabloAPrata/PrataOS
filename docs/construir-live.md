@@ -1,6 +1,6 @@
 # Construir o PrataOS em uma máquina limpa
 
-O fluxo compila o sistema a partir do Gentoo e gera o K3 otimizado para Zen 3. A ISO inicia pelo rEFInd e instala o PrataOS pelo Calamares. Depois da instalação, o rEFInd do disco oferece K0 como opção padrão e K3 no menu. O inventário vem da Live testada em 13/12/2026. A construção integral por este roteiro ainda aguarda homologação.
+O fluxo compila o sistema a partir do Gentoo e gera o K3 otimizado para Zen 3. A ISO inicia pelo rEFInd e instala o PrataOS pelo Calamares. Depois da instalação, o rEFInd do disco oferece K0 como opção padrão e K3 no menu. As versões e configurações foram obtidas da candidata de referência.
 
 ## Ambiente
 
@@ -59,4 +59,12 @@ make packages kernel stage4 iso test
 make release
 ```
 
-As ISOs `prata-personal-live.iso` e `prata-personal-recovery.iso` ficam em `$BUILD_ROOT/candidates/$RUN`. Inicie a Live em uma VM UEFI com disco vazio. Confirme que aparece o rEFInd, instale pelo Calamares e desconecte a mídia. No primeiro boot pelo disco instalado, confirme que o rEFInd seleciona K0 e o GNOME abre com o usuário criado na instalação. [Matriz do Calamares](workstation/qa-calamares.md)
+As ISOs `prata-personal-live.iso` e `prata-personal-recovery.iso` ficam em `$BUILD_ROOT/candidates/$RUN`.
+
+## Homologação
+
+Em 13/12/2026, a Live reempacotada instalou o PrataOS pelo Calamares em disco vazio no QEMU/OVMF (pendrive virtual) e no VMware (DVD virtual). Nos dois testes, o sistema instalado chegou ao GNOME após a remoção da mídia. [Registro da candidata testada](https://github.com/PabloAPrata/PrataOS/blob/22f801f4ce31ed5c09b9d5090081a6c1007b7af5/docs/workstation/recuperar-ambiente.md#live-uefi-para-homologação-da-instalação)
+
+Para validar uma Live produzida por este guia, repita a instalação em disco vazio nos dois hipervisores. Confira o menu rEFInd da mídia, a conclusão do Calamares e o primeiro boot pelo disco com K0 e a conta criada no instalador. Confirme também a inicialização da Recovery.
+
+A reconstrução integral deste guia e a homologação em hardware físico continuam pendentes.

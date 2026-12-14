@@ -1,10 +1,10 @@
 # Roteiro do Pablo para a primeira ISO Personal Performance
 
-Este roteiro prepara o build na workstation Gentoo física, recompila os conjuntos de pacotes e termina com uma ISO identificada e verificada para ensaio em VM UEFI. A receita vigente usa GNOME, GDM, Calamares, GRUB, K0 e K3. A `master` recebeu a árvore da `personal-performance` em `9d455e6`. O backup da linha KDE está em `backup/master-before-personal-performance-20261209`.
+Este roteiro histórico descreve a primeira candidata para a workstation Gentoo física, com GNOME, GDM, Calamares, GRUB, K0 e K3. A `master` recebeu a árvore da `personal-performance` em `9d455e6`. O backup da linha KDE ficou registrado como `backup/master-before-personal-performance-20261209`. Para preparar um ambiente limpo e gerar as ISOs UEFI com rEFInd, siga o guia atual. [Construção do zero](docs/construir-live.md)
 
 O hardware físico permite coletar as instruções reais do Ryzen 7 5700X e mapear os controladores da máquina. Também fornece as condições para os testes futuros de NVIDIA, áudio, rede e desempenho. Compilar para Zen 3 em uma VM é tecnicamente possível quando as instruções necessárias estão expostas. A compilação nativa simplifica essa conferência. Ganhos e estabilidade serão medidos depois.
 
-> **Retomada do RUN de 09–10/12/2026:** este arquivo conserva a receita automatizada original. Para a execução atual, com target e Live já concluídos, veja [diário e gates de recuperação](docs/workstation/build-2026-12-09-10.md). Não execute novamente preflight/rootfs/packages nem mude o commit do checkout ativo. O fluxo manual aprovado usa binários oficiais genéricos no Live/Recovery, sem mudar o target. O plano de dual boot é [rEFInd pós-instalação](docs/workstation/dual-boot-refind.md).
+> O RUN de 09–10/12/2026 já tinha Target e Live concluídos. Preserve o checkout fixado e retome a partir do estado registrado. A retomada manual usava binários oficiais genéricos na Live e na Recovery. [Diário e critérios de recuperação](https://github.com/PabloAPrata/PrataOS/blob/22f801f4ce31ed5c09b9d5090081a6c1007b7af5/docs/workstation/build-2026-12-09-10.md) · [Plano histórico de dual boot](https://github.com/PabloAPrata/PrataOS/blob/22f801f4ce31ed5c09b9d5090081a6c1007b7af5/docs/workstation/dual-boot-refind.md)
 
 ## 1. Entender o que será reconstruído
 
@@ -80,7 +80,7 @@ journalctl --user -b -u pipewire -u wireplumber --no-pager > "$AUDIT/pipewire-pa
 
 O K3 parte do `.config` efetivo do K2, aplica `config/kernel/personal.config`, resolve dependências com `olddefconfig` e registra os diffs K0→K3 e K2→K3. Seu fragmento atual seleciona alguns drivers do PC, mas a cobertura completa e a remoção dos componentes dispensáveis ainda precisam ser auditadas.
 
-Compare o inventário com `docs/workstation/k3.md`. Confira Ryzen/AMD P-State/SMT, IOMMU, NVMe/AHCI/Btrfs, USB xHCI PCI, armazenamento USB/UAS, HID, R8169, Intel IWLWIFI/IWLMVM, Bluetooth Intel, áudio Realtek e HDMI, sensores e firmware. Cada linha precisa ter o dispositivo identificado, o driver, suas dependências e o firmware correspondente. Periféricos desconectados, Bluetooth e portas sem dispositivos também precisam entrar nessa revisão.
+Compare o inventário com a matriz histórica do K3. Confira Ryzen/AMD P-State/SMT, IOMMU, NVMe/AHCI/Btrfs, USB xHCI PCI, armazenamento USB/UAS, HID, R8169, Intel IWLWIFI/IWLMVM, Bluetooth Intel, áudio Realtek e HDMI, sensores e firmware. Cada linha precisa ter o dispositivo identificado, o driver, suas dependências e o firmware correspondente. Periféricos desconectados, Bluetooth e portas sem dispositivos também precisam entrar nessa revisão. [Matriz do K3](https://github.com/PabloAPrata/PrataOS/blob/22f801f4ce31ed5c09b9d5090081a6c1007b7af5/docs/workstation/k3.md)
 
 A primeira candidata usará `K3_EXPERIMENT=baseline`, 300 Hz e preempção lazy. A configuração final será arquivada como `k3.config`. Qualquer mudança que sair desta auditoria deve ser feita e commitada antes do preflight. O build interrompe se um símbolo solicitado pelo fragmento não sobreviver a `olddefconfig`. A inspeção dos drivers ainda dependerá de ensaios físicos posteriores.
 
@@ -106,7 +106,6 @@ git add -- INSTRUCOES-PABLO.md \
     config/services/prata-service-policy.txt \
     packages/gnome-physical.txt \
     config/kernel/k3-hardware.config \
-    docs/workstation/nvidia-rethunk.md \
     patches/kernel/x86-znver3-7.3.patch
 git diff --cached --check
 git commit -m "Documenta build físico integral até a ISO de testes"
@@ -385,7 +384,7 @@ bash tests/personal/boot-vm.sh uefi \
     /home/pabloap/PrataOS-QA-SEU_RUN
 ```
 
-Esse helper cria disco qcow2 de 50 GiB, cópia de variáveis UEFI e VM offline com 4 vCPU/6 GiB. Para validar instruções Zen 3 com aceleração KVM, revise a CPU virtual selecionada pelo helper (`-cpu max`) e prefira expor o processador físico com `-cpu host` ao usar KVM. A mudança deve ser registrada antes de executar uma nova rodada. O primeiro boot instalado deve usar K0. Os testes seguintes cobrem instalação offline pelo Calamares, boot sem ISO, GDM/GNOME, aplicativos, atualização por binpkgs e recuperação. O protocolo completo está em `docs/workstation/qa.md`.
+Esse helper cria disco qcow2 de 50 GiB, cópia de variáveis UEFI e VM offline com 4 vCPU/6 GiB. Para validar instruções Zen 3 com aceleração KVM, revise a CPU virtual selecionada pelo helper (`-cpu max`) e prefira expor o processador físico com `-cpu host` ao usar KVM. A mudança deve ser registrada antes de executar uma nova rodada. O primeiro boot instalado deve usar K0. Os testes seguintes cobrem instalação offline pelo Calamares, boot sem ISO, GDM/GNOME, aplicativos, atualização por binpkgs e recuperação. [Protocolo histórico de QA](https://github.com/PabloAPrata/PrataOS/blob/22f801f4ce31ed5c09b9d5090081a6c1007b7af5/docs/workstation/qa.md)
 
 ## 11. Retomada, falhas e limites da candidata
 

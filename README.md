@@ -1,6 +1,6 @@
 # PrataOS Personal Performance
 
-Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. O Target e o Replay usam Zen 3, e as mídias mantêm o perfil genérico. A instalação usa Calamares e a inicialização UEFI usa rEFInd. [Instalador](docs/workstation/instalador-live.md)
+Gentoo AMD64 multilib para a workstation Ryzen 7 5700X e RTX 5060 Ti. O Target e o Replay usam Zen 3, e as mídias mantêm o perfil genérico. A instalação usa Calamares e a inicialização UEFI usa rEFInd.
 
 Para construir em uma máquina limpa, use o [guia da Live a partir de fontes públicas](docs/construir-live.md). Ele aponta para o inventário de versões e para a validação em VM.
 
@@ -18,4 +18,4 @@ O Decibels 49.6.1 é empacotado pelo overlay local `prata-desktop`. A receita e 
 
 ## Estado
 
-A candidata reempacotada passou pela instalação em disco virtual vazio e pelo primeiro boot até o GNOME no QEMU/OVMF e no VMware. A construção integral e o teste físico ficam pendentes. [Matriz do Calamares](docs/workstation/qa-calamares.md) · [Reempacotamento da candidata testada](docs/workstation/recuperar-ambiente.md#live-uefi-para-homologação-da-instalação)
+A candidata reempacotada passou pela instalação em disco virtual vazio e pelo primeiro boot até o GNOME no QEMU/OVMF e no VMware. A construção integral e o teste físico ficam pendentes. [Resumo da homologação](docs/construir-live.md#homologação)

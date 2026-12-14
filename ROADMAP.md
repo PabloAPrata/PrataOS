@@ -4,12 +4,12 @@
 
 Gerar na workstation física uma ISO Gentoo GNOME instalável offline, preservar o ambiente atual até o QA e preparar dual boot Windows/PrataOS independente via rEFInd após backup e instalações limpas autorizadas e medir separadamente as mudanças de driver, kernel e userspace. As prioridades do operador são jogos, IA local, navegação e renderização. O critério de conclusão é instalação recuperável e ganhos medidos com estabilidade.
 
-A RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso` é a referência histórica. A estação usa Windows 11. A Live atual foi reempacotada na VM Gentoo a partir dos insumos recuperados. [Recuperação dos insumos](docs/workstation/recuperar-ambiente.md)
+A RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso` é a referência histórica. A estação usa Windows 11. A Live atual foi reempacotada na VM Gentoo a partir dos insumos recuperados. [Recuperação dos insumos](https://github.com/PabloAPrata/PrataOS/blob/22f801f4ce31ed5c09b9d5090081a6c1007b7af5/docs/workstation/recuperar-ambiente.md)
 
 ## Próxima candidata de instalação
 
-- A Live corrigida concluiu a instalação e iniciou até o GNOME em disco virtual vazio no QEMU/OVMF e no VMware. O próximo ensaio é a instalação no Fanxiang, em UEFI e sob autorização própria. [Matriz atual](docs/workstation/qa-calamares.md)
-- Reaproveitar os artefatos autenticados e registrar os resultados da instalação. A etapa atual adia a homologação de dual boot e os ajustes do rEFInd. [Proveniência](docs/workstation/proveniencia.md)
+- A Live corrigida concluiu a instalação e iniciou até o GNOME em disco virtual vazio no QEMU/OVMF e no VMware. O ensaio físico no Fanxiang depende de autorização própria. [Resumo da homologação](docs/construir-live.md#homologação)
+- Reaproveitar os artefatos autenticados e registrar os resultados da instalação. A etapa atual adia a homologação de dual boot e os ajustes do rEFInd. [Proveniência dos artefatos recuperados](https://github.com/PabloAPrata/PrataOS/blob/22f801f4ce31ed5c09b9d5090081a6c1007b7af5/docs/workstation/proveniencia.md)
 
 ## Próximos passos em ordem
 
@@ -24,7 +24,7 @@ A RC1 GNOME instalada a partir de `PrataOS-GNOME-K0-test-r2.iso` é a referênci
 | 6 · Workloads físicos | Homologar produtividade, multimídia e jogos | Validar Steam/Proton por título quando autorizado, CUDA SM 12.0, PyTorch e llama.cpp com versões fixadas, Blender e FFmpeg acelerados. Reproduzir PipeWire/Keyring/TPM, validar áudio e Bluetooth e só aplicar correções coerentes com a evidência. Medir inibição e leases antes de projetar a autoridade privilegiada de tuning. |
 | 7 · Promover release | Publicar um conjunto assinado e reproduzível | Rodar segundo build limpo e comparar manifestos e conteúdo lógico, anotar diferenças justificadas, reunir QA vinculado a `SHA256SUMS` e assinar o relatório. Manter o último conjunto verificado e o K0 recuperável. |
 
-Os testes de desempenho e integração são feitos nesta workstation. Ensaios com formatação, mídia adulterada ou falha de energia precisam de um destino descartável autorizado. A infraestrutura de VM continua disponível como opção para esses ensaios, sujeita à escolha do operador. Use [QA e recuperação](docs/workstation/qa.md) e [protocolo de benchmarks](benchmarks/README.md).
+Os testes de desempenho e integração são feitos nesta workstation. Ensaios com formatação, mídia adulterada ou falha de energia precisam de um destino descartável autorizado. A infraestrutura de VM continua disponível como opção para esses ensaios, sujeita à escolha do operador. [Protocolo histórico de QA e recuperação](https://github.com/PabloAPrata/PrataOS/blob/22f801f4ce31ed5c09b9d5090081a6c1007b7af5/docs/workstation/qa.md) · [Protocolo de benchmarks](benchmarks/README.md)
 
 ## Retomada rápida para Claude, Codex ou OpenCode
 
