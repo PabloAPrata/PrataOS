@@ -56,13 +56,29 @@ O Calamares `3.4.2-r2::prata-desktop` mantém as fontes e os patches Gentoo e in
 
 ## Live UEFI para homologação da instalação
 
-Use a VM Gentoo de construção com `BUILD_ROOT` privado e o checkout limpo. A candidata assinada anterior fornece o Calamares já instalado, o Target, a Recovery e os kernels preservados. O diretório de origem fornece o chaveiro público `release.gpg` da release.
+A Live testada é `prata-personal-live.iso`, com 7.194.755.072 bytes e SHA-256 `c8a705b078b30892098ef12d07111a085a00b4f7fd02f11a54f9366d61419785`. Em 13/12/2026, ela concluiu a instalação em disco vazio e abriu o GNOME no QEMU/OVMF, com a ISO como pendrive virtual, e no VMware, com a ISO como DVD virtual. O primeiro boot foi feito com a mídia desconectada. [Matriz de instalação](qa-calamares.md)
+
+| Referência | Valor |
+| --- | --- |
+| Revisão pública da receita | `97674da2c2db0ad7c5e374986a1c5d126efc0ba6`, com a mesma árvore do commit local `bdde3d5b67958359456919431fc4959c2eedc231` usado na VM |
+| RUN de origem | `fc47a513f623.RIUBwCTb` |
+| SHA-256 do manifesto assinado da candidata-base | `802b69532f4a6179c292792157cf87e0dfd13c41518f4cfe35403e76231b6092` |
+| SHA-256 da Live da candidata-base | `75adf7cd28d007fa50c16d2559de1eed01cf96a5495c6a7529a6fb122d5abf7d` |
+| SHA-256 do Target reaproveitado | `31f2cd065e118107edcee6c2c8d77378b853fff15893350cf77e1e52c0de0cd6` |
+| SHA-256 da Recovery reaproveitada | `2055b5351b947497d60730782ceba4ea1a949e5b13489904e538d96a25592209` |
+
+Use Bash como root na VM Gentoo de construção. O `BUILD_ROOT` deve estar em Btrfs e pertencer a root com modo `0700`. Restaure o diretório completo `prata-installer-repack.Jqn5ufJT/candidate` dentro dele, incluindo `SHA256SUMS`, `SHA256SUMS.sig` e todos os arquivos do manifesto. O reempacotador exige o formato `prata-installer-repack.XXXXXXXX/candidate`, com o diretório pai também em modo `0700`. Restaure em `/work/originais` o `release.gpg` público de referência, identificado separadamente da cópia da candidata-base. O script verifica o manifesto com essa chave e confere os arquivos antes de gerar a nova Live.
+
+Use o checkout limpo da revisão pública da tabela. A execução registrada carregou as ferramentas complementares em `/opt/prata-tools` a partir da imagem local `inputs.iso`. O log registra Git 2.56.1, xorriso 1.5.8.pl02, mtools 4.0.49 e ukify 261.2. Guarde essa imagem, o bundle da receita e os registros de construção e exportação junto com a candidata-base. A restauração desse ambiente a partir de uma VM nova ainda precisa ser documentada e validada de ponta a ponta.
 
 ```bash
+export BUILD_ROOT=/work/build
 export PRATA_RECOVERED_ISOS=/work/originais
-export PRATA_SIGNED_LIVE_CONFIG_SOURCE=/work/build/prata-installer-repack.Jqn5ufJT/candidate
+export PRATA_SIGNED_LIVE_CONFIG_SOURCE="$BUILD_ROOT/prata-installer-repack.Jqn5ufJT/candidate"
 export PRATA_REPACK_EFI=uefi
 bash build/repack-live-installer.sh fc47a513f623.RIUBwCTb --qa
 ```
 
-O resultado em `qa-candidate` serve para instalação em VM e tem manifesto SHA-256 local. A Live é preparada para UEFI com Secure Boot desativado e continua exigindo dm-verity e autenticação GPG do Target. Use o `PRIVATE_ENV` de release no lugar de `--qa` para gerar o manifesto GPG de uma nova candidata. Esse modo usa apenas a identidade GPG. [Matriz de instalação](qa-calamares.md)
+O marcador `REPACK_QA=OK` indica onde encontrar `qa-candidate` e seu manifesto SHA-256 local. A Live usa UEFI com Secure Boot desativado e exige dm-verity e autenticação GPG do Target. Use o `PRIVATE_ENV` de release no lugar de `--qa` para assinar o manifesto GPG de uma nova candidata.
+
+Para repetir o teste com os mesmos bytes, use o arquivo exportado e compare seu SHA-256 com o da Live testada. Um novo reempacotamento recria o SquashFS, os dados de verificação dm-verity e a imagem FAT da ESP sem fixar todos os valores que afetam o SHA-256 final. Valide a saída pelo próprio manifesto e repita a instalação e o primeiro boot para comprovar equivalência funcional.
