@@ -1,6 +1,6 @@
 # Configurações do PrataOS Personal Performance
 
-Os scripts de build aplicam estas configurações às árvores do Target, do Replay, da Live e da Recovery. [Guia de construção](../docs/construir-live.md) · [Arquitetura](../ARCHITECTURE.md)
+Os scripts de build aplicam estas configurações às árvores do Target, do Replay, da Live e da Recovery. [Etapas de construção](../docs/construir-live.md#construção)
 
 | Diretório | Configuração |
 | --- | --- |

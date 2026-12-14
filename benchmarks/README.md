@@ -1,6 +1,6 @@
 # Protocolo Personal Performance
 
-Use este protocolo quando for comparar variantes de desempenho. A sequência de construção e homologação da instalação está no roadmap. [Roadmap](../ROADMAP.md)
+Use este protocolo quando for comparar variantes de desempenho. Os testes de instalação estão na seção de homologação do guia. [Homologação](../docs/construir-live.md#homologação)
 
 Crie um diretório externo por execução com inventário, manifesto, comando, hash e condições. Registre BIOS, microcódigo, kernels/config, módulos, Portage, apps, serviços, energia, temperaturas, resolução, taxa de atualização, compositor, VRR, limite de FPS e shader cache. Guarde CSV bruto do MangoHud e logs. Registre o motivo de métrica indisponível.
 
