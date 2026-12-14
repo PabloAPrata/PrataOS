@@ -36,8 +36,9 @@ def require_install_mode():
     mapper = command("dmsetup", "status", "prata-verified").split()
     if len(mapper) != 4 or mapper[2:] != ["verity", "V"]:
         raise ValueError("A mídia Live precisa estar protegida por dm-verity.")
-    command("/usr/bin/unshare", "--mount", "--propagation", "private", "/usr/bin/python3", "-I",
-            "/usr/libexec/prata-configure-installed-boot", "--probe")
+    if secure_install:
+        command("/usr/bin/unshare", "--mount", "--propagation", "private", "/usr/bin/python3", "-I",
+                "/usr/libexec/prata-configure-installed-boot", "--probe")
 
 
 def current_disk(device):

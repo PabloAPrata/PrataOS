@@ -29,15 +29,14 @@ class StorageTests(unittest.TestCase):
     def setUp(self):
         self.plan = {"disk": "/dev/vdb", "diskseq": "19", "original": [], "edits": [], "reset": False}
 
-    @patch.object(storage, "command", side_effect=["0 10 verity V", ""])
+    @patch.object(storage, "command", return_value="0 10 verity V")
     @patch.object(Path, "read_bytes")
     @patch.object(Path, "exists", autospec=True, side_effect=lambda path: path.name == "verity-install")
     @patch.object(Path, "is_dir", return_value=True)
-    def test_uefi_install_checks_verity_and_probes_storage_without_secure_boot(self, is_dir, exists, read, command):
+    def test_uefi_install_checks_verity_without_inspecting_firmware(self, is_dir, exists, read, command):
         storage.require_install_mode()
         read.assert_not_called()
-        self.assertEqual(command.call_args_list[0].args, ("dmsetup", "status", "prata-verified"))
-        self.assertEqual(command.call_args_list[1].args[-2:], ("/usr/libexec/prata-configure-installed-boot", "--probe"))
+        command.assert_called_once_with("dmsetup", "status", "prata-verified")
 
     @patch.object(storage, "current_disk")
     @patch.object(Path, "read_text", return_value="20")
@@ -119,6 +118,24 @@ class FirmwareTests(unittest.TestCase):
         result = boot.Firmware.read()
         self.assertEqual(result.exact(self.uuid, boot.REFIND_LOADER), ["0002"])
         self.assertEqual(result.entries["0003"], boot.Entry(True, "", ""))
+
+    @patch.object(boot.Firmware, "read")
+    @patch.object(boot, "configure_menu")
+    @patch.object(boot, "partitions_on_host")
+    @patch.object(boot.filecmp, "cmp", return_value=True)
+    @patch.object(boot, "command")
+    @patch.object(Path, "is_dir", return_value=True)
+    @patch.object(Path, "exists", autospec=True, side_effect=lambda path: path.name == "verity-install")
+    def test_install_uses_dedicated_esp_without_changing_nvram(self, exists, is_dir, command, compare, parts, menu, read):
+        root = Path("/tmp/calamares-root-qa")
+        command.return_value = json.dumps({"filesystems": [{"source": "/dev/vda1", "fstype": "vfat"}]})
+        parts.return_value = [{"path": "/dev/vda1", "parttype": boot.ESP_GUID}]
+        boot.configure(root)
+        self.assertEqual(compare.call_count, 3)
+        menu.assert_called_once_with(root / "boot/efi", root / "usr/share/prata/secure-boot", None,
+                                     prata_default="PrataOS K0 (Recovery)")
+        command.assert_called_with("sync", "-f", str(root))
+        read.assert_not_called()
 
 
 class WindowsDiscoveryTests(unittest.TestCase):

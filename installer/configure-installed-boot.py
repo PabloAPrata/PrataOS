@@ -233,14 +233,14 @@ def find_windows(partitions, own_uuid, firmware):
     return found[0] if found else None
 
 
-def configure_menu(esp, system, windows):
+def configure_menu(esp, system, windows, prata_default="PrataOS K3"):
     config = esp / "EFI/BOOT/refind.conf"
     if windows:
         contents = command("awk", "-v", f"partuuid={windows}", "-f",
                            str(system / "refind-windows.awk"), str(config))
     else:
         contents = config.read_text(encoding="utf-8")
-    default = "Windows Boot Manager" if windows else "PrataOS K3"
+    default = "Windows Boot Manager" if windows else prata_default
     contents, count = re.subn(r"(?m)^default_selection[^\n]*$", f'default_selection "{default}"', contents)
     if count != 1:
         raise ValueError("A configuração rEFInd não tem uma opção padrão única.")
@@ -280,6 +280,10 @@ def configure(root):
                                 ("k0.efi", "EFI/PrataOS/k0.efi")):
         if not filecmp.cmp(system / original, esp / installed, shallow=False):
             raise ValueError("Os binários EFI copiados divergem do payload autenticado.")
+    if Path("/usr/share/prata/verity-install").exists():
+        configure_menu(esp, system, None, prata_default="PrataOS K0 (Recovery)")
+        command("sync", "-f", str(root))
+        return
     partuuid = (own["partuuid"] or "").lower()
     if not partuuid or not own["partn"] or not own["pkname"]:
         raise ValueError("A ESP precisa ter PARTUUID, número de partição e disco pai.")

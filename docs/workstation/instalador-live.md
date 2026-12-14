@@ -10,9 +10,9 @@ O resumo mostra as alterações que o KPMcore vai aplicar. Antes de gravar, o in
 
 O módulo nativo aplica a seleção de teclado à sessão GNOME Wayland. A mesma seleção configura o sistema instalado e o padrão GNOME do primeiro login.
 
-## Boot assinado
+## Inicialização instalada
 
-O instalador verifica e grava rEFInd, K3 e K0 na ESP de destino. O job final registra o rEFInd como primeira entrada UEFI e confirma por releitura. A ESP Microsoft é lida em modo somente leitura. O rEFInd usa Windows como padrão quando detectado e K3 nos demais casos, com K0 como opção de recuperação. Caso haja várias ESPs Windows, a detecção consulta a ordem UEFI. A validação interrompe o fluxo se a identificação continuar ambígua.
+O instalador verifica e copia os binários existentes de boot, K3 e K0 para a ESP dedicada. A instalação atual usa o caminho padrão UEFI `EFI/BOOT/BOOTX64.EFI` da ESP PrataOS, com K0 selecionado no primeiro boot e K3 disponível no menu. A validação final confere os arquivos copiados no destino antes de concluir. A configuração de entradas NVRAM e a sondagem da ESP Microsoft pertencem à rota histórica assinada.
 
 Quando a Live é gravada setor a setor, a imagem EFI da ISO também aparece como partição GPT do pendrive. A sondagem ignora essa partição quando o disco, a posição e o tamanho coincidem com a imagem EFI da Live montada em somente leitura e nenhuma entrada do Windows no firmware aponta para ela. Se a montagem de uma ESP candidata ao Windows falhar, o Calamares mostra o dispositivo e o diagnóstico da montagem.
 

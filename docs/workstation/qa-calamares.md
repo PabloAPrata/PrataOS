@@ -9,7 +9,7 @@ Na etapa atual, use UEFI com Secure Boot desativado no QEMU/OVMF e VMware, um di
 | Interface | Captura por tela, incluindo resumo, resultado e teclado na sessão GNOME Wayland. Verificar `us+intl`, ABNT2, idioma, fuso e persistência após login |
 | Disco vazio, área livre e manual | GPT antes/depois, ESP PrataOS, Btrfs, subvolumes, tamanho escolhido e hashes das partições preservadas |
 | Substituição e redimensionamento | Substituir Linux em imagem descartável. Redimensionar ext4 e Btrfs separadamente, verificar conteúdo e recusar redimensionamento Microsoft |
-| Primeiro boot | Remover a ISO, iniciar pelo disco instalado e confirmar acesso à sessão PrataOS |
+| Primeiro boot | Remover a ISO, selecionar o disco UEFI instalado e confirmar acesso à sessão PrataOS usando o caminho padrão da ESP, com NVRAM descartável nova |
 | Cancelamento e falhas | Comprovar disco idêntico antes da confirmação. Após a primeira escrita, provocar falha em VM e verificar erro visível, limpeza e indicação do estado parcial. Testar falha UEFI e restauração da ordem |
 | Integridade | Confirmar rejeição de payload inválido e imagem protegida por dm-verity corrompida |
 | Hardware | Registrar firmware, BitLocker e carregamento e estabilidade dos módulos NVIDIA na RTX sob autorização própria |
